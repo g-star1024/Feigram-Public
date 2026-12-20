@@ -32,7 +32,7 @@
   align-items: center;
   background: var(--fn-primary);
   border-radius: var(--fn-radius);
-  color: #fff;
+  color: var(--fn-on-primary);
   display: flex;
   height: 44px;
   justify-content: center;
@@ -87,7 +87,7 @@
 .fn-dock-item .fn-dock-count {
   background: var(--fn-danger);
   border-radius: var(--fn-radius-pill);
-  color: #fff;
+  color: var(--fn-on-danger);
   font-size: 10px;
   font-weight: 600;
   line-height: 1;
@@ -205,7 +205,7 @@
 
 .fn-btn--primary {
   background: var(--fn-primary);
-  color: #fff;
+  color: var(--fn-on-primary);
 }
 
 .fn-btn--primary:hover {
@@ -293,7 +293,7 @@
 .fn-badge {
   background: var(--fn-primary);
   border-radius: var(--fn-radius-pill);
-  color: #fff;
+  color: var(--fn-on-primary);
   display: inline-flex;
   flex: none;
   font-size: 11px;
@@ -313,7 +313,7 @@
 .modal-backdrop {
   backdrop-filter: blur(20px) saturate(140%);
   -webkit-backdrop-filter: blur(20px) saturate(140%);
-  background: rgba(15, 18, 23, 0.32);
+  background: var(--fn-scrim);
 }
 
 .modal {

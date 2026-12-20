@@ -1,59 +1,159 @@
 /*
- * Feigram fnOS 设计 token（唯一真源）
- * 依据：outputs/04-feigram-ui-upgrade.md §3.2–3.6
- * 规则：所有颜色/圆角/阴影一律引用 --fn-*；旧变量（--accent 等）在 app.css 中别名到此处。
+ * Feigram 设计令牌（唯一真源）— 方案 B「青绿沉静」
+ *
+ * 来源：outputs/Feigram-UI重设计原型-V2.0.html 中已通过 WCAG AA 验证的 B 方案。
+ * 迁移说明：变量名沿用 --fn-*，组件无需改名；仅色值切换为 B 令牌，
+ *   并补齐 on-* 前景色与四级文字，解决暗色下徽章/按钮对比度不足的问题。
+ * 主题维度：沿用 main.jsx resolveInitialTheme() 的 data-theme=light|dark，
+ *   不引入 data-scheme，保持既有主题引导链路不变。
+ * 回退方式：本文件受 Git 跟踪，git diff / git checkout 可完整还原飞牛蓝配色。
  */
 
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
 
-  /* 表面 */
+  /* 表面（B 浅色：冷灰绿底） */
+  --fn-bg:        #F2F6F5;
+  --fn-surface:   #FFFFFF;
+  --fn-surface-2: #EAF1EF;
+  --fn-surface-3: #DDE9E6;
+
+  /* 描边 */
+  --fn-border:    #DCE8E5;
+  --fn-border-2:  #C9DAD5;
+
+  /* 文字：四级，主体与次级均已加深至 WCAG AA */
+  --fn-text:      #172927;
+  --fn-text-2:    #52635F;
+  --fn-text-3:    #5E6E68;
+  --fn-text-4:    #A8B8B2;
+
+  /* 主色（青绿）与前景 */
+  --fn-primary:    #0A7569;
+  --fn-primary-h:  #085C53;
+  --fn-primary-a:  #E2F4F0;
+  --fn-on-primary: #FFFFFF;
+
+  /* 语义色：背景色与前景色成对定义 */
+  --fn-success:    #0E7A4E; --fn-success-a: #E6F7EF; --fn-on-success: #FFFFFF;
+  --fn-warning:    #9A5600; --fn-warning-a: #FBF0DC; --fn-on-warning: #FFFFFF;
+  --fn-danger:     #C22E35; --fn-danger-a:  #FCEAEA; --fn-on-danger:  #FFFFFF;
+
+  /* 功能色 */
+  --fn-link:      var(--fn-primary);
+  --fn-scrim:     rgba(16, 60, 52, 0.32);  /* 模态遮罩：青绿调而非蓝黑 */
+  --fn-on-media:  #DCE7E3;                 /* 纯黑媒体背景上的前景文字 */
+  --fn-on-glass:  #172927;                 /* 浅色玻璃上的前景文字 */
+
+  /* 阴影（禁用纯黑重影，改用青绿调） */
+  --fn-shadow-sm: 0 1px 2px rgba(16, 60, 52, 0.06), 0 2px 8px rgba(16, 60, 52, 0.06);
+  --fn-shadow-md: 0 6px 20px rgba(16, 60, 52, 0.10);
+  --fn-shadow-lg: 0 12px 36px rgba(16, 60, 52, 0.14);
+
+  /* 毛玻璃 */
+  --fn-glass:     rgba(255, 255, 255, 0.74);
+  --fn-glass-brd: rgba(255, 255, 255, 0.60);
+
+  /* 圆角 */
+  --fn-radius-sm:    8px;
+  --fn-radius:       12px;
+  --fn-radius-lg:    16px;
+  --fn-radius-pill:  999px;
+
+  /* 动效 */
+  --fn-ease: cubic-bezier(0.32, 0.72, 0.36, 1);
+  --fn-dur:  200ms;
+
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* 表面（B 暗色：深墨绿） */
+  --fn-bg:        #0C1413;
+  --fn-surface:   #131E1C;
+  --fn-surface-2: #1A2825;
+  --fn-surface-3: #22332F;
+
+  --fn-border:    #263A35;
+  --fn-border-2:  #345048;
+
+  --fn-text:      #E4EFEC;
+  --fn-text-2:    #A3B8B2;
+  --fn-text-3:    #77938B;
+  --fn-text-4:    #475C56;
+
+  /* 暗色主色提亮，前景转为深墨绿以保证对比度 */
+  --fn-primary:    #2DD4BF;
+  --fn-primary-h:  #5EEAD4;
+  --fn-primary-a:  #12332E;
+  --fn-on-primary: #06231E;
+
+  --fn-success:    #34C98A; --fn-success-a: #10281D; --fn-on-success: #06231E;
+  --fn-warning:    #E9AE4B; --fn-warning-a: #2E2410; --fn-on-warning: #2E2410;
+  --fn-danger:     #F0696E; --fn-danger-a:  #331A1C; --fn-on-danger:  #331A1C;
+
+  --fn-link:      var(--fn-primary);
+  --fn-scrim:     rgba(6, 20, 17, 0.55);
+  --fn-on-media:  #DCE7E3;
+  --fn-on-glass:  #E4EFEC;
+
+  --fn-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.40), 0 2px 8px rgba(0, 0, 0, 0.35);
+  --fn-shadow-md: 0 6px 20px rgba(0, 0, 0, 0.45);
+  --fn-shadow-lg: 0 12px 36px rgba(0, 0, 0, 0.55);
+
+  --fn-glass:     rgba(19, 30, 28, 0.72);
+  --fn-glass-brd: rgba(255, 255, 255, 0.08);
+}
+
+/* ==========================================================================
+ * 方案 A「飞牛蓝精炼」— 可切换备选
+ * 定义在 B 之后：data-scheme="A" 的选择器特异性高于 B 兜底，自动覆盖。
+ * 四套组合 = B/light（:root 兜底） · B/dark · A/light · A/dark
+ * 色值与原型 A 方案一致，已通过 WCAG AA 验证。
+ * ========================================================================== */
+
+:root[data-scheme="A"][data-theme="light"] {
+  color-scheme: light;
+
   --fn-bg:        #F4F6FA;
   --fn-surface:   #FFFFFF;
   --fn-surface-2: #EEF1F6;
   --fn-surface-3: #E6EAF2;
 
-  /* 描边 */
   --fn-border:    #E2E8F1;
   --fn-border-2:  #D2DAE6;
 
-  /* 文字 */
   --fn-text:      #1F2733;
   --fn-text-2:    #5A6573;
-  --fn-text-3:    #8A94A3;
+  --fn-text-3:    #5E6E7A;
+  --fn-text-4:    #A8B4C2;
 
-  /* 主色（飞牛蓝） */
-  --fn-primary:   #2D6CDF;
-  --fn-primary-h: #245BC4;
-  --fn-primary-a: #E8F0FE;
+  --fn-primary:    #245BC4;
+  --fn-primary-h:  #1B48A0;
+  --fn-primary-a:  #E8F0FE;
+  --fn-on-primary: #FFFFFF;
 
-  /* 语义色 */
-  --fn-success:   #1FAA6B; --fn-success-a: #E6F7EF;
-  --fn-warning:   #E0922B; --fn-warning-a: #FCEFDD;
-  --fn-danger:    #E5484D; --fn-danger-a:  #FDECEC;
+  --fn-success:    #0E7A4E; --fn-success-a: #E6F7EF; --fn-on-success: #FFFFFF;
+  --fn-warning:    #9A5600; --fn-warning-a: #FCEFDD; --fn-on-warning: #FFFFFF;
+  --fn-danger:     #C22E35; --fn-danger-a:  #FDECEC; --fn-on-danger:  #FFFFFF;
 
-  /* 阴影（禁用纯黑重影） */
+  --fn-link:      var(--fn-primary);
+  --fn-scrim:     rgba(20, 30, 60, 0.32);
+  --fn-on-media:  #DCE7E3;
+  --fn-on-glass:  #1F2733;
+
   --fn-shadow-sm: 0 1px 2px rgba(20, 30, 60, 0.06), 0 2px 8px rgba(20, 30, 60, 0.06);
-  --fn-shadow-md: 0 6px 20px rgba(20, 30, 60, 0.08);
-  --fn-shadow-lg: 0 12px 36px rgba(20, 30, 60, 0.12);
+  --fn-shadow-md: 0 6px 20px rgba(20, 30, 60, 0.10);
+  --fn-shadow-lg: 0 12px 36px rgba(20, 30, 60, 0.14);
 
-  /* 毛玻璃 */
-  --fn-glass:     rgba(255, 255, 255, 0.72);
-  --fn-glass-brd: rgba(255, 255, 255, 0.55);
-
-  /* 圆角 */
-  --fn-radius-sm: 8px;
-  --fn-radius:    12px;
-  --fn-radius-lg: 16px;
-  --fn-radius-pill: 999px;
-
-  /* 动效 */
-  --fn-ease: cubic-bezier(0.32, 0.72, 0.36, 1);
-  --fn-dur: 200ms;
+  --fn-glass:     rgba(255, 255, 255, 0.74);
+  --fn-glass-brd: rgba(255, 255, 255, 0.60);
 }
 
-:root[data-theme="dark"] {
+:root[data-scheme="A"][data-theme="dark"] {
   color-scheme: dark;
 
   --fn-bg:        #0F1217;
@@ -66,22 +166,40 @@
 
   --fn-text:      #E6EAF0;
   --fn-text-2:    #A6B0BE;
-  --fn-text-3:    #6E7886;
+  --fn-text-3:    #8492A6;
+  --fn-text-4:    #5A6878;
 
-  --fn-primary:   #4C8DFF;
-  --fn-primary-h: #6BA0FF;
-  --fn-primary-a: #1B2A45;
+  --fn-primary:    #5C98FF;
+  --fn-primary-h:  #7BAEFF;
+  --fn-primary-a:  #1B2A45;
+  --fn-on-primary: #0A1730;
 
-  --fn-success:   #36C389; --fn-success-a: #11301F;
-  --fn-warning:   #F0A93C; --fn-warning-a: #332710;
-  --fn-danger:    #F26267; --fn-danger-a:  #3A1B1D;
+  --fn-success:    #36C389; --fn-success-a: #11301F; --fn-on-success: #06231E;
+  --fn-warning:    #F0A93C; --fn-warning-a: #332710; --fn-on-warning: #332710;
+  --fn-danger:     #F26267; --fn-danger-a:  #3A1B1D; --fn-on-danger:  #3A1B1D;
 
-  --fn-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.35);
+  --fn-link:      var(--fn-primary);
+  --fn-scrim:     rgba(10, 23, 48, 0.55);
+  --fn-on-media:  #DCE7E3;
+  --fn-on-glass:  #E6EAF0;
+
+  --fn-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.40), 0 2px 8px rgba(0, 0, 0, 0.35);
   --fn-shadow-md: 0 6px 20px rgba(0, 0, 0, 0.45);
   --fn-shadow-lg: 0 12px 36px rgba(0, 0, 0, 0.55);
 
-  --fn-glass:     rgba(23, 28, 36, 0.66);
+  --fn-glass:     rgba(23, 28, 36, 0.72);
   --fn-glass-brd: rgba(255, 255, 255, 0.08);
+}
+
+/* 兼容别名：历史组件引用的旧变量统一映射到当前令牌，避免 fallback 漂移 */
+:root {
+  --accent:            var(--fn-primary);
+  --fn-surface-hover:  var(--fn-surface-2);
+  --fn-text-1:         var(--fn-text);
+  --fn-text-secondary: var(--fn-text-2);
+  --fn-text-muted:     var(--fn-text-3);
+  --text:              var(--fn-text);
+  --muted:             var(--fn-text-3);
 }
 
 /* 全局基准：亮色为主、暗色并列 */
