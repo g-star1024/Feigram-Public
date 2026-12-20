@@ -121,7 +121,7 @@
 
 .fn-chats .folder-rail b {
   background: var(--fn-primary);
-  color: #fff;
+  color: var(--fn-on-primary);
   font-size: 0.62rem;
   font-weight: 600;
   min-width: 16px;
@@ -229,7 +229,7 @@
 .fn-chats .video-cache-button.done {
   background: var(--fn-success);
   border-color: transparent;
-  color: #fff;
+  color: var(--fn-on-success);
 }
 
 .fn-chats .inline-button-row button {
@@ -241,7 +241,7 @@
 
 .fn-chats .inline-button-row button:hover:not(:disabled) {
   background: var(--fn-primary);
-  color: #fff;
+  color: var(--fn-on-primary);
 }
 
 .fn-chats .composer {
@@ -413,7 +413,7 @@
 .fn-tab.active {
   background: var(--fn-primary);
   border-color: var(--fn-primary);
-  color: #fff;
+  color: var(--fn-on-primary);
 }
 
 /* ============ 6. 管理后台 / 设置 / 诊断 / QR / 播放器（U4，04 §6.7–6.10） ============ */
@@ -515,7 +515,7 @@
   background: var(--fn-primary);
   border: 1px solid transparent;
   border-radius: var(--fn-radius-sm);
-  color: #fff;
+  color: var(--fn-on-primary);
 }
 
 .modal .stack button.primary:hover,
@@ -543,7 +543,7 @@
 
 .modal .danger-button:hover {
   background: var(--fn-danger);
-  color: #fff;
+  color: var(--fn-on-danger);
 }
 
 .modal .hint {
@@ -674,7 +674,7 @@
 .qr-modal-backdrop {
   backdrop-filter: blur(20px) saturate(140%);
   -webkit-backdrop-filter: blur(20px) saturate(140%);
-  background: rgba(15, 18, 23, 0.32);
+  background: var(--fn-scrim);
   inset: 0;
   position: fixed;
   z-index: 90;

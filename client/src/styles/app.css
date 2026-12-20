@@ -70,7 +70,7 @@ button[aria-busy="true"] {
 
 .auth-page {
   align-items: center;
-  background: linear-gradient(145deg, #14231f, #1f2530 52%, #111312);
+  background: linear-gradient(145deg, #0B201C, #12322C 52%, #0C1413);
   display: flex;
   min-height: 100vh;
   justify-content: center;
@@ -82,7 +82,7 @@ button[aria-busy="true"] {
   background: var(--fn-surface);
   border: 1px solid var(--fn-border);
   border-radius: 8px;
-  box-shadow: 0 22px 70px rgba(0, 0, 0, 0.34);
+  box-shadow: var(--fn-shadow-lg);
   width: min(430px, 100%);
 }
 
@@ -109,7 +109,7 @@ button[aria-busy="true"] {
 .avatar {
   align-items: center;
   background: var(--fn-primary);
-  color: white;
+  color: var(--fn-on-primary);
   display: inline-flex;
   justify-content: center;
 }
@@ -185,7 +185,7 @@ textarea {
 
 .primary {
   background: var(--fn-primary);
-  color: white;
+  color: var(--fn-on-primary);
   min-height: 42px;
   padding: 0 16px;
 }
@@ -268,7 +268,7 @@ textarea {
   background: var(--fn-danger);
   border: 1px solid transparent;
   border-radius: 8px;
-  color: #fff;
+  color: var(--fn-on-danger);
   min-height: 34px;
 }
 
@@ -457,7 +457,7 @@ textarea {
   align-self: center;
   background: var(--fn-primary);
   border-radius: 999px;
-  color: white;
+  color: var(--fn-on-primary);
   font-size: 0.78rem;
   min-width: 24px;
   padding: 3px 7px;
@@ -581,7 +581,7 @@ textarea {
 
 .message-text a {
   align-items: baseline;
-  color: #5fb7ff;
+  color: var(--fn-link);
   display: inline-flex;
   gap: 2px;
   text-decoration: none;
@@ -713,7 +713,7 @@ textarea {
   background: #000;
   border: 0;
   border-radius: 8px;
-  color: #dce7e3;
+  color: var(--fn-on-media);
   display: block;
   max-height: 460px;
   max-width: min(520px, 100%);
@@ -762,7 +762,7 @@ textarea {
   background: var(--fn-glass);
   border: 1px solid var(--fn-glass-brd);
   border-radius: 999px;
-  color: #fff;
+  color: var(--fn-on-glass);
   display: inline-flex;
   font-size: 0.78rem;
   gap: 4px;
@@ -783,7 +783,7 @@ textarea {
 }
 .local-player-link {
   align-items: center;
-  color: #dce7e3;
+  color: var(--fn-on-media);
   display: flex;
   justify-content: center;
   text-decoration: none;
@@ -812,7 +812,7 @@ textarea {
   aspect-ratio: var(--video-ratio, 16 / 9);
   background: #000;
   border-radius: 8px;
-  color: #dce7e3;
+  color: var(--fn-on-media);
   display: flex;
   justify-content: center;
   max-width: 100%;
@@ -837,7 +837,7 @@ textarea {
   background: var(--fn-surface-2);
   border: 1px solid var(--fn-border);
   border-radius: 8px;
-  color: #5fb7ff;
+  color: var(--fn-link);
   min-height: 34px;
   overflow: hidden;
   padding: 6px 10px;
@@ -886,7 +886,7 @@ textarea {
 
 .download-layer {
   align-items: stretch;
-  background: rgba(15, 18, 23, 0.32);
+  background: var(--fn-scrim);
   display: flex;
   inset: 0;
   justify-content: flex-end;
@@ -897,7 +897,7 @@ textarea {
 .download-panel {
   background: var(--fn-surface);
   border-left: 1px solid var(--fn-border);
-  box-shadow: -18px 0 48px rgba(0, 0, 0, 0.18);
+  box-shadow: -18px 0 48px rgba(16, 60, 52, 0.14);
   display: flex;
   flex-direction: column;
   max-width: min(480px, 100vw);
@@ -1039,7 +1039,7 @@ textarea {
 .chat-info-panel {
   background: var(--fn-surface);
   border-left: 1px solid var(--fn-border);
-  box-shadow: -12px 0 32px rgba(0, 0, 0, 0.16);
+  box-shadow: -12px 0 32px rgba(16, 60, 52, 0.12);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   inset: 0 0 0 auto;
@@ -1138,7 +1138,7 @@ textarea {
 
 /* R4.59：后台缓存扫描结果持久显示在勾选框下方（替代几秒即逝的 toast）。 */
 .info-cache-result {
-  color: var(--fn-text-secondary, #8a8f98);
+  color: var(--fn-text-2);
   font-size: 12px;
   line-height: 1.5;
   margin: 6px 0 0;
@@ -1188,9 +1188,9 @@ textarea {
 .info-resource-item b.info-resource-cached,
 .info-resource-item.video b.info-resource-cached {
   align-items: center;
-  background: var(--fn-success, #1faa6b);
+  background: var(--fn-success);
   border-radius: 999px;
-  color: #fff;
+  color: var(--fn-on-success);
   display: flex;
   font-size: 11px;
   font-weight: 700;
@@ -1392,7 +1392,7 @@ textarea {
 
 .tabs button.active {
   background: var(--fn-primary);
-  color: white;
+  color: var(--fn-on-primary);
 }
 
 .check-row {
@@ -1491,7 +1491,7 @@ textarea {
 
 .qr-modal-backdrop {
   align-items: center;
-  background: rgba(0, 0, 0, 0.58);
+  background: var(--fn-scrim);
   display: flex;
   inset: 0;
   justify-content: center;
@@ -1557,7 +1557,7 @@ textarea {
 }
 
 .announcement-item a {
-  color: #5fb7ff;
+  color: var(--fn-link);
   text-decoration: none;
 }
 
@@ -1705,7 +1705,7 @@ textarea {
 }
 
 .update-card a {
-  color: #5fb7ff;
+  color: var(--fn-link);
   text-decoration: none;
 }
 
@@ -1845,7 +1845,7 @@ textarea {
 .log-level-btn.active {
   background: var(--fn-primary);
   border-color: var(--fn-primary);
-  color: #fff;
+  color: var(--fn-on-primary);
 }
 
 .log-search {
@@ -2118,15 +2118,15 @@ textarea {
     gap: 10px;
     padding: 10px 12px;
     border-radius: var(--fn-radius, 12px);
-    background: var(--fn-surface-2, rgba(0, 0, 0, 0.03));
+    background: var(--fn-surface-2);
   }
 
   .notification-permission-row small {
-    color: var(--fn-text-muted, #6b7280);
+    color: var(--fn-text-3);
   }
 
   .muted {
-    color: var(--fn-text-muted, #6b7280);
+    color: var(--fn-text-3);
   }
 
 /* R4.12 日志增强：跟随最新开关。 */

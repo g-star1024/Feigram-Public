@@ -12,6 +12,7 @@ import {
   LogOut,
   MessageSquare,
   Moon,
+  Palette,
   PanelLeftClose,
   PanelLeftOpen,
   Play,
@@ -58,6 +59,14 @@ function resolveInitialTheme() {
   if (cookie === "dark" || cookie === "light") return cookie;
   if (window.matchMedia?.("(prefers-color-scheme: dark)").matches) return "dark";
   return "light";
+}
+
+function resolveInitialScheme() {
+  const fromQuery = new URLSearchParams(window.location.search).get("scheme");
+  if (fromQuery === "A" || fromQuery === "B") return fromQuery;
+  const stored = localStorage.getItem("feigrame.scheme");
+  if (stored === "A" || stored === "B") return stored;
+  return "B";
 }
 
 function formatTime(value) {
@@ -412,8 +421,8 @@ function AuthGate({ onReady }) {
             <p>{mode === "bootstrap" ? "创建第一个管理员" : "公开版登录"}</p>
           </div>
         </div>
-        <label><span>飞牛账户</span><input autoFocus value={username} onChange={(e) => setUsername(e.target.value)} required /></label>
-        <label><span>密码</span><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required /></label>
+        <label><span>飞牛账户</span><input autoFocus autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required /></label>
+        <label><span>密码</span><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} autoComplete="current-password" required /></label>
         {error && <p className="error">{error}</p>}
         <button className="primary" disabled={busy}><Shield size={18} />{busy ? "处理中" : mode === "bootstrap" ? "创建管理员" : "登录"}</button>
       </form>
@@ -506,15 +515,15 @@ function AccountLogin({ socket, onDone, legalNotice }) {
         {legalNotice ? <p className="legal-notice">{legalNotice}</p> : null}
         {step === "phone" && <form onSubmit={start} className="stack">
           <label><span>账号名称</span><input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="我的账号" /></label>
-          <label><span>手机号</span><input value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="+86..." required /></label>
+          <label><span>手机号</span><input autoComplete="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="+86..." required /></label>
           <button className="primary" disabled={busy}><Send size={18} />{busy ? "发送中" : "发送验证码"}</button>
         </form>}
         {step === "code" && <form onSubmit={submitCode} className="stack">
-          <label><span>验证码</span><input value={code} onChange={(e) => setCode(e.target.value)} required /></label>
+          <label><span>验证码</span><input autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} required /></label>
           <button className="primary" disabled={busy}><Send size={18} />{busy ? "验证中" : "完成登录"}</button>
         </form>}
         {step === "password" && <form onSubmit={submitPassword} className="stack">
-          <label><span>两步验证密码</span><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
+          <label><span>两步验证密码</span><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></label>
           <button className="primary" disabled={busy}><Shield size={18} />{busy ? "验证中" : "验证密码"}</button>
         </form>}
         {error && <p className="error">{error}</p>}
@@ -533,7 +542,7 @@ function proxySourceLabel(source) {
   return "未启用（直连）";
 }
 
-function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountLogout, onAccountsChanged, onSettingsChanged, open, onClose, initialTab = "accounts", socket, notificationPermission, onRequestNotificationPermission }) {
+function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountLogout, onAccountsChanged, onSettingsChanged, open, onClose, initialTab = "accounts", scheme = "B", onSchemeChange, socket, notificationPermission, onRequestNotificationPermission }) {
   const [tab, setTab] = useState(initialTab);
   const [users, setUsers] = useState([]);
   const [settings, setSettings] = useState({
@@ -869,6 +878,7 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
         <h2>{canAdmin ? "管理员后台" : "账号后台"}</h2>
         <div className="tabs">
           <button className={cx(tab === "accounts" && "active")} onClick={() => setTab("accounts")}>账号管理</button>
+          <button className={cx(tab === "appearance" && "active")} onClick={() => setTab("appearance")}>外观</button>
           {canAdmin && <button className={cx(tab === "server" && "active")} onClick={() => setTab("server")}>服务端设置</button>}
           {canAdmin && <button className={cx(tab === "privacy" && "active")} onClick={() => setTab("privacy")}>隐私设置</button>}
           {canAdmin && <button className={cx(tab === "diagnostics" && "active")} onClick={() => { setTab("diagnostics"); loadDiagnostics(); }}>运行诊断</button>}
@@ -887,13 +897,20 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
             {!nativeQr.done && <button className="icon-button" type="button" onClick={fallbackToCodeLogin}>扫不了码？改用验证码登录</button>}
           </div>
         </div>}
+        {tab === "appearance" && <div className="stack appearance-panel">
+          <p style={{ color: "var(--fn-text-3)", fontSize: 13 }}>视觉方案仅切换配色令牌，不改变布局与功能，选择会被记住。</p>
+          <div className="fn-tabs">
+            <button className={cx("fn-tab", scheme === "A" && "active")} onClick={() => onSchemeChange?.("A")}>A · 飞牛蓝精炼</button>
+            <button className={cx("fn-tab", scheme === "B" && "active")} onClick={() => onSchemeChange?.("B")}>B · 青绿沉静（默认）</button>
+          </div>
+        </div>}
         {tab === "accounts" && <div className="account-admin">
           {canAdmin && <>
             <h3>飞牛账号管理</h3>
             <form className="admin-grid" onSubmit={createUser}>
-              <input placeholder="飞牛账户" value={newUser.username} onChange={(e) => setNewUser({ ...newUser, username: e.target.value })} required />
+              <input placeholder="飞牛账户" autoComplete="off" value={newUser.username} onChange={(e) => setNewUser({ ...newUser, username: e.target.value })} required />
               <input placeholder="显示名" value={newUser.displayName} onChange={(e) => setNewUser({ ...newUser, displayName: e.target.value })} />
-              <input placeholder="初始密码" type="password" value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} minLength={8} required />
+              <input placeholder="初始密码" type="password" autoComplete="new-password" value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} minLength={8} required />
               <select value={newUser.role} onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}><option value="user">user</option><option value="admin">admin</option></select>
               <button className="primary"><Plus size={16} />创建</button>
             </form>
@@ -951,7 +968,7 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
             <h3>服务端设置</h3>
             <label><span>公开访问地址</span><input value={settings.publicBaseUrl} onChange={(e) => setSettings({ ...settings, publicBaseUrl: e.target.value })} placeholder="https://feigram.example.com" required /></label>
             <label><span>Telegram API ID</span><input type="password" inputMode="numeric" autoComplete="off" value={settings.telegramApiId} onChange={(e) => setSettings({ ...settings, telegramApiId: e.target.value })} placeholder={apiIdPlaceholder} /></label>
-            <label><span>Telegram API Hash</span><input type="password" value={settings.telegramApiHash} onChange={(e) => setSettings({ ...settings, telegramApiHash: e.target.value })} placeholder={hashPlaceholder} /></label>
+            <label><span>Telegram API Hash</span><input type="password" autoComplete="off" value={settings.telegramApiHash} onChange={(e) => setSettings({ ...settings, telegramApiHash: e.target.value })} placeholder={hashPlaceholder} /></label>
             {settings.telegramLegalNotice ? <p className="legal-notice">{settings.telegramLegalNotice}</p> : null}
           </section>
           <section className="admin-card">
@@ -1735,6 +1752,7 @@ function App() {
   const [token, setTokenState] = useState(getToken());
   const [me, setMe] = useState(null);
   const [theme, setTheme] = useState(resolveInitialTheme);
+  const [scheme, setScheme] = useState(resolveInitialScheme);
   const [accounts, setAccounts] = useState([]);
   const [accountId, setAccountId] = useState("");
   const [chats, setChats] = useState([]);
@@ -1869,6 +1887,10 @@ function App() {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
+  useEffect(() => {
+    document.documentElement.dataset.scheme = scheme;
+  }, [scheme]);
+
   /* 无障碍（04 §11）：Esc 自顶向下关闭模态/抽屉 */
   useEffect(() => {
     if (!adminOpen && !announcementOpen && !playback && !chatInfoOpen) return;
@@ -1887,6 +1909,17 @@ function App() {
     const next = theme === "dark" ? "light" : "dark";
     localStorage.setItem("feigrame.theme", next);
     setTheme(next);
+  }
+
+  function switchScheme(next) {
+    if (next !== "A" && next !== "B") return;
+    localStorage.setItem("feigrame.scheme", next);
+    setScheme(next);
+    notify(`已切换到 ${next === "B" ? "B 青绿沉静" : "A 飞牛蓝精炼"}方案`);
+  }
+
+  function toggleScheme() {
+    switchScheme(scheme === "B" ? "A" : "B");
   }
 
   useEffect(() => {
@@ -2768,6 +2801,7 @@ function App() {
           {me?.role === "admin" && <button className="fn-dock-item" onClick={() => { setAdminInitialTab("server"); setAnnouncementOpen(false); setAdminOpen(true); }} title="设置" aria-label="设置"><Settings size={20} /><span>设置</span></button>}
         </div>
         <div className="fn-dock-foot">
+          <button className="fn-dock-item" onClick={toggleScheme} title={`当前 ${scheme === "B" ? "B 青绿沉静" : "A 飞牛蓝精炼"}，点击切换`} aria-label="切换视觉方案"><Palette size={20} /><span>方案</span></button>
           <button className="fn-dock-item" onClick={toggleTheme} title="切换主题" aria-label="切换主题">{theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}<span>主题</span></button>
         </div>
       </nav>
@@ -2984,6 +3018,8 @@ function App() {
         onSettingsChanged={loadSettings}
         open={adminOpen}
         initialTab={adminInitialTab}
+        scheme={scheme}
+        onSchemeChange={switchScheme}
         onClose={() => setAdminOpen(false)}
         notificationPermission={notificationPermission}
         onRequestNotificationPermission={requestNotificationPermission}
