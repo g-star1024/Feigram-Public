@@ -1126,3 +1126,21 @@
 [data-theme="dark"] .app-shell .messages {
   background: linear-gradient(135deg, #101B27 0%, #152434 50%, #101D2B 100%);
 }
+
+/* V3.0 补充：设置中心隐私卡通知权限行 + 公告未读态 */
+.acard-perm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.acard-perm small {
+  color: var(--fn-text-3);
+  font-size: 11px;
+}
+
+.dl-ghost-btn--notice {
+  border-color: var(--fn-danger);
+  color: var(--fn-danger);
+}

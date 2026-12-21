@@ -9,7 +9,6 @@ import {
   FileText,
   Folder,
   GripVertical,
-  Home,
   Image,
   Info,
   Library,
@@ -582,7 +581,7 @@ function proxySourceLabel(source) {
 
 /* V3.0：设置中心页面化——1:1 对齐设计稿管理视图（账号管理 / 外观 / 隐私与安全 / 运行诊断 四卡）。
    服务端配置等高级能力保留在原 AdminPanel 弹层，公告入口在工具区铃铛；dock 管理按钮进本页面。 */
-function AdminPage({ canAdmin, accounts, accountId, onSwitchAccount, onLogoutAccount, theme, onToggleTheme, scheme, onSchemeChange, appSettings, onUpdateSetting, onOpenAdvanced, onOpenAnnouncements, unreadAnnouncement }) {
+function AdminPage({ canAdmin, accounts, accountId, onSwitchAccount, onLogoutAccount, theme, onToggleTheme, scheme, onSchemeChange, appSettings, onUpdateSetting, onOpenAdvanced, onOpenAnnouncements, unreadAnnouncement, notificationPermission, onRequestNotificationPermission }) {
   const [diagnostics, setDiagnostics] = useState(null);
   const [downloaderState, setDownloaderState] = useState(null);
   const [diagBusy, setDiagBusy] = useState(false);
@@ -675,6 +674,16 @@ function AdminPage({ canAdmin, accounts, accountId, onSwitchAccount, onLogoutAcc
           <label>接收新消息通知<Toggle on={appSettings.notificationEnabled} onChange={() => onUpdateSetting({ notificationEnabled: !appSettings.notificationEnabled })} label="接收新消息通知" /></label>
           <label>通知显示消息预览<Toggle on={appSettings.notificationPreview} onChange={() => onUpdateSetting({ notificationPreview: !appSettings.notificationPreview })} label="通知显示消息预览" /></label>
           <label>聊天中显示媒体预览<Toggle on={appSettings.privacyMediaPreview} onChange={() => onUpdateSetting({ privacyMediaPreview: !appSettings.privacyMediaPreview })} label="聊天中显示媒体预览" /></label>
+          <label>Telegram 链接客户端内打开<Toggle on={appSettings.privacyOpenTelegramLinksInApp} onChange={() => onUpdateSetting({ privacyOpenTelegramLinksInApp: !appSettings.privacyOpenTelegramLinksInApp })} label="Telegram 链接优先在客户端内打开" /></label>
+          <label>群聊显示发言人<Toggle on={appSettings.messageShowSender} onChange={() => onUpdateSetting({ messageShowSender: !appSettings.messageShowSender })} label="群聊消息显示发言人" /></label>
+          <label>同步聊天文件夹<Toggle on={appSettings.foldersEnabled} onChange={() => onUpdateSetting({ foldersEnabled: !appSettings.foldersEnabled })} label="同步 Telegram 聊天文件夹" /></label>
+          <label>显示归档会话<Toggle on={appSettings.foldersShowArchived} onChange={() => onUpdateSetting({ foldersShowArchived: !appSettings.foldersShowArchived })} label="会话列表显示归档会话" /></label>
+          <label>自动选中首个会话<Toggle on={appSettings.foldersAutoSelectFirst} onChange={() => onUpdateSetting({ foldersAutoSelectFirst: !appSettings.foldersAutoSelectFirst })} label="打开账号后自动选择第一个会话" /></label>
+          {notificationPermission === "default" && <div className="acard-perm">
+            <button type="button" className="acard-btn acard-btn--block" onClick={onRequestNotificationPermission}><Bell size={15} />申请桌面通知权限</button>
+            <small>开启后，收到新消息时会弹系统通知。</small>
+          </div>}
+          {notificationPermission === "denied" && <p className="acard-empty">桌面通知权限已被浏览器拒绝；请在浏览器站点设置中允许「通知」后刷新页面。</p>}
         </section>
         <section className="acard">
           <h3><Gauge size={17} />运行诊断</h3>
@@ -691,7 +700,7 @@ function AdminPage({ canAdmin, accounts, accountId, onSwitchAccount, onLogoutAcc
   );
 }
 
-function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountLogout, onAccountsChanged, onSettingsChanged, open, onClose, initialTab = "accounts", scheme = "B", onSchemeChange, socket, notificationPermission, onRequestNotificationPermission }) {
+function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountLogout, onAccountsChanged, onSettingsChanged, open, onClose, initialTab = "accounts", socket }) {
   const [tab, setTab] = useState(initialTab);
   const [users, setUsers] = useState([]);
   const [settings, setSettings] = useState({
@@ -738,8 +747,6 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
       settings: "server",
       cache: "server",
       player: "server",
-      folders: "privacy",
-      notifications: "privacy",
     };
     setTab(aliases[initialTab] || initialTab);
     refresh();
@@ -1027,12 +1034,11 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
         <h2>{canAdmin ? "管理员后台" : "账号后台"}</h2>
         <div className="tabs">
           <button className={cx(tab === "accounts" && "active")} onClick={() => setTab("accounts")}>账号管理</button>
-          <button className={cx(tab === "appearance" && "active")} onClick={() => setTab("appearance")}>外观</button>
           {canAdmin && <button className={cx(tab === "server" && "active")} onClick={() => setTab("server")}>服务端设置</button>}
-          {canAdmin && <button className={cx(tab === "privacy" && "active")} onClick={() => setTab("privacy")}>隐私设置</button>}
           {canAdmin && <button className={cx(tab === "diagnostics" && "active")} onClick={() => { setTab("diagnostics"); loadDiagnostics(); }}>运行诊断</button>}
         </div>
-        {error && <p className="error">{error}</p>}
+        <div className="admin-body">
+          {error && <p className="error">{error}</p>}
         {nativeQr && <div className="qr-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setNativeQr(null)}>
           <div className="qr-login-panel" role="dialog" aria-modal="true" aria-label="Telegram App 扫码登录 Go">
             <button className="close mini-close" type="button" onClick={() => setNativeQr(null)} title="关闭"><X size={18} /></button>
@@ -1044,13 +1050,6 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
             {nativeQr.expires && !nativeQr.done && <small>二维码有效期：{formatTime(nativeQr.expires)}，过期会自动刷新。</small>}
             {/* R4.23：验证码兜底入口收进扫码面板，账号行只保留一个「重新登录」按钮。 */}
             {!nativeQr.done && <button className="icon-button" type="button" onClick={fallbackToCodeLogin}>扫不了码？改用验证码登录</button>}
-          </div>
-        </div>}
-        {tab === "appearance" && <div className="stack appearance-panel">
-          <p style={{ color: "var(--fn-text-3)", fontSize: 13 }}>视觉方案仅切换配色令牌，不改变布局与功能，选择会被记住。</p>
-          <div className="fn-tabs">
-            <button className={cx("fn-tab", scheme === "A" && "active")} onClick={() => onSchemeChange?.("A")}>A · 飞牛蓝精炼（默认）</button>
-            <button className={cx("fn-tab", scheme === "B" && "active")} onClick={() => onSchemeChange?.("B")}>B · 青绿沉静</button>
           </div>
         </div>}
         {tab === "accounts" && <div className="account-admin">
@@ -1154,37 +1153,6 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
             {saved && <p className="success">{saved}</p>}
             <button className="primary"><Settings size={18} />保存服务端设置</button>
           </section>
-        </form>}
-        {canAdmin && tab === "privacy" && <form className="stack" onSubmit={saveSettings}>
-          <section className="admin-card">
-            <h3>通知设置</h3>
-            <label className="check-row"><input type="checkbox" checked={settings.notificationEnabled} onChange={(e) => setSettings({ ...settings, notificationEnabled: e.target.checked })} /><span>启用桌面通知</span></label>
-            <label className="check-row"><input type="checkbox" checked={settings.notificationPreview} onChange={(e) => setSettings({ ...settings, notificationPreview: e.target.checked })} /><span>通知显示消息预览</span></label>
-            {/* 浏览器通知权限申请入口：只在「未询问」时展示按钮；被拒绝时给出去浏览器设置的指引。 */}
-            {notificationPermission === "default" && (
-              <div className="notification-permission-row">
-                <button type="button" className="secondary" onClick={onRequestNotificationPermission}>申请桌面通知权限</button>
-                <small>开启后，收到新消息时会弹系统通知。</small>
-              </div>
-            )}
-            {notificationPermission === "denied" && (
-              <small className="muted">桌面通知权限已被浏览器拒绝；如需开启，请在浏览器站点设置中允许「通知」后刷新页面。</small>
-            )}
-          </section>
-          <section className="admin-card">
-            <h3>隐私设置</h3>
-            <label className="check-row"><input type="checkbox" checked={settings.privacyOpenTelegramLinksInApp} onChange={(e) => setSettings({ ...settings, privacyOpenTelegramLinksInApp: e.target.checked })} /><span>Telegram 链接优先在客户端内打开</span></label>
-            <label className="check-row"><input type="checkbox" checked={settings.privacyMediaPreview} onChange={(e) => setSettings({ ...settings, privacyMediaPreview: e.target.checked })} /><span>聊天中显示图片和视频预览</span></label>
-            <label className="check-row"><input type="checkbox" checked={settings.messageShowSender} onChange={(e) => setSettings({ ...settings, messageShowSender: e.target.checked })} /><span>群聊消息显示发言人头像和 ID</span></label>
-          </section>
-          <section className="admin-card">
-            <h3>分组设置</h3>
-            <label className="check-row"><input type="checkbox" checked={settings.foldersEnabled} onChange={(e) => setSettings({ ...settings, foldersEnabled: e.target.checked })} /><span>同步 Telegram 聊天文件夹</span></label>
-            <label className="check-row"><input type="checkbox" checked={settings.foldersShowArchived} onChange={(e) => setSettings({ ...settings, foldersShowArchived: e.target.checked })} /><span>会话列表显示归档会话</span></label>
-            <label className="check-row"><input type="checkbox" checked={settings.foldersAutoSelectFirst} onChange={(e) => setSettings({ ...settings, foldersAutoSelectFirst: e.target.checked })} /><span>打开账号后自动选择第一个会话</span></label>
-          </section>
-          {saved && <p className="success">{saved}</p>}
-          <button className="primary"><Settings size={18} />保存隐私设置</button>
         </form>}
         {canAdmin && tab === "diagnostics" && <div className="diagnostics-panel">
           <div className="diagnostics-actions">
@@ -1351,6 +1319,7 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
             clearBusy={clearingLog === "downloader"}
           />}
         </div>}
+        </div>
       </div>
     </div>
   );
@@ -1868,107 +1837,6 @@ function ChatInfoPanel({ open, accountId, chat, details, loading, autoCache, aut
         </>}
       </div>
     </aside>
-  );
-}
-
-/* fnOS 风首页 Dashboard（04 §6.2）：统计卡 + 快捷操作 + 近期活动 */
-function Dashboard({ accounts, downloads, silentCaches, silentCacheState, me, activeDownloads, onOpenView, onAddAccount, latestAnnouncement }) {
-  const completed = downloads.filter((item) => item.status === "completed").length;
-  const stats = [
-    { icon: <Users size={20} />, tone: "blue", value: accounts.length, label: `Telegram 账号${accounts.length ? ` · ${accounts.filter((item) => item.authMode === "native").length} 个原生` : ""}` },
-    { icon: <Download size={20} />, tone: "amber", value: activeDownloads, label: "进行中下载", open: () => onOpenView("downloads", "tasks") },
-    { icon: <Library size={20} />, tone: "green", value: completed, label: "已完成下载", open: () => onOpenView("downloads", "tasks") },
-    { icon: <Folder size={20} />, tone: "red", value: silentCaches.length, label: `缓存任务${silentCacheState?.enabled ? "" : "（已暂停）"}`, open: () => onOpenView("downloads", "cache") }
-  ];
-  // R4.62：近期活动并入后台缓存任务——此前只取 downloads，缓存列表的提交/完成
-  // 在首页完全不可见。合并去重（同媒体手动+自动只留一条）后按更新时间取最近 6 条。
-  const recent = mergeDownloads([...downloads, ...silentCaches])
-    .sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")))
-    .slice(0, 6);
-  return (
-    <div className="fn-dash">
-      <div className="fn-stat-grid">
-        {stats.map((stat) => <div
-          className={cx("fn-card", "fn-stat-card", stat.open && "fn-stat-card--link")}
-          key={stat.label}
-          role={stat.open ? "button" : undefined}
-          tabIndex={stat.open ? 0 : undefined}
-          title={stat.open ? "打开下载中心" : undefined}
-          onClick={stat.open}
-          onKeyDown={stat.open ? (event) => {
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              stat.open();
-            }
-          } : undefined}
-        >
-          <span className={cx("fn-stat-icon", `fn-stat-icon--${stat.tone}`)}>{stat.icon}</span>
-          <span className="fn-stat-copy"><strong>{stat.value}</strong><span>{stat.label}</span></span>
-        </div>)}
-      </div>
-      <div className="fn-dash-sections">
-        <section className="fn-card">
-          <div className="fn-card-header">
-            <h3>近期活动</h3>
-            <button className="fn-btn fn-btn--ghost" onClick={() => onOpenView("downloads")}>下载中心</button>
-          </div>
-          <div className="fn-card-body">
-            <div className="fn-activity-list">
-              {recent.map((item) => {
-                const isCache = Boolean(item.autoCache) || item.source === "auto";
-                const running = item.status === "downloading" || item.status === "running";
-                const stateClass = item.status === "completed" ? "fn-activity-state--completed" : item.status === "error" ? "fn-activity-state--error" : running ? "fn-activity-state--active" : "";
-                const progress = item.size ? Math.min(100, Math.round((Number(item.downloaded || 0) / Number(item.size)) * 100)) : 0;
-                return <button className="fn-activity-item" key={item.id} onClick={() => onOpenView("downloads", isCache ? "cache" : "tasks")}>
-                <span className={cx("fn-stat-icon", "fn-activity-icon", item.status === "completed" ? "fn-stat-icon--green" : "fn-stat-icon--blue")}>
-                  {item.kind === "video" ? <Play size={15} /> : <Download size={15} />}
-                </span>
-                <span className="fn-activity-copy">
-                  <strong>{item.fileName || "未命名文件"}</strong>
-                  <small>
-                    <span className={cx("fn-activity-state", stateClass)}>{item.status === "completed" ? "已完成" : item.status === "error" ? "失败" : running ? "进行中" : "排队中"}</span>
-                    {running && <span className="fn-activity-meta">{formatBytes(item.downloaded)}/{formatBytes(item.size)}</span>}
-                    <span className="fn-activity-meta">{isCache ? "后台缓存" : "手动下载"} · {formatTime(item.updatedAt)}</span>
-                  </small>
-                </span>
-                {running && <span className="fn-activity-progress mini-progress"><i style={{ width: `${progress}%` }} /></span>}
-              </button>;
-              })}
-              {!recent.length && <div className="fn-empty">
-                <Library size={28} />
-                <h3>还没有下载记录</h3>
-                <span>从会话中选择媒体即可开始缓存或下载</span>
-              </div>}
-            </div>
-          </div>
-        </section>
-        <section className="fn-card">
-          <div className="fn-card-header"><h3>快捷操作</h3></div>
-          <div className="fn-card-body">
-            <div className="fn-quick-actions">
-              <button className="fn-quick-action" onClick={() => onOpenView("chats")}><MessageSquare size={18} />打开会话</button>
-              <button className="fn-quick-action" onClick={onAddAccount}><Plus size={18} />添加账号</button>
-              <button className="fn-quick-action" onClick={() => onOpenView("library")}><Library size={18} />资源库</button>
-            </div>
-            {me?.username && <p style={{ color: "var(--fn-text-3)", fontSize: 13, margin: "16px 0 0" }}>当前登录：{me.username}{me.role === "admin" ? "（管理员）" : ""}</p>}
-          </div>
-        </section>
-        {/* 最新版本亮点（纯展示）：完整公告历史与未读提醒统一走顶栏铃铛，此处不再放重复入口。 */}
-        <section className="fn-card">
-          <div className="fn-card-header"><h3>最新版本</h3></div>
-          <div className="fn-card-body">
-            {latestAnnouncement ? (
-              <div className="fn-release-note">
-                <strong>{latestAnnouncement.title}</strong>
-                {latestAnnouncement.body
-                  ? latestAnnouncement.body.split("\n").slice(0, 2).map((line, index) => <small key={index}>{line}</small>)
-                  : <small>{String(latestAnnouncement.createdAt || "").slice(0, 10)}</small>}
-              </div>
-            ) : <div className="fn-empty"><Bell size={28} /><h3>暂无版本公告</h3><span>发布新版本后会在这里展示更新亮点</span></div>}
-          </div>
-        </section>
-      </div>
-    </div>
   );
 }
 
@@ -3174,6 +3042,8 @@ function App() {
             onOpenAdvanced={() => { setAdminInitialTab(me?.role === "admin" ? "server" : "accounts"); setAnnouncementOpen(false); setAdminOpen(true); }}
             onOpenAnnouncements={openAnnouncements}
             unreadAnnouncement={unreadAnnouncement}
+            notificationPermission={notificationPermission}
+            onRequestNotificationPermission={requestNotificationPermission}
           />}
           {view === "library" && <LibraryPage accountId={accountId} downloads={downloads} silentCaches={silentCaches} onPlay={openLibraryItem} />}
           {view === "downloads" && <DownloadCenter
@@ -3371,11 +3241,7 @@ function App() {
         onSettingsChanged={loadSettings}
         open={adminOpen}
         initialTab={adminInitialTab}
-        scheme={scheme}
-        onSchemeChange={switchScheme}
         onClose={() => setAdminOpen(false)}
-        notificationPermission={notificationPermission}
-        onRequestNotificationPermission={requestNotificationPermission}
         socket={socket}
       />
       <InfoModal announcements={announcements} about={about} open={announcementOpen} onClose={() => setAnnouncementOpen(false)} />
