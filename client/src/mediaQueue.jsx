@@ -32,18 +32,33 @@ function pump() {
   }
 }
 
-// 返回 [是否已拿到名额, 释放名额]。图片 onLoad/onError 后必须释放，
+// 返回 [是否已拿到名额, 释放名额, 提到队首]。图片 onLoad/onError 后必须释放，
 // 否则常驻列表会把并发名额占死（R4.56 事故根因）。
+// 2.6.64：新增 bump——长会话排队是 FIFO，视口内的图会排在成片离屏图后面
+// 等几十轮；调用方用 IntersectionObserver 观察「进入视口」时 bump 到队首
+// （对齐 Telegram Web「只渲染可视项」策略），离屏图继续按原节奏加载。
 export function useMediaLoadSlot() {
   const [granted, setGranted] = useState(false);
   const grantedRef = useRef(false);
   const releasedRef = useRef(false);
+  const waiterRef = useRef(null);
 
   const release = useCallback(() => {
     if (releasedRef.current) return;
     releasedRef.current = true;
     activeCount = Math.max(0, activeCount - 1);
     pump();
+  }, []);
+
+  const bump = useCallback(() => {
+    const waiter = waiterRef.current;
+    if (!waiter || waiter.cancelled || grantedRef.current) return;
+    const index = waiters.indexOf(waiter);
+    if (index > 0) {
+      waiters.splice(index, 1);
+      waiters.unshift(waiter);
+      pump();
+    }
   }, []);
 
   // 真实卸载时若名额在手且未释放 → 释放（兜底：加载中卸载/报错路径漏调）。
@@ -63,6 +78,7 @@ export function useMediaLoadSlot() {
         setGranted(true);
       }
     };
+    waiterRef.current = waiter;
     waiters.push(waiter);
     pump();
     return () => {
@@ -73,7 +89,7 @@ export function useMediaLoadSlot() {
     };
   }, [granted]);
 
-  return [granted, release];
+  return [granted, release, bump];
 }
 
 // 排队加载的预览图：拿到名额前不设 src（不发请求），拿到后才真正加载；
@@ -82,8 +98,9 @@ export function useMediaLoadSlot() {
 // 浏览器渲染 broken icon + alt 文本，会话列表与媒体网格出现成片裂图；
 // 需要自行 fallback 的调用方（Avatar → 首字母）继续接收 onError 回调。
 export function QueuedImage({ src, alt = "", hideOnError = true, ...rest }) {
-  const [granted, release] = useMediaLoadSlot();
+  const [granted, release, bump] = useMediaLoadSlot();
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const imgRef = useRef(null);
   const settledRef = useRef(false);
 
@@ -97,6 +114,7 @@ export function QueuedImage({ src, alt = "", hideOnError = true, ...rest }) {
   useEffect(() => {
     settledRef.current = false;
     setFailed(false);
+    setLoaded(false);
   }, [src]);
 
   // loading="lazy" 的图在滚近视口前不会发起请求：拿到名额但 currentSrc 为空
@@ -115,18 +133,35 @@ export function QueuedImage({ src, alt = "", hideOnError = true, ...rest }) {
     return () => clearTimeout(timer);
   }, [granted, src, settle]);
 
+  // 2.6.64：视口优先——排队期间进入视口（含 rootMargin 提前 200px 预热）
+  // 的图插到队首，可见内容不再排在成片离屏图后面。
+  useEffect(() => {
+    if (granted) return undefined;
+    const img = imgRef.current;
+    if (!img || typeof IntersectionObserver === "undefined") return undefined;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) bump();
+    }, { rootMargin: "200px 0px" });
+    observer.observe(img);
+    return () => observer.disconnect();
+  }, [granted, bump, src]);
+
   const { onError, onLoad, ...others } = rest;
+  // data-qstate 外露四个阶段，供 CSS 渲染骨架屏/失败占位（2.6.64）：
+  // queued=排队未请求；loading=请求在途；loaded=成功；error=失败（hideOnError 时隐藏）。
+  const qstate = failed ? "error" : loaded ? "loaded" : granted && src ? "loading" : "queued";
   return (
     <img
       ref={imgRef}
       {...others}
+      data-qstate={qstate}
       src={granted && !failed ? src : undefined}
       alt={alt}
       loading="lazy"
       fetchpriority="low"
       decoding="async"
       style={failed && hideOnError ? { ...others.style, display: "none" } : others.style}
-      onLoad={(event) => { settle(); if (onLoad) onLoad(event); }}
+      onLoad={(event) => { settle(); setLoaded(true); if (onLoad) onLoad(event); }}
       onError={(event) => { settle(); setFailed(true); if (onError) onError(event); }}
     />
   );

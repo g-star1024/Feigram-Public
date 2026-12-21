@@ -1716,3 +1716,95 @@
   height: auto;
   min-height: 0;
 }
+
+/* —— 2.6.64：媒体加载状态可视化（骨架屏 / 失败占位）+ 资源库真实缩略图 —— */
+
+/* 资源库瓦片：缩略图绝对定位铺满，渐变+图标留在底层作骨架与失败兜底；
+   排队/在途时缩略图透明（露出彩色渐变图标），加载完成淡入覆盖。 */
+.lib-thumb-img {
+  height: 100%;
+  inset: 0;
+  object-fit: cover;
+  position: absolute;
+  transition: opacity .25s ease;
+  width: 100%;
+}
+
+.lib-thumb .lib-thumb-img[data-qstate="queued"],
+.lib-thumb .lib-thumb-img[data-qstate="loading"] {
+  opacity: 0;
+}
+
+.lib-thumb-play {
+  align-items: center;
+  background: var(--fn-scrim);
+  border-radius: 50%;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 35%);
+  color: #fff;
+  display: flex;
+  height: 32px;
+  justify-content: center;
+  left: 50%;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 32px;
+}
+
+.lib-thumb-size {
+  z-index: 2;
+}
+
+/* 会话图片预览：排队/在途时显示微光骨架屏（compact 网格有 aspect-ratio 撑高，
+   单图场景给最小高度防塌陷）；失败时显示图片占位图标，不再空白框。 */
+.image-preview {
+  min-height: 96px;
+  position: relative;
+}
+
+.compact-media.image-preview {
+  min-height: 0;
+}
+
+.image-preview:has(img[data-qstate="queued"])::after,
+.image-preview:has(img[data-qstate="loading"])::after {
+  animation: fn-shimmer 1.4s ease-in-out infinite;
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--fn-primary) 12%, transparent) 50%, transparent 70%) var(--fn-surface-2);
+  background-size: 200% 100%;
+  bottom: 0;
+  content: "";
+  left: 0;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+
+.image-preview:has(img[data-qstate="error"])::after {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='2'/%3E%3Ccircle cx='8.5' cy='8.5' r='1.5'/%3E%3Cpath d='m21 15-5-5L5 21'/%3E%3C/svg%3E") center no-repeat var(--fn-surface-2);
+  bottom: 0;
+  content: "";
+  left: 0;
+  opacity: .55;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+
+@keyframes fn-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+/* 资料栏九宫格与消息网格内的图片同样适用骨架屏（容器多为 aspect-ratio 撑高）。 */
+.info-media-tile:has(img[data-qstate="queued"])::after,
+.info-media-tile:has(img[data-qstate="loading"])::after {
+  animation: fn-shimmer 1.4s ease-in-out infinite;
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--fn-primary) 12%, transparent) 50%, transparent 70%) var(--fn-surface-2);
+  background-size: 200% 100%;
+  content: "";
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+}
