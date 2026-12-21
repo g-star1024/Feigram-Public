@@ -309,6 +309,21 @@ function thumbnailMediaUrl(accountId, chatId, messageId) {
   return `/api/media/${accountId}/${encodeURIComponent(chatId)}/${messageId}/thumbnail?${params.toString()}`;
 }
 
+/* 2.6.64：资源库瓦片真实缩略图——复用 /thumbnail 端点（Telegram 生成的媒体缩略图：
+   视频取关键帧、图片取小图，仅几十 KB），渐变+图标仍在底层做加载骨架与失败兜底；
+   接 L1 blob 缓存，回访资源库零请求秒开。 */
+function LibTileThumb({ accountId, peerId, messageId }) {
+  const cachedUrl = useCachedThumbnail(accountId, peerId, messageId);
+  if (cachedUrl) return <img className="lib-thumb-img" src={cachedUrl} alt="" decoding="async" />;
+  const thumbSrc = thumbnailMediaUrl(accountId, peerId, messageId);
+  return <QueuedImage
+    className="lib-thumb-img"
+    src={thumbSrc}
+    alt=""
+    onLoad={() => prefetchThumbnailBlob(accountId, peerId, messageId, thumbSrc)}
+  />;
+}
+
 /* 2.6.61：图片预览优先加载缩略图（省流量、秒开；点击 <a> 打开的仍是原图），
    缩略图不可用（无 thumbnail/加载失败）时回退原图——Telegram 官方客户端同款策略。
    2.6.62：接入缩略图内存 blob LRU 缓存（thumbnailCache）——缓存命中时零请求
@@ -1929,10 +1944,13 @@ function LibraryPage({ accountId, downloads = [], silentCaches = [], onPlay }) {
             const state = task.status === "completed"
               ? { label: "已缓存", cls: "done" }
               : task.status === "error" ? { label: "失败", cls: "err" } : { label: "缓存中", cls: "run" };
+            const canThumb = kind !== "file" && task.accountId && task.peerId && task.messageId;
             return (
               <button className="lib-tile" key={task.id} onClick={() => onPlay(task)} title={task.fileName || `消息 ${task.messageId}`}>
                 <span className={cx("lib-thumb", `lib-thumb--${kind}`)} aria-hidden="true">
-                  {kind === "image" ? <Image size={22} className="lib-thumb-ic" /> : kind === "file" ? <FileText size={22} className="lib-thumb-ic" /> : <Play size={22} className="lib-thumb-ic" />}
+                  {canThumb && <LibTileThumb accountId={task.accountId} peerId={task.peerId} messageId={task.messageId} />}
+                  {!canThumb && (kind === "image" ? <Image size={22} className="lib-thumb-ic" /> : kind === "file" ? <FileText size={22} className="lib-thumb-ic" /> : <Play size={22} className="lib-thumb-ic" />)}
+                  {canThumb && kind === "video" && <span className="lib-thumb-play"><Play size={15} /></span>}
                   <i className="lib-thumb-size">{formatBytes(task.size)}</i>
                 </span>
                 <span className="lib-tile-meta">
