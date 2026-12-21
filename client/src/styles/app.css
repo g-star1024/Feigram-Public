@@ -340,6 +340,11 @@ textarea {
   grid-template-columns: 40px minmax(0, 1fr) auto auto;
 }
 
+/* 空账号态：行内只有「添加账号」按钮，让它横跨整行，避免被塞进 40px 头像列溢出 */
+.current-account-row > .action-button {
+  grid-column: 1 / -1;
+}
+
 .current-account-copy {
   display: grid;
   gap: 3px;

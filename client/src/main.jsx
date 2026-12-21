@@ -3,10 +3,14 @@ import { createRoot } from "react-dom/client";
 import { io } from "socket.io-client";
 import {
   Bell,
+  CloudDownload,
   Download,
   ExternalLink,
+  FileText,
   Folder,
+  GripVertical,
   Home,
+  Image,
   Info,
   Library,
   LogOut,
@@ -15,6 +19,7 @@ import {
   Palette,
   PanelLeftClose,
   PanelLeftOpen,
+  Pause,
   Play,
   Plus,
   RefreshCw,
@@ -1426,85 +1431,200 @@ function CachePanel({ silentCacheState = {}, silentCaches = [], onRefresh, onCon
   );
 }
 
-function DownloadCenter({ open, downloads, onStart, onCancel, onClear, onDelete, onPlay, onClose, tab = "tasks", onTabChange, silentCacheState, silentCaches = [], onRefreshSilentCaches, onSilentCacheControl, onCancelSilentCache, onStartSilentCache }) {
+/* V3.0：统一下载队列——手动下载与后台缓存合并为同一列表，来源用徽章区分，
+   状态走 chips 筛选。保留全部既有能力：手动任务操作、缓存断点续传/取消、
+   拖拽排序（仅缓存行）、批量取消缓存。 */
+function DownloadCenter({ open, downloads, onStart, onCancel, onClear, onDelete, onPlay, silentCacheState = {}, silentCaches = [], onRefreshSilentCaches, onCancelSilentCache, onStartSilentCache, onSilentCacheControl }) {
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [srcFilter, setSrcFilter] = useState("all");
+  const [query, setQuery] = useState("");
+  const [selectedCacheIds, setSelectedCacheIds] = useState([]);
+  const [bulkError, setBulkError] = useState("");
+  const [dragId, setDragId] = useState("");
+
+  // 任务列表变化时清掉已不存在的缓存勾选，避免批量操作指向幽灵任务。
+  useEffect(() => {
+    setSelectedCacheIds((ids) => ids.filter((id) => silentCaches.some((task) => task.id === id)));
+  }, [silentCaches]);
+
   if (!open) return null;
-  const active = downloads.filter((item) => ["queued", "downloading"].includes(item.status)).length;
-  const cacheActive = silentCaches.filter((item) => ["running", "downloading", "queued"].includes(item.status)).length;
 
   const statusText = {
     queued: "排队中",
     downloading: "下载中",
+    running: "下载中",
     completed: "已完成",
     cancelled: "已暂停",
+    paused: "已暂停",
     error: "失败"
   };
+  const statusKind = (status) => (status === "running" || status === "downloading" ? "downloading" : status === "paused" ? "cancelled" : status);
   const progressFor = (item) => item.size ? Math.min(100, Math.round((Number(item.downloaded || 0) / Number(item.size)) * 100)) : 0;
-  const deduped = mergeDownloads(downloads);
+
+  const unified = [
+    ...mergeDownloads(downloads).map((item) => ({ ...item, src: "manual" })),
+    ...silentCaches.map((item) => ({ ...item, src: "cache" }))
+  ];
+  const srcNav = [
+    { key: "all", label: "全部任务", count: unified.length },
+    { key: "manual", label: "手动下载", count: unified.filter((item) => item.src === "manual").length },
+    { key: "cache", label: "自动缓存", count: unified.filter((item) => item.src === "cache").length }
+  ];
+  const bySrc = srcFilter === "all" ? unified : unified.filter((item) => item.src === srcFilter);
+  const chips = [
+    { key: "all", label: "全部", count: bySrc.length },
+    { key: "downloading", label: "进行中", count: bySrc.filter((item) => statusKind(item.status) === "downloading").length },
+    { key: "queued", label: "排队", count: bySrc.filter((item) => statusKind(item.status) === "queued").length },
+    { key: "error", label: "失败", count: bySrc.filter((item) => statusKind(item.status) === "error").length },
+    { key: "completed", label: "已完成", count: bySrc.filter((item) => statusKind(item.status) === "completed").length }
+  ];
+  const byQuery = query.trim() ? bySrc.filter((item) => (item.fileName || "").toLowerCase().includes(query.trim().toLowerCase())) : bySrc;
+  const visible = statusFilter === "all" ? byQuery : byQuery.filter((item) => statusKind(item.status) === statusFilter);
+  const selectedSet = new Set(selectedCacheIds);
+  const activeCacheRows = unified.filter((item) => item.src === "cache" && item.status !== "completed" && item.status !== "cancelled");
+  const conservative = (silentCacheState.mode || "conservative") !== "fast";
+
+  // 设计稿头部批量操作：暂停=全部进行中的手动下载；重试=失败/已暂停的手动下载（复用既有单任务 handler）。
+  const pauseAllManual = () => {
+    mergeDownloads(downloads).filter((item) => ["downloading", "running"].includes(item.status)).forEach((item) => onCancel(item));
+  };
+  const retryAllManual = () => {
+    mergeDownloads(downloads).filter((item) => ["error", "cancelled", "paused"].includes(item.status)).forEach((item) => onStart(item));
+  };
+
+  async function cancelSelectedCache() {
+    if (!selectedCacheIds.length) return;
+    setBulkError("");
+    try {
+      await api("/api/silent-cache/cancel", { method: "POST", body: JSON.stringify({ ids: selectedCacheIds }) });
+      setSelectedCacheIds([]);
+      onRefreshSilentCaches?.();
+    } catch (err) {
+      setBulkError(err.message);
+    }
+  }
+
   return (
-    <div className="download-layer">
-      <section className="download-panel" onClick={(event) => event.stopPropagation()}>
-        <header>
-          <div>
+    <div className="dl-page">
+      <aside className="dl-side">
+        <label className="dl-search"><Search size={15} /><input placeholder="搜索下载任务" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+        <nav className="dl-side-nav" aria-label="任务来源筛选">
+          {srcNav.map((nav) => <button key={nav.key} type="button" className={cx(srcFilter === nav.key && "active")} onClick={() => setSrcFilter(nav.key)}>
+            {nav.key === "manual" ? <CloudDownload size={16} /> : nav.key === "cache" ? <RefreshCw size={16} /> : <Download size={16} />}
+            <span>{nav.label}</span>
+            <b>{nav.count}</b>
+          </button>)}
+        </nav>
+        <div className="dl-side-note"><b>统一队列</b><span>按优先级顺序执行 · 缓存让位手动</span></div>
+      </aside>
+      <section className="dl-main">
+        <header className="dl-head">
+          <div className="dl-head-t">
             <h2>下载中心</h2>
-            <p>{tab === "cache"
-              ? (cacheActive ? `${cacheActive} 个缓存任务进行中` : "暂无活动缓存任务")
-              : (active ? `${active} 个任务进行中` : "暂无活动下载")}</p>
+            <p>手动下载与后台缓存合并为同一队列 · 缓存任务让位手动下载 · 引擎：Go 原生 MTProto{conservative ? "（保守模式）" : ""}</p>
           </div>
-          <button className="icon-button" onClick={onClose} title="关闭"><X size={18} /></button>
+          <div className="dl-head-actions">
+            <button type="button" className="dl-ghost-btn" onClick={pauseAllManual} title="暂停全部进行中的手动下载"><Pause size={14} />全部暂停</button>
+            <button type="button" className="dl-ghost-btn dl-ghost-btn--pri" onClick={retryAllManual} title="重试全部失败/已暂停的手动下载"><RefreshCw size={14} />全部重试</button>
+            <button className="icon-button" onClick={onRefreshSilentCaches} title="刷新缓存任务"><RefreshCw size={15} /></button>
+          </div>
         </header>
-        <div className="fn-tabs download-tabs">
-          <button className={cx("fn-tab", tab === "tasks" && "active")} onClick={() => onTabChange?.("tasks")}>下载任务{deduped.length ? ` (${deduped.length})` : ""}</button>
-          <button className={cx("fn-tab", tab === "cache" && "active")} onClick={() => { onTabChange?.("cache"); onRefreshSilentCaches?.(); }}>后台缓存{silentCaches.some((t) => t.status !== "completed") ? ` (${silentCaches.filter((t) => t.status !== "completed").length})` : ""}</button>
+        <div className="fn-chips download-tabs">
+          {chips.map((chip) => (
+            <button key={chip.key} className={cx("fn-chip", statusFilter === chip.key && "active")} onClick={() => setStatusFilter(chip.key)}>
+              {chip.label}{chip.count ? ` ${chip.count}` : ""}
+            </button>
+          ))}
         </div>
-        {tab === "cache" ? <CachePanel
-          silentCacheState={silentCacheState}
-          silentCaches={silentCaches}
-          onRefresh={onRefreshSilentCaches}
-          onControl={onSilentCacheControl}
-          onCancel={onCancelSilentCache}
-          onStart={onStartSilentCache}
-        /> : <div className="download-list">
-          {deduped.map((item) => {
+        <div className="fn-chips dl-src-chips">
+          {srcNav.map((nav) => <button key={nav.key} className={cx("fn-chip", srcFilter === nav.key && "active")} onClick={() => setSrcFilter(nav.key)}>{nav.label} {nav.count}</button>)}
+        </div>
+        {(bulkError || activeCacheRows.length > 0) && <div className="dl-bulk-bar">
+          <button type="button" className="icon-button" onClick={() => setSelectedCacheIds(activeCacheRows.map((task) => task.id))}>全选缓存</button>
+          <button type="button" className="icon-button" onClick={() => setSelectedCacheIds([])} disabled={!selectedCacheIds.length}>清空选择</button>
+          <button type="button" className="icon-button danger-button" onClick={cancelSelectedCache} disabled={!selectedCacheIds.length}>取消选中缓存{selectedCacheIds.length ? ` (${selectedCacheIds.length})` : ""}</button>
+          <span className="fn-dl-runtime">缓存运行 {silentCacheState.running || 0} / {silentCacheState.effectiveConcurrency || 1}</span>
+        </div>}
+        {bulkError && <p className="download-error">{bulkError}</p>}
+        <div className="dl-rows">
+          {visible.map((item) => {
             const progress = progressFor(item);
+            const isCache = item.src === "cache";
+            const canPlay = item.status === "completed" && item.kind === "video";
+            const active = item.status !== "completed" && item.status !== "cancelled" && item.status !== "paused";
+            const kind = item.kind || "video";
+            const state = statusText[item.status] || item.status;
+            const stateLabel = item.status === "downloading" || item.status === "running"
+              ? `下载中 · ${progress}%`
+              : item.status === "error" ? `失败 · ${friendlyTaskError(item.error, item.status)}` : state;
+            const stateCls = statusKind(item.status) === "downloading" ? "run" : statusKind(item.status) === "completed" ? "done" : statusKind(item.status) === "error" ? "err" : "wait";
             return (
               <article
-                className={cx("download-item", item.status)}
-                key={item.id}
-                role={item.status === "completed" && item.kind === "video" ? "button" : undefined}
-                tabIndex={item.status === "completed" && item.kind === "video" ? 0 : undefined}
-                onClick={() => {
-                  if (item.status === "completed" && item.kind === "video") onPlay?.(item);
-                }}
+                className={cx("dl-row", `is-${statusKind(item.status)}`)}
+                key={`${item.src}:${item.id}`}
+                draggable={isCache}
+                onDragStart={isCache ? () => setDragId(item.id) : undefined}
+                onDragOver={isCache ? (event) => event.preventDefault() : undefined}
+                onDrop={isCache ? (event) => {
+                  event.preventDefault();
+                  if (dragId && dragId !== item.id) onSilentCacheControl?.({ reorder: { fromId: dragId, toId: item.id } });
+                  setDragId("");
+                } : undefined}
+                onDragEnd={isCache ? () => setDragId("") : undefined}
+                role={canPlay ? "button" : undefined}
+                tabIndex={canPlay ? 0 : undefined}
+                onClick={() => { if (canPlay) onPlay?.(item); }}
                 onKeyDown={(event) => {
-                  if ((event.key === "Enter" || event.key === " ") && item.status === "completed" && item.kind === "video") {
+                  if ((event.key === "Enter" || event.key === " ") && canPlay) {
                     event.preventDefault();
                     onPlay?.(item);
                   }
                 }}
               >
-                <div className="download-item-head">
-                  <strong title={item.fileName || "Telegram 媒体"}>{item.fileName || "Telegram 媒体"}</strong>
-                  <span>{statusText[item.status] || item.status}</span>
+                {isCache && active && (
+                  <input
+                    className="dl-cache-check"
+                    type="checkbox"
+                    aria-label="选中缓存任务"
+                    checked={selectedSet.has(item.id)}
+                    onChange={(event) => setSelectedCacheIds((ids) => {
+                      const set = new Set(ids);
+                      if (event.target.checked) set.add(item.id);
+                      else set.delete(item.id);
+                      return [...set];
+                    })}
+                    onClick={(event) => event.stopPropagation()}
+                  />
+                )}
+                {isCache && <GripVertical size={13} className="dl-drag-handle" />}
+                <span className={cx("dl-tile", `dl-tile--${kind}`)} aria-hidden="true">
+                  {kind === "image" ? <Image size={16} /> : kind === "file" ? <FileText size={16} /> : <Play size={16} />}
+                </span>
+                <div className="dl-row-body">
+                  <div className="dl-row-top">
+                    <strong title={item.fileName || "Telegram 媒体"}>{item.fileName || "Telegram 媒体"}</strong>
+                    <span className={cx("dl-src", isCache && "dl-src--cache")}>{isCache ? "缓存" : "手动"}</span>
+                    <span className={cx("dl-state", `dl-state--${stateCls}`)}>{stateLabel}</span>
+                  </div>
+                  <div className="dl-row-bar"><i style={{ width: `${progress}%` }} /></div>
                 </div>
-                <div className="download-meta">
-                  <span>{formatBytes(item.downloaded)} / {formatBytes(item.size)}</span>
-                  <span>{formatBytes(item.speedBps)}/s</span>
-                  <span>{formatTime(item.updatedAt)}</span>
+                <div className="dl-row-meta">
+                  {formatBytes(item.downloaded)} / {formatBytes(item.size)}{item.status === "downloading" || item.status === "running" ? ` · ${formatBytes(item.speedBps)}/s` : ""}
                 </div>
-                <div className="download-progress"><i style={{ width: `${progress}%` }} /></div>
-                {item.error && <p className="download-error" title={item.error}>{friendlyTaskError(item.error, item.status)}</p>}
-                <div className="download-actions" onClick={(event) => event.stopPropagation()}>
-                  {item.status === "completed" && item.kind === "video" && <button onClick={() => onPlay(item)}><Play size={12} />播放</button>}
-                  {item.status !== "downloading" && item.status !== "completed" && <button onClick={() => onStart(item)}><Play size={12} />开始</button>}
-                  {item.status === "downloading" && <button onClick={() => onCancel(item)}><X size={12} />取消</button>}
-                  <button onClick={() => onClear(item)}><X size={12} />清除</button>
-                  <button onClick={() => onDelete(item)}><Trash2 size={12} />删缓存</button>
+                <div className="dl-row-acts" onClick={(event) => event.stopPropagation()}>
+                  {canPlay && <button className="dl-act" title="播放" onClick={() => onPlay(item)}><Play size={14} /></button>}
+                  {isCache && (item.status === "paused" || item.status === "error") && <button className="dl-act" title="续传" onClick={() => onStartSilentCache?.(item)}><Play size={14} /></button>}
+                  {!isCache && item.status !== "downloading" && item.status !== "completed" && <button className="dl-act" title="开始" onClick={() => onStart(item)}><Play size={14} /></button>}
+                  {isCache && active && <button className="dl-act" title="取消缓存" onClick={() => onCancelSilentCache?.(item)}><X size={14} /></button>}
+                  {!isCache && item.status === "downloading" && <button className="dl-act" title="取消" onClick={() => onCancel(item)}><X size={14} /></button>}
+                  {!isCache && <button className="dl-act" title="清除记录" onClick={() => onClear(item)}><X size={14} /></button>}
+                  {!isCache && <button className="dl-act dl-act--danger" title="删除缓存文件" onClick={() => onDelete(item)}><Trash2 size={14} /></button>}
                 </div>
               </article>
             );
           })}
-          {!deduped.length && <div className="empty">点击视频右上角缓存后，任务会出现在这里。</div>}
-        </div>}
+          {!visible.length && <div className="empty">该状态下暂无任务——手动下载与后台缓存的任务都会出现在这里。</div>}
+        </div>
       </section>
     </div>
   );
@@ -1717,35 +1837,73 @@ function libraryItems(downloads = [], silentCaches = []) {
 
 function LibraryPage({ accountId, downloads = [], silentCaches = [], onPlay }) {
   const [filter, setFilter] = useState("all");
+  const [query, setQuery] = useState("");
   const cached = libraryItems(downloads, silentCaches);
-  const visible = filter === "all" ? cached : cached.filter((task) => (task.kind || "video") === filter);
-  const tabs = [
-    { key: "all", label: `全部 ${cached.length}` },
-    { key: "video", label: `视频 ${cached.filter((task) => (task.kind || "video") === "video").length}` },
-    { key: "image", label: `图片 ${cached.filter((task) => (task.kind || "video") === "image").length}` },
-    { key: "file", label: `文件 ${cached.filter((task) => (task.kind || "video") === "file").length}` }
+  const kinds = [
+    { key: "all", label: "全部媒体" },
+    { key: "video", label: "视频" },
+    { key: "image", label: "图片" },
+    { key: "file", label: "文件" }
   ];
-  return <div className="fn-dash">
-    <div className="fn-tabs">
-      {tabs.map((tab) => <button key={tab.key} className={cx("fn-tab", filter === tab.key && "active")} onClick={() => setFilter(tab.key)}>{tab.label}</button>)}
+  const countFor = (key) => key === "all" ? cached.length : cached.filter((task) => (task.kind || "video") === key).length;
+  const byKind = filter === "all" ? cached : cached.filter((task) => (task.kind || "video") === filter);
+  const visible = query.trim() ? byKind.filter((task) => (task.fileName || "").toLowerCase().includes(query.trim().toLowerCase())) : byKind;
+  const kindLabel = (kind) => kind === "video" ? "视频" : kind === "image" ? "图片" : "文件";
+  return (
+    <div className="dl-page lib-page">
+      <aside className="dl-side">
+        <label className="dl-search"><Search size={15} /><input placeholder="搜索已归档媒体" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+        <nav className="dl-side-nav" aria-label="媒体类型筛选">
+          {kinds.map((kind) => <button key={kind.key} type="button" className={cx(filter === kind.key && "active")} onClick={() => setFilter(kind.key)}>
+            {kind.key === "video" ? <Play size={16} /> : kind.key === "image" ? <Image size={16} /> : kind.key === "file" ? <FileText size={16} /> : <Library size={16} />}
+            <span>{kind.label}</span>
+            <b>{countFor(kind.key)}</b>
+          </button>)}
+        </nav>
+        <div className="dl-side-note"><b>自动归档</b><span>手动下载与后台缓存的媒体都会收录到这里</span></div>
+      </aside>
+      <section className="dl-main">
+        <header className="dl-head">
+          <div className="dl-head-t">
+            <h2>资源库</h2>
+            <p>所有手动下载与后台缓存的媒体都归档在这里 · 共 {cached.length} 项</p>
+          </div>
+        </header>
+        <div className="fn-chips lib-chips">
+          {kinds.map((kind) => <button key={kind.key} className={cx("fn-chip", filter === kind.key && "active")} onClick={() => setFilter(kind.key)}>{kind.label} {countFor(kind.key)}</button>)}
+        </div>
+        <div className="lib-grid">
+          {visible.map((task) => {
+            const kind = task.kind || "video";
+            const state = task.status === "completed"
+              ? { label: "已缓存", cls: "done" }
+              : task.status === "error" ? { label: "失败", cls: "err" } : { label: "缓存中", cls: "run" };
+            return (
+              <button className="lib-tile" key={task.id} onClick={() => onPlay(task)} title={task.fileName || `消息 ${task.messageId}`}>
+                <span className={cx("lib-thumb", `lib-thumb--${kind}`)} aria-hidden="true">
+                  {kind === "image" ? <Image size={22} className="lib-thumb-ic" /> : kind === "file" ? <FileText size={22} className="lib-thumb-ic" /> : <Play size={22} className="lib-thumb-ic" />}
+                  <i className="lib-thumb-size">{formatBytes(task.size)}</i>
+                </span>
+                <span className="lib-tile-meta">
+                  <span className="lib-tile-line">
+                    <strong>{task.fileName || `消息 ${task.messageId}`}</strong>
+                    <b className={cx("lib-state", `lib-state--${state.cls}`)}>{state.label}</b>
+                  </span>
+                  <small>{kindLabel(kind)} · {formatBytes(task.size)} · {formatTime(task.updatedAt || task.createdAt)}</small>
+                </span>
+              </button>
+            );
+          })}
+          {!visible.length && <div className="fn-card fn-empty" style={{ gridColumn: "1 / -1" }}>
+            <Library size={28} />
+            <h3>{filter === "all" ? "资源库为空" : "该分类下暂无资源"}</h3>
+            <span>手动下载与后台缓存的媒体都会自动收录到这里</span>
+          </div>}
+        </div>
+        {!accountId && <p className="lib-hint">尚未选择 Telegram 账号，部分媒体可能无法打开。</p>}
+      </section>
     </div>
-    <div className="fn-lib-grid">
-      {visible.map((task) => <button className="fn-card fn-lib-card" key={task.id} onClick={() => onPlay(task)}>
-        <span className="fn-lib-icon">{task.kind === "image" ? <Library size={18} /> : task.kind === "file" ? <Folder size={18} /> : <Play size={18} />}</span>
-        <span className="fn-lib-copy">
-          <strong>{task.fileName || `消息 ${task.messageId}`}</strong>
-          <small>{task.kind || "video"} · {formatBytes(task.size)} · {formatTime(task.updatedAt || task.createdAt)}</small>
-        </span>
-        {task.status && <span className={cx("fn-badge", task.status === "completed" ? "fn-badge--success" : task.status === "error" ? "fn-badge--danger" : "fn-badge--warning")}>{task.status === "completed" ? "已缓存" : task.status === "error" ? "失败" : "缓存中"}</span>}
-      </button>)}
-      {!visible.length && <div className="fn-card fn-empty" style={{ gridColumn: "1 / -1" }}>
-        <Library size={28} />
-        <h3>{filter === "all" ? "资源库为空" : "该分类下暂无资源"}</h3>
-        <span>手动下载与后台缓存的媒体都会自动收录到这里</span>
-      </div>}
-    </div>
-    {!accountId && <p style={{ color: "var(--fn-text-3)", fontSize: 13 }}>尚未选择 Telegram 账号，部分媒体可能无法打开。</p>}
-  </div>;
+  );
 }
 
 function App() {
@@ -1806,7 +1964,7 @@ function App() {
   const [toast, setToast] = useState("");
   const [adminOpen, setAdminOpen] = useState(false);
   const [adminInitialTab, setAdminInitialTab] = useState("accounts");
-  const [view, setView] = useState("home");
+  const [view, setView] = useState("chats");
   // 下载中心内部子标签：tasks=下载任务 / cache=后台缓存（R4.15 合并后由外部也能定位到缓存分区）
   const [downloadsTab, setDownloadsTab] = useState("tasks");
   const [downloadOpen, setDownloadOpen] = useState(false);
@@ -2785,7 +2943,7 @@ function App() {
   if (!token) return <AuthGate onReady={(nextToken, user) => { setTokenState(nextToken); setMe(user); }} />;
 
   const activeDownloads = downloads.filter((item) => ["queued", "downloading"].includes(item.status)).length;
-  const viewTitles = { home: "首页", chats: "会话", downloads: "下载中心", library: "资源库" };
+  const viewTitles = { chats: "会话", downloads: "下载中心", library: "资源库" };
 
   return (
     <div className="fn-layout">
@@ -2793,7 +2951,6 @@ function App() {
       <nav className="fn-dock" aria-label="主导航">
         <div className="fn-dock-brand" title="Feigram"><MessageSquare size={22} /></div>
         <div className="fn-dock-items">
-          <button className={cx("fn-dock-item", view === "home" && "active")} onClick={() => setView("home")} title="首页" aria-label="首页"><Home size={20} /><span>首页</span></button>
           <button className={cx("fn-dock-item", view === "chats" && "active")} onClick={() => setView("chats")} title="会话" aria-label="会话"><MessageSquare size={20} /><span>会话</span></button>
           <button className={cx("fn-dock-item", view === "downloads" && "active")} onClick={() => setView("downloads")} title="下载中心" aria-label="下载中心">
             <Download size={20} /><span>下载</span>
@@ -2819,20 +2976,6 @@ function App() {
           </div>
         </header>
         <div className={cx("fn-content", view === "chats" && "fn-content--flush")}>
-          {view === "home" && <Dashboard
-            accounts={accounts}
-            downloads={downloads}
-            silentCaches={silentCaches}
-            silentCacheState={silentCacheState}
-            me={me}
-            activeDownloads={activeDownloads}
-            onOpenView={(nextView, subTab) => {
-              if (subTab) setDownloadsTab(subTab);
-              setView(nextView);
-            }}
-            onAddAccount={() => { setAdminInitialTab("accounts"); setAnnouncementOpen(false); setAdminOpen(true); }}
-            latestAnnouncement={announcements[0] || null}
-          />}
           {view === "library" && <LibraryPage accountId={accountId} downloads={downloads} silentCaches={silentCaches} onPlay={openLibraryItem} />}
           {view === "downloads" && <DownloadCenter
             open
@@ -2842,9 +2985,6 @@ function App() {
             onClear={clearDownload}
             onDelete={deleteDownload}
             onPlay={playDownload}
-            onClose={() => setView("home")}
-            tab={downloadsTab}
-            onTabChange={setDownloadsTab}
             silentCacheState={silentCacheState}
             silentCaches={silentCaches}
             onRefreshSilentCaches={loadSilentCaches}
