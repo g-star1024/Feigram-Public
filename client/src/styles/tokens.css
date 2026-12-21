@@ -202,6 +202,51 @@
   --muted:             var(--fn-text-3);
 }
 
+/* ==========================================================================
+ * 导航轨（Telegram 原生风格：恒深色竖轨，与内容区明暗解耦）
+ * B/A 两方案各自带色调；轨道文字对比度均按 WCAG AA 校验。
+ * ========================================================================== */
+:root,
+:root[data-theme="light"] {
+  --fn-side:            #0F1D1A;
+  --fn-side-brd:        rgba(255, 255, 255, 0.07);
+  --fn-side-text:       #C2D6D0;
+  --fn-side-text-dim:   #7E968F;
+  --fn-side-hover:      rgba(255, 255, 255, 0.08);
+  --fn-side-active-bg:  rgba(45, 212, 191, 0.16);
+  --fn-side-active-text:#2DD4BF;
+}
+
+:root[data-theme="dark"] {
+  --fn-side:            #0A1210;
+  --fn-side-brd:        rgba(255, 255, 255, 0.06);
+  --fn-side-text:       #B5CBC4;
+  --fn-side-text-dim:   #6E8780;
+  --fn-side-hover:      rgba(255, 255, 255, 0.07);
+  --fn-side-active-bg:  rgba(45, 212, 191, 0.18);
+  --fn-side-active-text:#2DD4BF;
+}
+
+:root[data-scheme="A"][data-theme="light"] {
+  --fn-side:            #121A2A;
+  --fn-side-brd:        rgba(255, 255, 255, 0.07);
+  --fn-side-text:       #C6D2E4;
+  --fn-side-text-dim:   #8294AC;
+  --fn-side-hover:      rgba(255, 255, 255, 0.08);
+  --fn-side-active-bg:  rgba(92, 152, 255, 0.20);
+  --fn-side-active-text:#5C98FF;
+}
+
+:root[data-scheme="A"][data-theme="dark"] {
+  --fn-side:            #0A0E15;
+  --fn-side-brd:        rgba(255, 255, 255, 0.06);
+  --fn-side-text:       #BCC8DC;
+  --fn-side-text-dim:   #7384A0;
+  --fn-side-hover:      rgba(255, 255, 255, 0.07);
+  --fn-side-active-bg:  rgba(92, 152, 255, 0.22);
+  --fn-side-active-text:#5C98FF;
+}
+
 /* 全局基准：亮色为主、暗色并列 */
 :root {
   font-family: -apple-system, "PingFang SC", "Microsoft YaHei", Inter, system-ui, sans-serif;
