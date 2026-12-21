@@ -1011,10 +1011,23 @@
 }
 
 /* —— 会话列表：标题 + 时间 —— */
+/* 2.6.61 修复：长群名横向溢出——.chat-line/.chat-copy>small 作为 grid 项默认
+   min-width:auto，nowrap 长标题会把轨道撑破（实测 408px > 227px），标题与
+   时间/徽章重叠。归零自动最小尺寸让 ellipsis 真正生效。 */
+.chat-copy > * {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.chat-copy {
+  overflow: hidden;
+}
+
 .chat-line {
   align-items: baseline;
   display: flex;
   gap: 6px;
+  min-width: 0;
 }
 
 .chat-line strong {
@@ -1594,9 +1607,24 @@
 }
 
 /* —— 管理后台紧凑化（对齐设计稿行高） —— */
+/* 2.6.61 修复：auto-fit 在中等宽度（约 950–1300px 内容区）会排成 3 列，
+   4 张卡片掉一张到第二行（用户实测「运行诊断卡错位到左下角」）。
+   改为明确断点：常规 2×2 整齐排布，≥1360px 窗口 4 卡一行（对齐设计稿）。 */
 .admin-grid-v3 {
   gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 1360px) {
+  .admin-grid-v3 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .admin-grid-v3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .acard {

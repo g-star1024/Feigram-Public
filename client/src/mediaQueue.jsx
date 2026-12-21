@@ -78,8 +78,12 @@ export function useMediaLoadSlot() {
 
 // 排队加载的预览图：拿到名额前不设 src（不发请求），拿到后才真正加载；
 // 加载完成/失败立即释放名额。其余 props（className/style/onError 等）透传。
-export function QueuedImage({ src, alt = "", ...rest }) {
+// 2.6.61：默认失败即隐藏自身（hideOnError）——此前头像/缩略图 401/404 时
+// 浏览器渲染 broken icon + alt 文本，会话列表与媒体网格出现成片裂图；
+// 需要自行 fallback 的调用方（Avatar → 首字母）继续接收 onError 回调。
+export function QueuedImage({ src, alt = "", hideOnError = true, ...rest }) {
   const [granted, release] = useMediaLoadSlot();
+  const [failed, setFailed] = useState(false);
   const imgRef = useRef(null);
   const settledRef = useRef(false);
 
@@ -92,6 +96,7 @@ export function QueuedImage({ src, alt = "", ...rest }) {
   // 同一实例换 src（少见：行复用/账号切换）：重新走一遍「在途」窗口。
   useEffect(() => {
     settledRef.current = false;
+    setFailed(false);
   }, [src]);
 
   // loading="lazy" 的图在滚近视口前不会发起请求：拿到名额但 currentSrc 为空
@@ -115,12 +120,14 @@ export function QueuedImage({ src, alt = "", ...rest }) {
     <img
       ref={imgRef}
       {...others}
-      src={granted ? src : undefined}
+      src={granted && !failed ? src : undefined}
       alt={alt}
       loading="lazy"
       fetchpriority="low"
+      decoding="async"
+      style={failed && hideOnError ? { ...others.style, display: "none" } : others.style}
       onLoad={(event) => { settle(); if (onLoad) onLoad(event); }}
-      onError={(event) => { settle(); if (onError) onError(event); }}
+      onError={(event) => { settle(); setFailed(true); if (onError) onError(event); }}
     />
   );
 }
