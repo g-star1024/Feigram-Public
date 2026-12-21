@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { io } from "socket.io-client";
 import {
@@ -32,7 +32,8 @@ import {
   Trash2,
   UserRound,
   Users,
-  X
+  X,
+  Gauge
 } from "lucide-react";
 import { api, appLogin, getToken, setToken as saveToken } from "./api";
 import { cachedChats, cachedMessages, cachedChatDetails, saveChats, saveMessages, saveChatDetails } from "./chatCache";
@@ -74,13 +75,45 @@ function resolveInitialScheme() {
   return "A";
 }
 
+/* V3.0：会话列表时间与消息流日期胶囊（今天 HH:MM / 昨天 / 周X / M月D日）。 */
+function chatDayKey(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+}
+
+function chatDayLabel(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const now = new Date();
+  const key = chatDayKey(value);
+  const todayKey = chatDayKey(now);
+  const yesterdayKey = chatDayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  if (key === todayKey) return "今天";
+  if (key === yesterdayKey) return "昨天";
+  if (now - date < 7 * 86400e3) return ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][date.getDay()];
+  return new Intl.DateTimeFormat("zh-CN", { month: "numeric", day: "numeric" }).format(date);
+}
+
+function chatListTime(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const now = new Date();
+  const key = chatDayKey(value);
+  const todayKey = chatDayKey(now);
+  if (key === todayKey) return new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit" }).format(date);
+  return chatDayLabel(value);
+}
+
 function formatTime(value) {
   if (!value) return "";
   return new Intl.DateTimeFormat("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
 }
 
-function formatBytes(value) {
-  const size = Number(value || 0);
+function formatBytes(value) {  const size = Number(value || 0);
   if (!size) return "0 B";
   const units = ["B", "KB", "MB", "GB"];
   const index = Math.min(units.length - 1, Math.floor(Math.log(size) / Math.log(1024)));
@@ -545,6 +578,117 @@ function proxySourceLabel(source) {
   if (value === "invalid") return "配置无效";
   if (value.startsWith("env:")) return `环境变量 ${value.slice(4)}`;
   return "未启用（直连）";
+}
+
+/* V3.0：设置中心页面化——1:1 对齐设计稿管理视图（账号管理 / 外观 / 隐私与安全 / 运行诊断 四卡）。
+   服务端配置等高级能力保留在原 AdminPanel 弹层，公告入口在工具区铃铛；dock 管理按钮进本页面。 */
+function AdminPage({ canAdmin, accounts, accountId, onSwitchAccount, onLogoutAccount, theme, onToggleTheme, scheme, onSchemeChange, appSettings, onUpdateSetting, onOpenAdvanced, onOpenAnnouncements, unreadAnnouncement }) {
+  const [diagnostics, setDiagnostics] = useState(null);
+  const [downloaderState, setDownloaderState] = useState(null);
+  const [diagBusy, setDiagBusy] = useState(false);
+
+  async function loadDiag() {
+    setDiagBusy(true);
+    setDiagnostics(await api("/api/admin/diagnostics").catch(() => null));
+    setDownloaderState(await api("/api/admin/downloader").catch(() => null));
+    setDiagBusy(false);
+  }
+
+  useEffect(() => { loadDiag(); }, []);
+
+  const diagDownloaderOk = Boolean(downloaderState?.ok || diagnostics?.downloader?.ok);
+  const diagEngine = diagDownloaderOk
+    ? `运行中${downloaderState?.version ? ` v${downloaderState.version}` : ""}`
+    : downloaderState?.error || "未连接";
+  const diagCache = diagnostics?.cache?.bytes ? formatBytes(diagnostics.cache.bytes) : "—";
+  const diagTasks = diagnostics ? `${diagnostics.cache?.downloadTasks || 0} 手动 / ${diagnostics.cache?.silentCacheTasks || 0} 缓存` : "—";
+
+  const Toggle = ({ on, onChange, label }) => (
+    <span
+      className={cx("acard-switch", on && "on")}
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      tabIndex={0}
+      onClick={onChange}
+      onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onChange(); } }}
+    />
+  );
+  const Seg = ({ value, options, onChange, label }) => (
+    <span className="fn-tabs-inline" role="radiogroup" aria-label={label}>
+      {options.map((option) => (
+        <button key={option.value} type="button" className={cx(value === option.value && "on")} onClick={() => onChange(option.value)}>{option.label}</button>
+      ))}
+    </span>
+  );
+
+  return (
+    <div className="admin-view">
+      <header className="dl-head">
+        <div className="dl-head-t">
+          <h2>管理后台</h2>
+          <p>账号、外观、隐私与运行诊断</p>
+        </div>
+        <div className="dl-head-actions">
+          <button type="button" className={cx("dl-ghost-btn", unreadAnnouncement && "dl-ghost-btn--notice")} onClick={onOpenAnnouncements} title="通知与公告"><Bell size={14} />公告{unreadAnnouncement ? " · 有新公告" : ""}</button>
+          <button type="button" className="dl-ghost-btn" onClick={onOpenAdvanced} title="服务端与高级设置"><Settings size={14} />高级设置</button>
+        </div>
+      </header>
+      <div className="admin-grid-v3">
+        <section className="acard">
+          <h3><Users size={17} />账号管理</h3>
+          {accounts.map((account) => (
+            <div className="acc-row" key={account.id}>
+              <Avatar accountId={account.id} label={account.displayName || account.label} size={36} />
+              <div className="c">
+                <b>{account.displayName || account.label}</b>
+                <small>{account.username ? `@${account.username}` : account.phoneNumber || "Telegram 账号"}</small>
+              </div>
+              {account.id === accountId
+                ? <span className="acard-badge">当前</span>
+                : <button type="button" className="acard-btn" onClick={() => onSwitchAccount(account.id)}>切换</button>}
+              <button type="button" className="acard-btn acard-btn--danger" onClick={() => onLogoutAccount(account.id)} title="退出该账号"><LogOut size={14} /></button>
+            </div>
+          ))}
+          {!accounts.length && <p className="acard-empty">暂无 Telegram 账号</p>}
+          <button type="button" className="acard-btn acard-btn--block" onClick={onOpenAdvanced}><Plus size={15} />添加 Telegram 账号</button>
+        </section>
+        <section className="acard">
+          <h3><Palette size={17} />外观</h3>
+          <label>深色主题<Toggle on={theme === "dark"} onChange={onToggleTheme} label="切换深色主题" /></label>
+          <label>强调色方案<Seg
+            value={scheme}
+            onChange={onSchemeChange}
+            label="切换视觉方案"
+            options={[{ value: "A", label: "A 蓝" }, { value: "B", label: "B 青绿" }]}
+          /></label>
+          <label>显示媒体预览<Toggle on={appSettings.privacyMediaPreview} onChange={() => onUpdateSetting({ privacyMediaPreview: !appSettings.privacyMediaPreview })} label="显示媒体预览" /></label>
+          <label>视频在线播放<Seg
+            value={appSettings.playerMode}
+            onChange={(value) => onUpdateSetting({ playerMode: value })}
+            label="视频在线播放模式"
+            options={[{ value: "browser", label: "浏览器" }, { value: "local", label: "本地" }]}
+          /></label>
+        </section>
+        <section className="acard">
+          <h3><Shield size={17} />隐私与安全</h3>
+          <label>接收新消息通知<Toggle on={appSettings.notificationEnabled} onChange={() => onUpdateSetting({ notificationEnabled: !appSettings.notificationEnabled })} label="接收新消息通知" /></label>
+          <label>通知显示消息预览<Toggle on={appSettings.notificationPreview} onChange={() => onUpdateSetting({ notificationPreview: !appSettings.notificationPreview })} label="通知显示消息预览" /></label>
+          <label>聊天中显示媒体预览<Toggle on={appSettings.privacyMediaPreview} onChange={() => onUpdateSetting({ privacyMediaPreview: !appSettings.privacyMediaPreview })} label="聊天中显示媒体预览" /></label>
+        </section>
+        <section className="acard">
+          <h3><Gauge size={17} />运行诊断</h3>
+          {canAdmin ? <>
+            <label>Go 下载服务<span className={diagDownloaderOk ? "acard-ok" : "acard-bad"}>{diagEngine}</span></label>
+            <label>缓存占用<span>{diagCache}</span></label>
+            <label>下载任务<span>{diagTasks}</span></label>
+            <label>运行时间<span>{diagnostics ? `${Math.floor((diagnostics.app?.uptime || 0) / 60)} 分钟` : "—"}</span></label>
+            <button type="button" className="acard-btn acard-btn--block" onClick={loadDiag} disabled={diagBusy}><RefreshCw size={15} />{diagBusy ? "检测中…" : "重新检测"}</button>
+          </> : <p className="acard-empty">运行诊断需要管理员权限</p>}
+        </section>
+      </div>
+    </div>
+  );
 }
 
 function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountLogout, onAccountsChanged, onSettingsChanged, open, onClose, initialTab = "accounts", scheme = "B", onSchemeChange, socket, notificationPermission, onRequestNotificationPermission }) {
@@ -2384,6 +2528,28 @@ function App() {
     await selectChat(previous.chat || previous, { restoreScrollTop: previous.scrollTop });
   }
 
+  // V3.0：打开会话即静默拉取群信息（SWR），会话头副标题直接显示成员数，无需先打开信息面板。
+  const headDetailsKeyRef = useRef("");
+  useEffect(() => {
+    if (!accountId || !activeChat) return;
+    const key = `${accountId}:${activeChat.id}`;
+    if (headDetailsKeyRef.current === key) return;
+    headDetailsKeyRef.current = key;
+    let stale = false;
+    (async () => {
+      const cached = await cachedChatDetails(accountId, activeChat.id);
+      if (!stale && cached && headDetailsKeyRef.current === key) setChatDetails(cached.info);
+      try {
+        const info = await api(`/api/chats/${encodeURIComponent(accountId)}/${encodeURIComponent(activeChat.id)}/details`, { timeoutMs: 80000 });
+        if (!stale && headDetailsKeyRef.current === key) {
+          setChatDetails(info);
+          saveChatDetails(accountId, activeChat.id, info);
+        }
+      } catch { /* 副标题回落 type 展示，不打断会话 */ }
+    })();
+    return () => { stale = true; };
+  }, [accountId, activeChat?.id]);
+
   async function openChatInfo() {
     if (!activeChat) return;
     setChatInfoOpen(true);
@@ -2943,10 +3109,28 @@ function App() {
     });
   }
 
+  // 设置中心页面的账号切换：与侧栏账号下拉同一套复位逻辑。
+  function switchAccount(nextId) {
+    setAccountId(nextId);
+    setActiveChat(null);
+    setChatStack([]);
+    setMessages([]);
+  }
+
+  // 设置中心卡片的轻量开关：本地先生效，再取服务端最新全量 settings 合并回写，避免覆盖未在场字段。
+  async function updateAppSetting(patch) {
+    setAppSettings((current) => ({ ...current, ...patch }));
+    try {
+      const latest = await api("/api/settings").catch(() => ({}));
+      await api("/api/settings", { method: "PUT", body: JSON.stringify({ ...latest, ...patch }) });
+    } catch (err) {
+      notify(err.message);
+    }
+  }
+
   if (!token) return <AuthGate onReady={(nextToken, user) => { setTokenState(nextToken); setMe(user); }} />;
 
   const activeDownloads = downloads.filter((item) => ["queued", "downloading"].includes(item.status)).length;
-  const viewTitles = { chats: "会话", downloads: "下载中心", library: "资源库" };
 
   return (
     <div className="fn-layout">
@@ -2955,30 +3139,42 @@ function App() {
         <div className="fn-dock-brand" title="Feigram"><MessageSquare size={22} /></div>
         <div className="fn-dock-items">
           <button className={cx("fn-dock-item", view === "chats" && "active")} onClick={() => setView("chats")} title="会话" aria-label="会话"><MessageSquare size={20} /><span>会话</span></button>
+          <button className={cx("fn-dock-item", view === "library" && "active")} onClick={() => setView("library")} title="资源库" aria-label="资源库"><Library size={20} /><span>资源库</span></button>
           <button className={cx("fn-dock-item", view === "downloads" && "active")} onClick={() => setView("downloads")} title="下载中心" aria-label="下载中心">
             <Download size={20} /><span>下载</span>
             {activeDownloads > 0 && <b className="fn-dock-count">{activeDownloads}</b>}
           </button>
-          <button className={cx("fn-dock-item", view === "library" && "active")} onClick={() => setView("library")} title="资源库" aria-label="资源库"><Library size={20} /><span>资源库</span></button>
-          <button className="fn-dock-item" onClick={() => { setAdminInitialTab("accounts"); setAnnouncementOpen(false); setAdminOpen(true); }} title={me?.role === "admin" ? "管理员后台" : "账号后台"} aria-label="管理"><Users size={20} /><span>管理</span></button>
-          {me?.role === "admin" && <button className="fn-dock-item" onClick={() => { setAdminInitialTab("server"); setAnnouncementOpen(false); setAdminOpen(true); }} title="设置" aria-label="设置"><Settings size={20} /><span>设置</span></button>}
+          <div className="fn-dock-sep" role="separator" aria-hidden="true" />
+          <button className={cx("fn-dock-item", view === "admin" && "active")} onClick={() => { setView("admin"); setAnnouncementOpen(false); }} title={me?.role === "admin" ? "管理后台" : "账号管理"} aria-label="管理">
+            <Users size={20} /><span>管理</span>
+            {unreadAnnouncement && <b className="fn-dock-count fn-dock-count--notice">1</b>}
+          </button>
         </div>
         <div className="fn-dock-foot">
-          <button className="fn-dock-item" onClick={toggleScheme} title={`当前 ${scheme === "B" ? "B 青绿沉静" : "A 飞牛蓝精炼"}，点击切换`} aria-label="切换视觉方案"><Palette size={20} /><span>方案</span></button>
           <button className="fn-dock-item" onClick={toggleTheme} title="切换主题" aria-label="切换主题">{theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}<span>主题</span></button>
+          <button className="fn-dock-item fn-dock-me" onClick={() => setView("admin")} title={me?.nickname || me?.username || "我的账号"} aria-label="我的账号">
+            <span className="fn-dock-avatar">{(me?.nickname || me?.username || "F").slice(0, 1).toUpperCase()}</span>
+          </button>
         </div>
       </nav>
       <div className="fn-main">
-        <header className="fn-topbar">
-          <div className="fn-topbar-title">
-            {viewTitles[view] || "Feigram"}
-            {view === "chats" && activeChat && <small>/ {activeChat.title}</small>}
-          </div>
-          <div className="fn-topbar-actions">
-            <button className={cx("icon-button", unreadAnnouncement && "has-notice")} onClick={openAnnouncements} title="通知与公告" aria-label="通知与公告"><Bell size={18} /></button>
-          </div>
-        </header>
         <div className={cx("fn-content", view === "chats" && "fn-content--flush")}>
+          {view === "admin" && <AdminPage
+            canAdmin={me?.role === "admin"}
+            accounts={accounts}
+            accountId={accountId}
+            onSwitchAccount={switchAccount}
+            onLogoutAccount={logoutAccount}
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            scheme={scheme}
+            onSchemeChange={switchScheme}
+            appSettings={appSettings}
+            onUpdateSetting={updateAppSetting}
+            onOpenAdvanced={() => { setAdminInitialTab(me?.role === "admin" ? "server" : "accounts"); setAnnouncementOpen(false); setAdminOpen(true); }}
+            onOpenAnnouncements={openAnnouncements}
+            unreadAnnouncement={unreadAnnouncement}
+          />}
           {view === "library" && <LibraryPage accountId={accountId} downloads={downloads} silentCaches={silentCaches} onPlay={openLibraryItem} />}
           {view === "downloads" && <DownloadCenter
             open
@@ -3067,7 +3263,10 @@ function App() {
               </div>}
               {visibleChats.map((chat) => <button key={chat.id} className={cx("chat-item", activeChat?.id === chat.id && "active")} onClick={() => selectChat(chat)}>
                 <Avatar accountId={accountId} peerId={chat.id} label={chat.title} />
-                <span className="chat-copy"><strong>{chat.title}</strong><small>{chat.lastMessage?.text || chat.type}</small></span>
+                <span className="chat-copy">
+                  <span className="chat-line"><strong>{chat.title}</strong>{chat.lastMessage?.date && <time>{chatListTime(chat.lastMessage.date)}</time>}</span>
+                  <small>{chat.lastMessage?.text || chat.type}</small>
+                </span>
                 {chat.unreadCount > 0 && <span className="badge">{chat.unreadCount}</span>}
               </button>)}
               {!visibleChats.length && !error && <div className="empty">暂无会话</div>}
@@ -3081,17 +3280,24 @@ function App() {
             <button className={cx("icon-button", chatStack.length ? "nav-back-button" : "back-button")} onClick={chatStack.length ? returnToPreviousChat : () => setActiveChat(null)} title={chatStack.length ? "返回上层位置" : "返回会话列表"}><ArrowLeft size={18} /></button>
             <button className="conversation-title-button" type="button" onClick={openChatInfo} title="查看群组信息">
               <Avatar accountId={accountId} peerId={activeChat.id} label={activeChat.title} size={42} />
-              <span><h2>{activeChat.title}</h2><p>{activeChat.type} {activeChat.username ? `@${activeChat.username}` : ""}</p></span>
+              <span><h2>{activeChat.title}</h2><p>{chatDetails?.participantsCount
+                ? `${chatDetails.participantsCount.toLocaleString("zh-CN")} 位成员/订阅者${chatDetails.onlineCount ? ` · ${chatDetails.onlineCount} 人在线` : ""}`
+                : <>{activeChat.type}{activeChat.username ? ` @${activeChat.username}` : ""}</>}</p></span>
             </button>
             <button className="icon-button" onClick={openChatInfo} title="群组信息"><Info size={18} /></button>
           </header>
           {error && <p className="error inline">{error}</p>}
           <div className="messages" ref={messagesRef}>
             {hasOlder && <button className="history-button" onClick={loadOlderMessages} disabled={loadingOlder}>{loadingOlder ? "加载中" : "加载更早消息"}</button>}
-            {messageItems.map((item) => {
+            {messageItems.map((item, index) => {
               const ids = item.type === "group" ? item.messages.map((message) => String(message.id)) : [String(item.message.id)];
-              return <MessageBubble
-                key={item.id}
+              const firstDate = (item.type === "group" ? item.messages[0] : item.message)?.date;
+              const prevDate = index > 0 ? ((messageItems[index - 1].type === "group" ? messageItems[index - 1].messages[0] : messageItems[index - 1].message)?.date) : null;
+              const dayLabel = chatDayLabel(firstDate);
+              const prevLabel = prevDate ? chatDayLabel(prevDate) : null;
+              return <Fragment key={item.id}>
+                {dayLabel && dayLabel !== prevLabel && <div className="date-pill">{dayLabel}</div>}
+                <MessageBubble
                 item={item}
                 accountId={accountId}
                 chatId={activeChat.id}
@@ -3109,7 +3315,8 @@ function App() {
                     else messageNodeRefs.current.delete(id);
                   });
                 }}
-              />;
+              />
+              </Fragment>;
             })}
             {busy && <div className="empty">加载中</div>}
           </div>
