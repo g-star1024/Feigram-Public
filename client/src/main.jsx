@@ -308,6 +308,21 @@ function thumbnailMediaUrl(accountId, chatId, messageId) {
   return `/api/media/${accountId}/${encodeURIComponent(chatId)}/${messageId}/thumbnail?${params.toString()}`;
 }
 
+/* 2.6.61：图片预览优先加载缩略图（省流量、秒开；点击 <a> 打开的仍是原图），
+   缩略图不可用（无 thumbnail/加载失败）时回退原图——Telegram 官方客户端同款策略。 */
+function ImageMediaPreview({ accountId, chatId, messageId, href, label = "", compact = false }) {
+  const [thumbFailed, setThumbFailed] = useState(false);
+  return (
+    <a className={cx("media-preview image-preview", compact && "compact-media")} href={href} target="_blank" rel="noreferrer" title={label || "打开原图"}>
+      <QueuedImage
+        src={thumbFailed ? mediaUrl(accountId, chatId, messageId, true) : thumbnailMediaUrl(accountId, chatId, messageId)}
+        alt=""
+        onError={() => setThumbFailed(true)}
+      />
+    </a>
+  );
+}
+
 function FeigramVideo({ src, onError }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -333,9 +348,7 @@ function MessageMedia({ accountId, chatId, message, compact = false, onCache, ta
   const cacheLabel = cacheStatus === "completed" ? "已缓存" : cacheStatus === "downloading" ? "下载中" : cacheStatus === "queued" ? "排队中" : cacheStatus === "cancelled" ? "继续缓存" : "缓存";
   if (media.kind === "image") {
     return (
-      <a className={cx("media-preview image-preview", compact && "compact-media")} href={previewUrl} target="_blank" rel="noreferrer" title="打开原图">
-        <QueuedImage src={previewUrl} alt={label} />
-      </a>
+      <ImageMediaPreview accountId={accountId} chatId={chatId} messageId={message.id} href={previewUrl} label={label} compact={compact} />
     );
   }
   if (media.kind === "video") {
@@ -1811,7 +1824,7 @@ function ChatInfoPanel({ open, accountId, chat, details, loading, autoCacheKinds
             <div className="info-media-grid">
               {mediaTiles.map((file) => <button className="info-media-tile" type="button" key={`${file.id}-${file.fileName}`} onClick={() => onOpenMedia?.(file)} title={file.fileName}>
                 {file.kind === "image"
-                  ? <QueuedImage src={mediaUrl(accountId, chat.id, file.id, true)} alt="" />
+                  ? <ImageMediaPreview accountId={accountId} chatId={chat.id} messageId={file.id} href={mediaUrl(accountId, chat.id, file.id, true)} label={file.fileName} compact />
                   : <>
                     <QueuedImage src={thumbnailMediaUrl(accountId, chat.id, file.id)} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} />
                     <span className="info-tile-play"><Play size={16} /></span>
