@@ -1136,12 +1136,15 @@ async function deleteGoDownloadTask(userId, taskId) {
   return { ok: true };
 }
 
+// R4.76：返回可区分状态（queued/duplicate/cancelled/skip）。
+// 关键修正：此前 Node 排除 cancelled 做重复判断，但 Go 侧对 source=auto 的任务
+// 不会复活 cancelled 状态（R4.26 故意设计：后台缓存不得擅自复活用户取消的任务）。
+// 这导致「已取消」任务被重复计数为「已提交」，前端却过滤掉 cancelled，
+// 用户看到「提交 100 个、下载中心只有 2 个」的落差。
 async function cacheVideoSilentlyGo(userId, accountId, peerId, message, entity = null) {
   const contentType = message.document?.mimeType || "";
   const kind = mediaKind(message, contentType);
   const size = Number(message.file?.size || message.document?.size || 0);
-  // R4.57：返回可区分状态（queued/duplicate/skip），让调用方统计真实的
-  // 「新增/重复/跳过」，不再把三种情况混成一个 false。
   if (kind !== "video" || size <= VIDEO_CACHE_THRESHOLD) return "skip";
   const mediaInfo = await mediaFileInfo(userId, accountId, message, contentType, kind);
   const dedupKey = silentDedupKey(userId, accountId, peerId, mediaInfo.fileName, size);
@@ -1150,11 +1153,14 @@ async function cacheVideoSilentlyGo(userId, accountId, peerId, message, entity =
     task.userId === userId &&
     task.accountId === accountId &&
     task.peerId === peerId &&
-    task.status !== "cancelled" &&
     (task.id === goDownloaderTaskId(userId, accountId, peerId, message.id) ||
       silentDedupKey(task.userId, task.accountId, task.peerId, task.fileName, task.size) === dedupKey)
   ));
-  if (duplicate) return "duplicate";
+  if (duplicate) {
+    // cancelled 单独分类——Go 侧不会为 auto 来源复活它，
+    // 单独统计才能解释「为什么没新增」。
+    return duplicate.status === "cancelled" ? "cancelled" : "duplicate";
+  }
   await ensureGoDownloadTask(userId, accountId, peerId, message.id, {
     source: "auto",
     autoCache: true,
@@ -1172,11 +1178,11 @@ async function cacheVideoSilentlyGo(userId, accountId, peerId, message, entity =
 // 现在提交即受理（秒回 { started:true }），扫描在后台执行，结果经同路径 GET
 // 状态接口轮询取回；各阶段打点日志，失败原因记入 job.error 不静默。
 const autoCacheJobs = new Map();
-// R4.65：单次后台缓存提交上限——大群几百个视频不再一次性全部入队。
-const AUTO_CACHE_SUBMIT_CAP = 30;
+// R4.75：单次后台缓存提交上限——用户要求由 30 提升至 100，大群一次可提交更多视频。
+const AUTO_CACHE_SUBMIT_CAP = 100;
 // R4.67：扫描深度翻页——R4.57 的「只扫最近 200 条」让下拉加载出的更早视频永远
 // 没机会入队（用户实测：绿勾只出现在首屏内容）。改为按 before 游标循环翻页；
-// 已入队的按重复跳过且不占 30 名额，因此重复勾选会逐轮向更早的历史补齐。
+// 已入队的按重复跳过且不占 100 名额，因此重复勾选会逐轮向更早的历史补齐。
 //
 // R4.71 修正：页大小必须 ≤ Go /messages 的单次 RPC 硬上限（messages.getHistory
 // 的 limit 上限为 100，见 Telegram 官方 offsets 文档「typically between 1 and 100」）。
@@ -1264,15 +1270,16 @@ async function runAutoCacheScan(userId, accountId, peerId, job, key) {
     const entity = await resolveNativePeerEntity(userId, accountId, peerId);
     let queued = 0;
     let duplicates = 0;
+    let cancelled = 0;
     let skipped = 0;
     let failed = 0;
     let scanned = 0;
     let pages = 0;
     let reachedEnd = false;
     let before = 0;
-    // R4.65：单次提交上限 30——大群几百个视频不再一次性全部入队挤占
-    // 并发与磁盘；达到上限即停止翻页（不再像旧实现那样把剩余消息逐条计
-    // skipped），重复勾选时已入队的按重复跳过、不占名额，继续向更早历史补。
+    // R4.75：单次提交上限 100（原 30，用户要求提升）——大群一次可入队更多视频；
+    // 达到上限即停止翻页（不再像旧实现那样把剩余消息逐条计 skipped），
+    // 重复勾选时已入队的按重复跳过、不占名额，继续向更早历史补。
     pageLoop: for (let page = 0; page < AUTO_CACHE_SCAN_PAGES; page += 1) {
       const items = await downloaderSidecar.accountMessages({
         userId, accountId, peer: peerId, limit: AUTO_CACHE_SCAN_PAGE_SIZE, before
@@ -1295,6 +1302,7 @@ async function runAutoCacheScan(userId, accountId, peerId, job, key) {
           const status = await cacheVideoSilentlyGo(userId, accountId, peerId, message, entity);
           if (status === "queued") queued += 1;
           else if (status === "duplicate") duplicates += 1;
+          else if (status === "cancelled") cancelled += 1;
           else skipped += 1;
         } catch (err) {
           failed += 1;
@@ -1313,12 +1321,12 @@ async function runAutoCacheScan(userId, accountId, peerId, job, key) {
       }
     }
     job.result = {
-      queued, scanned, pages, duplicates, skipped, failed,
+      queued, scanned, pages, duplicates, cancelled, skipped, failed,
       capped: queued >= AUTO_CACHE_SUBMIT_CAP,
       reachedEnd
     };
     job.status = "done";
-    console.log(`[auto-cache] ${key} 完成：新增 ${queued}/重复 ${duplicates}/跳过 ${skipped}/失败 ${failed}，扫描 ${pages} 页 ${scanned} 条${reachedEnd ? "（已到历史尽头）" : ""}，总耗时 ${Date.now() - startedMs}ms`);
+    console.log(`[auto-cache] ${key} 完成：新增 ${queued}/重复 ${duplicates}/已取消 ${cancelled}/跳过 ${skipped}/失败 ${failed}，扫描 ${pages} 页 ${scanned} 条${reachedEnd ? "（已到历史尽头）" : ""}，总耗时 ${Date.now() - startedMs}ms`);
   } catch (err) {
     job.status = "error";
     job.error = err.message || String(err);
@@ -1523,6 +1531,8 @@ module.exports = {
   autoCachePagePlan,
   AUTO_CACHE_SCAN_PAGE_SIZE,
   AUTO_CACHE_SCAN_PAGES,
+  // R4.76：仅供单测（已取消任务不应被后台缓存重复计数为「已提交」）。
+  cacheVideoSilentlyGo,
   // R4.73：以下三项仅供单测（本地优先播放逻辑 + 在线代理超时/报错），不参与运行时业务逻辑。
   nativeCachedFile,
   serveLocalFile,
