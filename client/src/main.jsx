@@ -1,4 +1,4 @@
-import React, { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { io } from "socket.io-client";
 import {
@@ -75,6 +75,12 @@ function resolveInitialScheme() {
 }
 
 /* V3.0：会话列表时间与消息流日期胶囊（今天 HH:MM / 昨天 / 周X / M月D日）。 */
+/* 2.6.60（借鉴 Telegram Web A 性能措施）：Intl.DateTimeFormat 构造开销大，
+   消息流每条每帧都新建实例会放大整页渲染成本——模块级复用同一 formatter。 */
+const FMT_HM = new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit" });
+const FMT_MD = new Intl.DateTimeFormat("zh-CN", { month: "numeric", day: "numeric" });
+const FMT_MDHM = new Intl.DateTimeFormat("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+
 function chatDayKey(value) {
   if (!value) return "";
   const date = new Date(value);
@@ -93,7 +99,7 @@ function chatDayLabel(value) {
   if (key === todayKey) return "今天";
   if (key === yesterdayKey) return "昨天";
   if (now - date < 7 * 86400e3) return ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][date.getDay()];
-  return new Intl.DateTimeFormat("zh-CN", { month: "numeric", day: "numeric" }).format(date);
+  return FMT_MD.format(date);
 }
 
 function chatListTime(value) {
@@ -103,13 +109,17 @@ function chatListTime(value) {
   const now = new Date();
   const key = chatDayKey(value);
   const todayKey = chatDayKey(now);
-  if (key === todayKey) return new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit" }).format(date);
+  if (key === todayKey) return FMT_HM.format(date);
   return chatDayLabel(value);
 }
 
 function formatTime(value) {
   if (!value) return "";
-  return new Intl.DateTimeFormat("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
+  try {
+    return FMT_MDHM.format(new Date(value));
+  } catch {
+    return "";
+  }
 }
 
 function formatBytes(value) {  const size = Number(value || 0);
@@ -214,13 +224,17 @@ function avatarUrl(accountId, peerId) {
 
 function Avatar({ accountId, peerId, label, size = 40 }) {
   const [failed, setFailed] = useState(false);
+  const src = accountId ? avatarUrl(accountId, peerId) : "";
+  // 2.6.60 修复：failed 状态此前不随 src 重置——切换账号/会话后头像 URL 变了，
+  // 但旧图加载失败的 failed 仍为 true，导致永远显示首字母占位。
+  useEffect(() => { setFailed(false); }, [src]);
   const initials = (label || "?").trim().slice(0, 1).toUpperCase();
   if (!accountId || failed) {
     return <span className="avatar" style={{ height: size, width: size }}>{initials || <UserRound size={18} />}</span>;
   }
   return (
     <span className="avatar avatar-image" style={{ height: size, width: size }}>
-      <QueuedImage src={avatarUrl(accountId, peerId)} alt={label || "avatar"} onError={() => setFailed(true)} />
+      <QueuedImage src={src} alt={label || "avatar"} onError={() => setFailed(true)} />
     </span>
   );
 }
@@ -382,15 +396,19 @@ function buildMessageItems(messages) {
   return items;
 }
 
-function MessageBubble({ item, accountId, chatId, showSender, showMedia, playerMode, onOpenLink, onInlineButton, onCacheMedia, downloadTasks, highlighted = false, messageRef }) {
+/* 2.6.60（借鉴 Telegram Web A 的 Teact 记忆化）：React.memo 包裹消息气泡 +
+   全部回调经 useCallback 稳定 + 下载任务经 ref 读取。此前输入框每敲一个字、
+   下载进度每 3 秒轮询一次都会让整条消息流（数百个气泡 + 链接正则解析）全量重渲染。 */
+const MessageBubble = React.memo(function MessageBubble({ item, accountId, chatId, showSender, showMedia, playerMode, onOpenLink, onInlineButton, onCacheMedia, getTask, highlighted = false, dataMids = "" }) {
   const messages = item.type === "group" ? item.messages : [item.message];
   const first = messages[0];
   const caption = messages.find((message) => message.text) || first;
-  const taskFor = (message) => downloadTasks.find((task) => (
-    task.accountId === accountId && task.peerId === chatId && Number(task.messageId) === Number(message.id)
-  ));
+  const taskFor = (message) => {
+    const task = getTask?.(accountId, chatId, message.id);
+    return task && task.accountId === accountId ? task : undefined;
+  };
   return (
-    <article ref={messageRef} className={cx("message-row", first.outgoing && "mine", highlighted && "jump-highlight")}>
+    <article data-mids={dataMids} className={cx("message-row", first.outgoing && "mine", highlighted && "jump-highlight")}>
       {showSender && !first.outgoing && <Avatar accountId={accountId} peerId={first.sender?.id} label={first.sender?.title || first.senderId} size={34} />}
       <div className={cx("bubble", first.outgoing && "mine", item.type === "group" && "media-group-bubble")}>
         {showSender && !first.outgoing && <div className="sender-line">{first.sender?.title || first.senderId}<span>{first.sender?.username ? `@${first.sender.username}` : first.senderId}</span></div>}
@@ -409,7 +427,7 @@ function MessageBubble({ item, accountId, chatId, showSender, showMedia, playerM
       </div>
     </article>
   );
-}
+});
 
 function useSocket(token) {
   return useMemo(() => token ? io("/", { auth: { token } }) : null, [token]);
@@ -1766,8 +1784,9 @@ function PlaybackModal({ item, playerMode, onClose }) {
 }
 
 /* 2.6.58：资料栏 1:1 对齐设计稿——头像居中 + 共享媒体网格（查看全部→资源库）
-   + 文件列表（下载中心→下载视图）+ 自动缓存开关；去掉旧版 tab 筛选与分页 UI。 */
-function ChatInfoPanel({ open, accountId, chat, details, loading, autoCache, autoCacheBusy, autoCacheResult, cachedKeys, onAutoCacheChange, onClose, onOpenMedia, onViewChange }) {
+   + 文件列表（下载中心→下载视图）+ 自动缓存开关；去掉旧版 tab 筛选与分页 UI。
+   2.6.60：自动缓存由「仅新视频」扩展为 视频/图片/文件 三类独立开关。 */
+function ChatInfoPanel({ open, accountId, chat, details, loading, autoCacheKinds, autoCacheBusy, autoCacheResult, cachedKeys, onAutoCacheChange, onClose, onOpenMedia, onViewChange }) {
   if (!open || !chat) return null;
   const info = details || chat;
   const resources = info.files || [];
@@ -1816,11 +1835,19 @@ function ChatInfoPanel({ open, accountId, chat, details, loading, autoCache, aut
           </section>
           <section className="info-sec">
             <div className="info-sec-head"><h4>自动缓存</h4></div>
-            <label className="info-autocache">
-              <span>缓存此会话新视频</span>
-              <input type="checkbox" checked={Boolean(autoCache)} disabled={autoCacheBusy} onChange={(event) => onAutoCacheChange?.(event.target.checked)} />
-              <i className="info-switch" aria-hidden="true" />
-            </label>
+            {[["video", "缓存此会话新视频"], ["image", "缓存此会话新图片"], ["file", "缓存此会话新文件"]].map(([kind, kindLabel]) => (
+              <label className="info-autocache" key={kind}>
+                <span>{kindLabel}</span>
+                <input
+                  type="checkbox"
+                  checked={Boolean(autoCacheKinds?.[kind])}
+                  disabled={autoCacheBusy}
+                  onChange={(event) => onAutoCacheChange?.(kind, event.target.checked)}
+                />
+                <i className="info-switch" aria-hidden="true" />
+              </label>
+            ))}
+            <small className="info-autocache-hint">开启后，本会话新收到的对应类型媒体自动进入后台缓存；视频还支持向历史消息深度补扫。</small>
             {autoCacheResult && <p className="info-cache-result">{autoCacheResult}</p>}
           </section>
         </>}
@@ -1912,6 +1939,98 @@ function LibraryPage({ accountId, downloads = [], silentCaches = [], onPlay }) {
   );
 }
 
+/* 2.6.60（借鉴 Telegram 桌面端 compose 区隔离 + Web A 记忆化思路）：
+   输入框与搜索框各自持有本地状态——此前 draft/query 都挂在 App 顶层，
+   每敲一个字会让整条消息流（数百个气泡 + 正则链接解析）与会话列表全量重渲染。 */
+function Composer({ onSubmit }) {
+  const [draft, setDraft] = useState("");
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const fieldRef = useRef(null);
+  const emojiWrapRef = useRef(null);
+
+  // 输入框自动增高（Telegram 风格），上限约 6 行。
+  useEffect(() => {
+    const el = fieldRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 132)}px`;
+  }, [draft]);
+
+  // emoji 弹层：点击面板外或按 Esc 关闭。
+  useEffect(() => {
+    if (!emojiOpen) return undefined;
+    const onDown = (event) => { if (!emojiWrapRef.current?.contains(event.target)) setEmojiOpen(false); };
+    const onKey = (event) => { if (event.key === "Escape") setEmojiOpen(false); };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [emojiOpen]);
+
+  async function submit(event) {
+    event?.preventDefault?.();
+    const text = draft.trim();
+    if (!text) return;
+    setDraft("");
+    const ok = await onSubmit?.(text);
+    if (!ok) setDraft(text); // 发送失败恢复草稿（原行为：错误时 draft 回填）
+  }
+
+  return (
+    <form className="composer" onSubmit={submit}>
+      <div className="composer-field">
+        <textarea
+          ref={fieldRef}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              submit(event);
+            }
+          }}
+          placeholder="输入消息"
+          rows={1}
+        />
+        <div className="emoji-wrap" ref={emojiWrapRef}>
+          <button type="button" className={cx("emoji-btn", emojiOpen && "active")} title="表情" onClick={() => setEmojiOpen((value) => !value)}><Smile size={19} /></button>
+          {emojiOpen && <div className="emoji-pop" role="menu">
+            {["😀", "😂", "🥰", "😊", "😎", "🤔", "👍", "🙏", "🔥", "🎉", "❤️", "✅", "⭐", "🚀", "💯", "🤝", "😅", "😴"].map((emoji) => (
+              <button key={emoji} type="button" onClick={() => { setDraft((value) => value + emoji); fieldRef.current?.focus(); }}>{emoji}</button>
+            ))}
+          </div>}
+        </div>
+      </div>
+      <button className="primary" title="发送"><Send size={18} /></button>
+    </form>
+  );
+}
+
+function ChatSearch({ onSearch, onClear }) {
+  const [query, setQuery] = useState("");
+  return (
+    <form className="search" onSubmit={(event) => { event.preventDefault(); onSearch?.(query); }}>
+      <Search size={17} />
+      <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索私聊、群组、频道" />
+      {query && <button type="button" title="清除搜索" onClick={() => { setQuery(""); onClear?.(); }}><X size={16} /></button>}
+      <button title="搜索"><RefreshCw size={16} /></button>
+    </form>
+  );
+}
+
+/* 2.6.60：自动缓存设置升级为三类开关（video/image/file）。兼容旧布尔存储：
+   true → { video: true }；三类全空 → null（视为未开启）。 */
+function normalizeAutoCacheEntry(value) {
+  if (value === true) return { video: true, image: false, file: false };
+  if (value && typeof value === "object") {
+    const entry = { video: Boolean(value.video), image: Boolean(value.image), file: Boolean(value.file) };
+    return entry.video || entry.image || entry.file ? entry : null;
+  }
+  return null;
+}
+
 function App() {
   const [token, setTokenState] = useState(getToken());
   const [me, setMe] = useState(null);
@@ -1933,11 +2052,10 @@ function App() {
     playerMode: "browser"
   });
   const [activeFolder, setActiveFolder] = useState("all");
-  // 2.6.58：统一视图切换——切走时顺手收起会话资料栏与 emoji 面板，避免悬浮层跨视图残留。
+  // 2.6.58：统一视图切换——切走时收起会话资料栏（emoji 面板已下沉到 Composer 内部管理）。
   const switchView = (next) => {
     setView(next);
     setChatInfoOpen(false);
-    setEmojiOpen(false);
   };
   const [activeChat, setActiveChat] = useState(null);
   // R4.53：当前会话键（account:peer）。selectChat 里同步更新，用于防止
@@ -1951,9 +2069,8 @@ function App() {
   const [messages, setMessages] = useState([]);
   const [hasOlder, setHasOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [query, setQuery] = useState("");
-  const [busy, setBusy] = useState(false);
+  // 2.6.60：draft/query 下沉到 Composer/ChatSearch 组件本地状态（输入不再重渲染全页）。
+  const [query, setQuery] = useState("");  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
   const [adminOpen, setAdminOpen] = useState(false);
@@ -1975,11 +2092,23 @@ function App() {
   const [silentCaches, setSilentCaches] = useState([]);
   const [silentCacheState, setSilentCacheState] = useState({ enabled: true, rateLimitBps: 0, concurrency: 1, mode: "conservative" });
   const [chatInfoOpen, setChatInfoOpen] = useState(false);
-  const [emojiOpen, setEmojiOpen] = useState(false);
   const [chatDetails, setChatDetails] = useState(null);
   const [chatDetailsLoading, setChatDetailsLoading] = useState(false);
   const [chatMediaLoadingMore, setChatMediaLoadingMore] = useState(false);
-  const [autoCacheChats, setAutoCacheChats] = useState(() => JSON.parse(localStorage.getItem("feigrame.autoCacheChats") || "{}"));
+  // 2.6.60：autoCacheChats 升级为 { video, image, file } 三开关对象（兼容旧布尔值）。
+  const [autoCacheChats, setAutoCacheChats] = useState(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem("feigrame.autoCacheChats") || "{}");
+      const next = {};
+      for (const [key, value] of Object.entries(raw || {})) {
+        const entry = normalizeAutoCacheEntry(value);
+        if (entry) next[key] = entry;
+      }
+      return next;
+    } catch {
+      return {};
+    }
+  });
   const [autoCacheBusy, setAutoCacheBusy] = useState(false);
   // R4.59：后台缓存扫描结果持久显示在勾选框下方（toast 几秒即逝，用户错过就变成「没反应」）。
   const [autoCacheResult, setAutoCacheResult] = useState(null);
@@ -2000,9 +2129,43 @@ function App() {
   const [playback, setPlayback] = useState(null);
   const socket = useSocket(token);
   const messagesRef = useRef(null);
-  const messageNodeRefs = useRef(new Map());
   const shouldScrollBottomRef = useRef(false);
   const pendingScrollRef = useRef(null);
+  /* 2.6.60：状态镜像 refs——稳定回调（React.memo 消息气泡的前提）经 refs 读最新值，
+     不再因闭包过期导致串数据（message:new handler 的 activeChat 陈旧闭包正是旧 bug）。 */
+  const activeChatRef = useRef(null);
+  const accountIdRef = useRef(accountId);
+  const appSettingsRef = useRef(appSettings);
+  const autoCacheChatsRef = useRef(autoCacheChats);
+  const messagesListRef = useRef(messages);
+  const downloadsRef = useRef(downloads);
+  const silentCachesRef = useRef(silentCaches);
+  const foldersRef = useRef(folders);
+  const chatsRef = useRef(chats);
+  const accountsRef = useRef(accounts);
+  const activeFolderRef = useRef(activeFolder);
+  const activeTaskCountRef = useRef(0);
+  const selectChatRef = useRef(null);
+  const reloadActiveRef = useRef(null);
+  // 自动缓存提交去重（peerId:messageId），60s 后放开避免服务端重复建任务。
+  const autoCacheInFlightRef = useRef(new Set());
+  activeChatRef.current = activeChat;
+  accountIdRef.current = accountId;
+  appSettingsRef.current = appSettings;
+  autoCacheChatsRef.current = autoCacheChats;
+  messagesListRef.current = messages;
+  downloadsRef.current = downloads;
+  silentCachesRef.current = silentCaches;
+  foldersRef.current = folders;
+  chatsRef.current = chats;
+  accountsRef.current = accounts;
+  activeFolderRef.current = activeFolder;
+  activeTaskCountRef.current =
+    downloads.filter((item) => ["queued", "downloading", "running"].includes(item.status)).length +
+    silentCaches.filter((item) => ["queued", "downloading", "running"].includes(item.status)).length;
+  // 稳定回调经 ref 调用最新的普通函数实现（函数声明在组件作用域内提升，安全）。
+  selectChatRef.current = selectChat;
+  reloadActiveRef.current = reloadActiveMessages;
   const [highlightMessageId, setHighlightMessageId] = useState(0);
   const activeAccount = accounts.find((account) => account.id === accountId);
   const newestAnnouncementId = announcements[0]?.id || "";
@@ -2103,22 +2266,27 @@ function App() {
 
   useEffect(() => {
     if (!socket) return;
+    /* 2.6.60 修复：handler 此前闭包捕获 activeChat/accountId/appSettings，
+       effect 依赖不含它们——切会话后新消息仍按旧会话 id 写缓存（串数据）。
+       现全部经 refs 读最新值；通知只在页面后台/失焦时弹（Telegram 行为：
+       正在看这个会话时不再打扰）。 */
     const handler = ({ accountId: incomingAccount, message }) => {
-      if (incomingAccount !== accountId) return;
+      if (incomingAccount !== accountIdRef.current) return;
+      const chat = activeChatRef.current;
       const stick = isNearBottom(messagesRef.current);
-      if (notifications && appSettings.notificationEnabled && !message.outgoing && message.text) {
-        new Notification("Feigram 新消息", { body: appSettings.notificationPreview ? message.text.slice(0, 120) : "收到一条新消息" });
+      if (notifications && appSettingsRef.current.notificationEnabled && !message.outgoing && message.text && (document.hidden || document.hasFocus?.() === false)) {
+        new Notification("Feigram 新消息", { body: appSettingsRef.current.notificationPreview ? message.text.slice(0, 120) : "收到一条新消息" });
       }
       shouldScrollBottomRef.current = stick;
       setMessages((current) => {
         // R4.53：实时新消息也同步进本地缓存（保持缓存与最新窗口一致，幂等去重）。
-        if (activeChat) saveMessages(accountId, activeChat.id, [...current, message], false);
+        if (chat) saveMessages(accountIdRef.current, chat.id, [...current, message], false);
         return [...current, message];
       });
     };
     socket.on("message:new", handler);
     return () => socket.off("message:new", handler);
-  }, [socket, accountId, notifications, appSettings.notificationEnabled, appSettings.notificationPreview]);
+  }, [socket, notifications]);
 
   useEffect(() => {
     if (!socket) return;
@@ -2178,14 +2346,77 @@ function App() {
     return () => socket.off("native:transport-changed", onTransport);
   }, [socket]);
 
+  /* 2.6.60（借鉴 Telegram 自适应拉取节奏）：固定 3s 全速轮询改为自适应——
+     有进行中任务 3s、空闲 20s、页面隐藏 30s；回到前台立即补拉一次。
+     此前无任务也 3s 一轮，空闲时段白耗 CPU/服务端（且 socket 更新通道
+     在 M4.1 后已不存在，轮询是唯一数据源，不能取消只能调节奏）。 */
   useEffect(() => {
     if (!token) return;
-    const timer = window.setInterval(() => {
-      loadDownloads();
-      loadSilentCaches();
-    }, 3000);
-    return () => window.clearInterval(timer);
+    let stopped = false;
+    let timer = null;
+    const tick = async () => {
+      timer = null;
+      if (stopped) return;
+      await Promise.all([loadDownloads(), loadSilentCaches()]);
+      if (stopped) return;
+      const idle = document.visibilityState !== "visible";
+      timer = window.setTimeout(tick, idle ? 30000 : activeTaskCountRef.current > 0 ? 3000 : 20000);
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && !timer && !stopped) tick();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    timer = window.setTimeout(tick, 3000);
+    return () => {
+      stopped = true;
+      if (timer) window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [token]);
+
+  /* 2.6.60：恢复「实时新消息」。M4.1 卸载 GramJS 后服务端 message:new 推送已无发射源，
+     新消息此前只有重进会话才能看到。借鉴 Telegram「update gap 补拉」：对当前打开的
+     会话按 ID 锚定做增量补拉（8s 间隔、页面可见时），按 id 去重合并进消息流；
+     真正的新消息触发通知（仅后台/失焦）与自动缓存。 */
+  useEffect(() => {
+    if (!token || !accountId) return;
+    let stopped = false;
+    let timer = null;
+    const tick = async () => {
+      timer = null;
+      if (stopped) return;
+      const chat = activeChatRef.current;
+      const accId = accountIdRef.current;
+      if (chat && accId && document.visibilityState === "visible") {
+        try {
+          const list = await api(`/api/messages?account=${encodeURIComponent(accId)}&peer=${encodeURIComponent(chat.id)}&limit=30`, { timeoutMs: 20000 });
+          if (stopped || activeChatKeyRef.current !== cacheKeyOf(accId, chat.id)) return;
+          const current = messagesListRef.current;
+          const known = new Set(current.map((item) => String(item.id)));
+          const added = list.filter((item) => item.id !== undefined && item.id !== null && !known.has(String(item.id)));
+          if (added.length) {
+            const map = new Map(current.map((item) => [String(item.id), item]));
+            for (const item of added) map.set(String(item.id), item);
+            const merged = [...map.values()].sort((a, b) => Number(a.id) - Number(b.id));
+            setMessages(merged);
+            saveMessages(accId, chat.id, merged, false);
+            if (isNearBottom(messagesRef.current)) shouldScrollBottomRef.current = true;
+            if (document.hidden || document.hasFocus?.() === false) {
+              const firstNew = added.find((item) => item.text && !item.outgoing);
+              if (firstNew) new Notification("Feigram 新消息", { body: appSettingsRef.current.notificationPreview ? firstNew.text.slice(0, 120) : "收到一条新消息" });
+            }
+            autoCacheNewMessages(accId, chat.id, added);
+          }
+        } catch { /* 补拉失败静默，下一轮重试 */ }
+      }
+      if (!stopped) timer = window.setTimeout(tick, 8000);
+    };
+    timer = window.setTimeout(tick, 8000);
+    return () => {
+      stopped = true;
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [token, accountId]);
 
   useEffect(() => {
     const element = messagesRef.current;
@@ -2204,7 +2435,8 @@ function App() {
     requestAnimationFrame(() => {
       if (!element) return;
       if (pending.messageId) {
-        const node = messageNodeRefs.current.get(String(pending.messageId));
+        // 2.6.60：消息节点改用 data-mids 属性查找（配合 React.memo 移除 per-item ref 回调）。
+        const node = messagesRef.current?.querySelector(`[data-mids~="${pending.messageId}"]`);
         if (node) {
           node.scrollIntoView({ block: "center" });
           setHighlightMessageId(Number(pending.messageId));
@@ -2301,11 +2533,6 @@ function App() {
     }
   }
 
-  async function clearSearch() {
-    setQuery("");
-    await loadChats("");
-  }
-
   async function loadFolders() {
     if (!accountId) return;
     const list = await api(`/api/folders?account=${encodeURIComponent(accountId)}`).catch(() => []);
@@ -2322,7 +2549,6 @@ function App() {
     setChatDetails(null);
     setAutoCacheResult(null);
     stopAutoCachePolling();
-    messageNodeRefs.current.clear();
     const targetMessageId = Number(options.messageId || 0);
     if (targetMessageId) {
       shouldScrollBottomRef.current = false;
@@ -2540,10 +2766,19 @@ function App() {
     autoCachePollKeyRef.current = key;
     // 15 分钟兜底：超时后停止轮询但后台扫描仍在跑，提示去缓存列表确认。
     const deadline = Date.now() + 15 * 60 * 1000;
+    // 2.6.60：回滚只移除 video 位（设置已是三类开关对象），不再整键删除。
     const rollbackCheckbox = () => {
       setAutoCacheChats((prev) => {
-        const next = { ...prev };
-        delete next[key];
+        const next = {};
+        for (const [k, v] of Object.entries(prev)) {
+          if (k === key) {
+            const entry = { ...(normalizeAutoCacheEntry(v) || {}) };
+            delete entry.video;
+            if (entry.image || entry.file) next[k] = entry;
+            continue;
+          }
+          next[k] = v;
+        }
         try { localStorage.setItem("feigrame.autoCacheChats", JSON.stringify(next)); } catch {}
         return next;
       });
@@ -2588,23 +2823,123 @@ function App() {
     }, 2500);
   }
 
-  async function setChatAutoCache(enabled) {
-    if (!activeChat) return;
-    const key = `${accountId}:${activeChat.id}`;
-    const next = { ...autoCacheChats, [key]: enabled };
-    if (!enabled) delete next[key];
+  /* ===== 2.6.60：图片/文件自动缓存（客户端扫描 + 新消息即时缓存） ===== */
+
+  function currentAutoCacheEntryFor(accId, chatId) {
+    return normalizeAutoCacheEntry(autoCacheChatsRef.current[`${accId}:${chatId}`]);
+  }
+
+  // 提交单条媒体缓存任务（服务端按 id/dedupKey 幂等去重）。
+  function submitCacheTask(accId, chatId, message) {
+    const dedupe = `${chatId}:${message.id}`;
+    if (autoCacheInFlightRef.current.has(dedupe)) return Promise.resolve("duplicate");
+    autoCacheInFlightRef.current.add(dedupe);
+    return api(`/api/media/${encodeURIComponent(accId)}/${encodeURIComponent(chatId)}/${message.id}/cache`, { method: "POST", timeoutMs: 60000 })
+      .then((result) => {
+        if (result?.id) setDownloads((current) => mergeDownloads([result, ...current.filter((item) => item.id !== result.id)]));
+        return "queued";
+      })
+      .catch(() => "failed")
+      .finally(() => {
+        window.setTimeout(() => autoCacheInFlightRef.current.delete(dedupe), 60000);
+      });
+  }
+
+  // 新消息到达（增量补拉/推送）时按会话开关自动提交缓存。
+  function autoCacheNewMessages(accId, chatId, added) {
+    const entry = currentAutoCacheEntryFor(accId, chatId);
+    if (!entry) return;
+    const kinds = ["video", "image", "file"].filter((kind) => entry[kind]);
+    if (!kinds.length) return;
+    for (const message of added) {
+      if (message.outgoing || !message.media) continue;
+      if (!kinds.includes(message.media.kind)) continue;
+      submitCacheTask(accId, chatId, message);
+    }
+  }
+
+  // 图片/文件历史补扫：/api/messages before 游标深翻页（≤20 页）+ 并发 3 提交（≤100 条）。
+  // 服务端 /media/:id/cache 对图片/文档同样有效（startGoDownloadTask 按 mediaKind 分流）。
+  async function scanAndQueueChatMedia(accId, chatId, kinds) {
+    const PAGE_SIZE = 100;
+    const MAX_PAGES = 20;
+    const SUBMIT_CAP = 100;
+    const known = new Set();
+    for (const task of [...downloadsRef.current, ...silentCachesRef.current]) {
+      if (["queued", "downloading", "running", "completed"].includes(task.status)) {
+        known.add(`${task.peerId}:${task.messageId}`);
+      }
+    }
+    const labels = { video: "视频", image: "图片", file: "文件" };
+    const kindText = kinds.map((kind) => labels[kind] || kind).join("/");
+    let before = 0;
+    let pages = 0;
+    let scanned = 0;
+    let queued = 0;
+    let failed = 0;
+    let reachedEnd = false;
+    while (pages < MAX_PAGES && queued < SUBMIT_CAP) {
+      let list = [];
+      try {
+        list = await api(`/api/messages?account=${encodeURIComponent(accId)}&peer=${encodeURIComponent(chatId)}&limit=${PAGE_SIZE}${before ? `&before=${encodeURIComponent(before)}` : ""}`, { timeoutMs: 80000 });
+      } catch (err) {
+        if (!pages) throw err; // 首页失败直接报错给用户
+        break;
+      }
+      if (!list.length) {
+        reachedEnd = true;
+        break;
+      }
+      pages += 1;
+      scanned += list.length;
+      const matches = list.filter((m) => !m.outgoing && m.media && kinds.includes(m.media.kind));
+      before = Math.min(...list.map((m) => Number(m.id)).filter(Boolean));
+      if (!Number.isFinite(before) || !before) break;
+      const pool = [...matches];
+      while (pool.length && queued < SUBMIT_CAP) {
+        const batch = pool.splice(0, 3);
+        const results = await Promise.all(batch.map(async (m) => {
+          if (known.has(`${chatId}:${m.id}`)) return "duplicate";
+          return submitCacheTask(accId, chatId, m);
+        }));
+        for (const result of results) {
+          if (result === "queued") queued += 1;
+          else if (result === "failed") failed += 1;
+        }
+      }
+      if (queued >= SUBMIT_CAP) break;
+    }
+    const parts = [`扫描 ${pages} 页共 ${scanned} 条消息${reachedEnd ? "（已到历史尽头）" : ""}`, `已提交 ${queued} 个${kindText}缓存任务`];
+    if (failed) parts.push(`${failed} 个失败`);
+    if (queued >= SUBMIT_CAP) parts.push("已达单次上限 100，重新开关可继续补齐");
+    else if (!reachedEnd) parts.push("重新开关可继续向更早补齐");
+    return parts.join("，");
+  }
+
+  // 2.6.60：setChatAutoCache 升级为 (kind, enabled)——video 走服务端深度扫描，
+  // image/file 走客户端扫描 + 新消息即时缓存。
+  async function setChatAutoCache(kind, enabled) {
+    if (!activeChat || !["video", "image", "file"].includes(kind)) return;
+    const accId = accountId;
+    const chatId = activeChat.id;
+    const key = `${accId}:${chatId}`;
+    const entry = { ...(normalizeAutoCacheEntry(autoCacheChats[key]) || { video: false, image: false, file: false }) };
+    entry[kind] = enabled;
+    if (!enabled) delete entry[kind];
+    const next = { ...autoCacheChats };
+    if (entry.video || entry.image || entry.file) next[key] = entry;
+    else delete next[key];
     setAutoCacheChats(next);
     localStorage.setItem("feigrame.autoCacheChats", JSON.stringify(next));
     if (!enabled) {
-      stopAutoCachePolling();
+      if (kind === "video" && !entry.video) stopAutoCachePolling();
       setAutoCacheResult(null);
       return;
     }
     setAutoCacheBusy(true);
     setAutoCacheResult(null);
-    const accId = accountId;
-    const chatId = activeChat.id;
     try {
+      if (kind === "video") {
       // R4.60：提交只受理（秒回），扫描在 Node 后台执行——代理差时不再顶穿
       // 前端超时；结果/失败原因由轮询显示在勾选框下方。
       // R4.66：优先走 WebSocket 受理——受理本身同步秒回，但大群信息面板打开时
@@ -2630,15 +2965,24 @@ function App() {
       if (!submit.ok) throw new Error(submit.error);
       setAutoCacheResult("已开始后台扫描本群视频（深度翻页，较久，结果出来后显示在这里）…");
       startAutoCachePolling(accId, chatId);
+      } else {
+        const kinds = ["image", "file"].filter((k) => (next[key]?.[k] || k === kind));
+        const text = await scanAndQueueChatMedia(accId, chatId, kinds.length ? kinds : [kind]);
+        setAutoCacheResult(text);
+        notify(text);
+      }
     } catch (err) {
       setAutoCacheResult(`提交失败：${err.message}`);
       notify(err.message);
-      setAutoCacheChats((prev) => {
-        const rolled = { ...prev };
-        delete rolled[key];
-        try { localStorage.setItem("feigrame.autoCacheChats", JSON.stringify(rolled)); } catch {}
-        return rolled;
-      });
+      // 回滚仅当前 kind，不影响该会话已开启的其他类型。
+      const rolled = { ...autoCacheChatsRef.current };
+      const rolledEntry = { ...(normalizeAutoCacheEntry(rolled[key]) || {}) };
+      delete rolledEntry[kind];
+      if (rolledEntry.video || rolledEntry.image || rolledEntry.file) rolled[key] = rolledEntry;
+      else delete rolled[key];
+      try { localStorage.setItem("feigrame.autoCacheChats", JSON.stringify(rolled)); } catch {}
+      setAutoCacheChats(rolled);
+      if (kind === "video") stopAutoCachePolling();
     } finally {
       setAutoCacheBusy(false);
     }
@@ -2696,11 +3040,17 @@ function App() {
     }
   }
 
-  function notify(message) {
+  // 2.6.60：notify 与消息气泡回调全部 useCallback 化（配合 React.memo 消除连锁重渲染）。
+  const notify = useCallback((message) => {
     setToast(message);
     window.clearTimeout(notify.timer);
     notify.timer = window.setTimeout(() => setToast(""), 4200);
-  }
+  }, []);
+
+  // 下载任务查找：经 downloadsRef 读最新列表，引用稳定不破坏气泡 memo。
+  const getTaskFor = useCallback((accId, chatId, messageId) => downloadsRef.current.find((task) => (
+    task.accountId === accId && task.peerId === chatId && Number(task.messageId) === Number(messageId)
+  )), []);
 
   async function logoutAccount(targetAccountId = accountId) {
     if (!targetAccountId || !confirm("确定退出这个 Telegram 账号？")) return;
@@ -2718,63 +3068,68 @@ function App() {
     }
   }
 
-  async function openTelegramLink(url) {
+  // 2.6.60：useCallback + refs 读最新 accountId/activeChat/settings，引用稳定。
+  const openTelegramLink = useCallback(async (url) => {
     const normalized = normalizeLink(url);
-    if (!accountId) {
-      window.open(normalized, "_blank", "noopener,noreferrer");
-      return;
-    }
-    if (!appSettings.privacyOpenTelegramLinksInApp) {
+    const currentAccountId = accountIdRef.current;
+    if (!currentAccountId || !appSettingsRef.current.privacyOpenTelegramLinksInApp) {
       window.open(normalized, "_blank", "noopener,noreferrer");
       return;
     }
     try {
       const chat = await api("/api/resolve-link", {
         method: "POST",
-        body: JSON.stringify({ account: accountId, url: normalized })
+        body: JSON.stringify({ account: currentAccountId, url: normalized })
       });
       setChats((current) => current.some((item) => item.id === chat.id) ? current : [chat, ...current]);
-      if (activeChat && activeChat.id !== chat.id) {
+      const currentActive = activeChatRef.current;
+      if (currentActive && currentActive.id !== chat.id) {
         setChatStack((current) => [...current, {
-          chat: activeChat,
+          chat: currentActive,
           scrollTop: messagesRef.current?.scrollTop || 0
         }].slice(-12));
       }
-      await selectChat(chat, { messageId: chat.messageId });
+      await selectChatRef.current?.(chat, { messageId: chat.messageId });
     } catch {
       window.open(normalized, "_blank", "noopener,noreferrer");
     }
-  }
+  }, []);
 
-  async function clickInlineButton(message, button) {
+  const clickInlineButton = useCallback(async (message, button) => {
     if (button.url) {
       openTelegramLink(button.url);
       return;
     }
     if (!button.data) return;
+    const chat = activeChatRef.current;
+    const accId = accountIdRef.current;
+    if (!chat || !accId) return;
     setError("");
     try {
       const result = await api("/api/messages/callback", {
         method: "POST",
         body: JSON.stringify({
-          account: accountId,
-          peer: activeChat.id,
+          account: accId,
+          peer: chat.id,
           messageId: message.id,
           data: button.data
         })
       });
       if (result.url) openTelegramLink(result.url);
       if (result.message) notify(result.message);
-      setTimeout(() => reloadActiveMessages().catch((err) => setError(err.message)), 600);
+      setTimeout(() => reloadActiveRef.current?.().catch((err) => setError(err.message)), 600);
     } catch (err) {
       notify(err.message.replace(/^RPC_/, ""));
     }
-  }
+  }, [openTelegramLink, notify]);
 
-  async function cacheMedia(message) {
+  const cacheMedia = useCallback(async (message) => {
+    const chat = activeChatRef.current;
+    const accId = accountIdRef.current;
+    if (!chat || !accId) return null;
     setError("");
     try {
-      const result = await api(`/api/media/${accountId}/${encodeURIComponent(activeChat.id)}/${message.id}/cache`, { method: "POST" });
+      const result = await api(`/api/media/${accId}/${encodeURIComponent(chat.id)}/${message.id}/cache`, { method: "POST" });
       setDownloads((current) => mergeDownloads([result, ...current.filter((item) => item.id !== result.id)]));
       notify(`${result.fileName || "视频"} 已加入下载中心的后台缓存队列`);
       return result;
@@ -2782,26 +3137,26 @@ function App() {
       notify(err.message);
       throw err;
     }
-  }
+  }, [notify]);
 
-  async function sendMessage(event) {
-    event.preventDefault();
-    if (!draft.trim() || !activeChat) return;
-    const text = draft.trim();
-    setDraft("");
+  const sendMessage = useCallback(async (text) => {
+    const chat = activeChatRef.current;
+    const accId = accountIdRef.current;
+    if (!text || !chat || !accId) return false;
     try {
-      const sent = await api("/api/messages", { method: "POST", body: JSON.stringify({ account: accountId, peer: activeChat.id, text }) });
+      const sent = await api("/api/messages", { method: "POST", body: JSON.stringify({ account: accId, peer: chat.id, text }) });
       shouldScrollBottomRef.current = true;
       setMessages((current) => {
         // R4.53：发出的消息同步进本地缓存（saveMessages 内部幂等去重）。
-        saveMessages(accountId, activeChat.id, [...current, sent], false);
+        saveMessages(accId, chat.id, [...current, sent], false);
         return [...current, sent];
       });
+      return true;
     } catch (err) {
       setError(err.message);
-      setDraft(text);
+      return false;
     }
-  }
+  }, []);
 
   function openAnnouncements() {
     if (newestAnnouncementId) localStorage.setItem("feigrame.lastAnnouncement", newestAnnouncementId);
@@ -3064,12 +3419,8 @@ function App() {
           {/* 2.6.58：对齐设计稿——文件夹由左侧竖轨改为搜索框下横向筛选 chips；
               会话列表增加「置顶会话 / 最近会话」分组标题。 */}
           <div className="chat-pane">
-            <form className="search" onSubmit={(event) => { event.preventDefault(); loadChats(query); }}>
-              <Search size={17} />
-              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索私聊、群组、频道" />
-              {query && <button type="button" title="清除搜索" onClick={clearSearch}><X size={16} /></button>}
-              <button title="搜索"><RefreshCw size={16} /></button>
-            </form>
+            {/* 2.6.60：搜索框下沉为独立组件——输入过程不再触发 App 全量重渲染（回车才提交）。 */}
+            <ChatSearch onSearch={(q) => { setQuery(q); loadChats(q); }} onClear={() => { setQuery(""); loadChats(""); }} />
             {appSettings.foldersEnabled && <nav className="folder-tabs" aria-label="聊天文件夹筛选">
               <button type="button" className={cx(activeFolder === "all" && "on")} onClick={() => setActiveFolder("all")}>
                 <MessageSquare size={13} />全部 <b>{chats.length}</b>
@@ -3153,38 +3504,16 @@ function App() {
                 onOpenLink={openTelegramLink}
                 onInlineButton={clickInlineButton}
                 onCacheMedia={cacheMedia}
-                downloadTasks={downloads}
+                getTask={getTaskFor}
                 highlighted={ids.includes(String(highlightMessageId))}
-                messageRef={(node) => {
-                  ids.forEach((id) => {
-                    if (node) messageNodeRefs.current.set(id, node);
-                    else messageNodeRefs.current.delete(id);
-                  });
-                }}
+                dataMids={ids.join(" ")}
               />
               </Fragment>;
             })}
             {busy && <div className="empty">加载中</div>}
           </div>
-          <form className="composer" onSubmit={sendMessage}>
-            <div className="composer-field">
-              <textarea value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey) {
-                  event.preventDefault();
-                  sendMessage(event);
-                }
-              }} placeholder="输入消息" rows={1} />
-              <div className="emoji-wrap">
-                <button type="button" className={cx("emoji-btn", emojiOpen && "active")} title="表情" onClick={() => setEmojiOpen((value) => !value)}><Smile size={19} /></button>
-                {emojiOpen && <div className="emoji-pop" role="menu">
-                  {["😀", "😂", "🥰", "😊", "😎", "🤔", "👍", "🙏", "🔥", "🎉", "❤️", "✅", "⭐", "🚀", "💯", "🤝", "😅", "😴"].map((emoji) => (
-                    <button key={emoji} type="button" onClick={() => { setDraft((value) => value + emoji); }}>{emoji}</button>
-                  ))}
-                </div>}
-              </div>
-            </div>
-            <button className="primary" title="发送"><Send size={18} /></button>
-          </form>
+          {/* 2.6.60：输入区下沉为 Composer 组件（本地草稿 + 自动增高 + emoji 外点关闭）。 */}
+          <Composer onSubmit={sendMessage} />
         </> : <div className="blank-state">
           <MessageSquare size={40} />
           <h2>选择或添加一个 Telegram 账号</h2>
@@ -3202,7 +3531,7 @@ function App() {
           chat={activeChat}
           details={chatDetails}
           loading={chatDetailsLoading}
-          autoCache={activeChat ? autoCacheChats[`${accountId}:${activeChat.id}`] : false}
+          autoCacheKinds={activeChat ? normalizeAutoCacheEntry(autoCacheChats[`${accountId}:${activeChat.id}`]) : null}
           autoCacheResult={autoCacheResult}
           autoCacheBusy={autoCacheBusy}
           cachedKeys={cachedMediaKeys}
