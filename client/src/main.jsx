@@ -235,7 +235,7 @@ function Avatar({ accountId, peerId, label, size = 40 }) {
   }
   return (
     <span className="avatar avatar-image" style={{ height: size, width: size }}>
-      <QueuedImage src={src} alt={label || "avatar"} onError={() => setFailed(true)} />
+      <QueuedImage src={src} alt="" onError={() => setFailed(true)} />
     </span>
   );
 }
