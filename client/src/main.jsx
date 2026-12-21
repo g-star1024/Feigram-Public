@@ -71,7 +71,7 @@ function resolveInitialScheme() {
   if (fromQuery === "A" || fromQuery === "B") return fromQuery;
   const stored = localStorage.getItem("feigrame.scheme");
   if (stored === "A" || stored === "B") return stored;
-  return "B";
+  return "A";
 }
 
 function formatTime(value) {
@@ -905,8 +905,8 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
         {tab === "appearance" && <div className="stack appearance-panel">
           <p style={{ color: "var(--fn-text-3)", fontSize: 13 }}>视觉方案仅切换配色令牌，不改变布局与功能，选择会被记住。</p>
           <div className="fn-tabs">
-            <button className={cx("fn-tab", scheme === "A" && "active")} onClick={() => onSchemeChange?.("A")}>A · 飞牛蓝精炼</button>
-            <button className={cx("fn-tab", scheme === "B" && "active")} onClick={() => onSchemeChange?.("B")}>B · 青绿沉静（默认）</button>
+            <button className={cx("fn-tab", scheme === "A" && "active")} onClick={() => onSchemeChange?.("A")}>A · 飞牛蓝精炼（默认）</button>
+            <button className={cx("fn-tab", scheme === "B" && "active")} onClick={() => onSchemeChange?.("B")}>B · 青绿沉静</button>
           </div>
         </div>}
         {tab === "accounts" && <div className="account-admin">
@@ -1482,7 +1482,6 @@ function DownloadCenter({ open, downloads, onStart, onCancel, onClear, onDelete,
   const visible = statusFilter === "all" ? byQuery : byQuery.filter((item) => statusKind(item.status) === statusFilter);
   const selectedSet = new Set(selectedCacheIds);
   const activeCacheRows = unified.filter((item) => item.src === "cache" && item.status !== "completed" && item.status !== "cancelled");
-  const conservative = (silentCacheState.mode || "conservative") !== "fast";
 
   // 设计稿头部批量操作：暂停=全部进行中的手动下载；重试=失败/已暂停的手动下载（复用既有单任务 handler）。
   const pauseAllManual = () => {
@@ -1516,17 +1515,23 @@ function DownloadCenter({ open, downloads, onStart, onCancel, onClear, onDelete,
           </button>)}
         </nav>
         <div className="dl-side-note"><b>统一队列</b><span>按优先级顺序执行 · 缓存让位手动</span></div>
+        {activeCacheRows.length > 0 && (
+          <div className="dl-side-ops">
+            <button type="button" onClick={() => setSelectedCacheIds(activeCacheRows.map((task) => task.id))}>全选缓存</button>
+            <span>缓存运行 {silentCacheState.running || 0} / {silentCacheState.effectiveConcurrency || 1}</span>
+            <button type="button" className="dl-side-ops-refresh" onClick={onRefreshSilentCaches} title="刷新缓存任务" aria-label="刷新缓存任务"><RefreshCw size={13} /></button>
+          </div>
+        )}
       </aside>
       <section className="dl-main">
         <header className="dl-head">
           <div className="dl-head-t">
             <h2>下载中心</h2>
-            <p>手动下载与后台缓存合并为同一队列 · 缓存任务让位手动下载 · 引擎：Go 原生 MTProto{conservative ? "（保守模式）" : ""}</p>
+            <p>手动下载与后台缓存合并为同一队列 · 按优先级顺序执行</p>
           </div>
           <div className="dl-head-actions">
             <button type="button" className="dl-ghost-btn" onClick={pauseAllManual} title="暂停全部进行中的手动下载"><Pause size={14} />全部暂停</button>
             <button type="button" className="dl-ghost-btn dl-ghost-btn--pri" onClick={retryAllManual} title="重试全部失败/已暂停的手动下载"><RefreshCw size={14} />全部重试</button>
-            <button className="icon-button" onClick={onRefreshSilentCaches} title="刷新缓存任务"><RefreshCw size={15} /></button>
           </div>
         </header>
         <div className="fn-chips download-tabs">
@@ -1539,11 +1544,9 @@ function DownloadCenter({ open, downloads, onStart, onCancel, onClear, onDelete,
         <div className="fn-chips dl-src-chips">
           {srcNav.map((nav) => <button key={nav.key} className={cx("fn-chip", srcFilter === nav.key && "active")} onClick={() => setSrcFilter(nav.key)}>{nav.label} {nav.count}</button>)}
         </div>
-        {(bulkError || activeCacheRows.length > 0) && <div className="dl-bulk-bar">
-          <button type="button" className="icon-button" onClick={() => setSelectedCacheIds(activeCacheRows.map((task) => task.id))}>全选缓存</button>
+        {(bulkError || selectedCacheIds.length > 0) && <div className="dl-bulk-bar">
           <button type="button" className="icon-button" onClick={() => setSelectedCacheIds([])} disabled={!selectedCacheIds.length}>清空选择</button>
           <button type="button" className="icon-button danger-button" onClick={cancelSelectedCache} disabled={!selectedCacheIds.length}>取消选中缓存{selectedCacheIds.length ? ` (${selectedCacheIds.length})` : ""}</button>
-          <span className="fn-dl-runtime">缓存运行 {silentCacheState.running || 0} / {silentCacheState.effectiveConcurrency || 1}</span>
         </div>}
         {bulkError && <p className="download-error">{bulkError}</p>}
         <div className="dl-rows">

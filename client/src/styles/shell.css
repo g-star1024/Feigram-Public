@@ -765,6 +765,38 @@
   font-size: 12px;
 }
 
+/* 统一队列操作区：全选缓存 / 运行状态 / 刷新（对齐设计稿侧栏「统一队列」分区） */
+.dl-side-ops {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dl-side-ops button {
+  appearance: none;
+  background: var(--fn-bg);
+  border: 1px solid var(--fn-border);
+  border-radius: var(--fn-radius-sm);
+  color: var(--fn-text-2);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  padding: 6px 10px;
+  transition: background var(--fn-dur) var(--fn-ease), color var(--fn-dur) var(--fn-ease);
+}
+
+.dl-side-ops button:hover {
+  border-color: var(--fn-border-2);
+  color: var(--fn-text);
+}
+
+.dl-side-ops > span {
+  color: var(--fn-text-3);
+  font-size: 12px;
+}
+
 /* 主区头部 */
 .dl-head {
   align-items: flex-start;
@@ -1193,8 +1225,10 @@
   .fn-chats.app-shell {
     grid-template-columns: 300px minmax(0, 1fr) auto;
   }
+}
 
-  /* 窄容器：左侧筛选栏隐藏，筛选收敛为主区 chips（对齐设计稿移动端策略） */
+@media (max-width: 768px) {
+  /* 窄容器：左侧筛选栏隐藏，筛选收敛为主区 chips（对齐设计稿 ≤760px 移动端策略） */
   .dl-page {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1207,9 +1241,7 @@
   .lib-chips {
     display: flex;
   }
-}
 
-@media (max-width: 768px) {
   .fn-chats.app-shell {
     grid-template-columns: 1fr;
     grid-template-rows: minmax(0, 1fr);
