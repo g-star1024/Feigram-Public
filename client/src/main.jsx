@@ -37,6 +37,7 @@ import {
 import { api, appLogin, getToken, setToken as saveToken } from "./api";
 import { cachedChats, cachedMessages, cachedChatDetails, saveChats, saveMessages, saveChatDetails } from "./chatCache";
 import { QueuedImage } from "./mediaQueue.jsx";
+import { prefetchThumbnailBlob, releaseThumbnailLease, useCachedThumbnail } from "./thumbnailCache";
 import "./styles/tokens.css";
 import "./styles/app.css";
 import "./styles/shell.css";
@@ -309,16 +310,20 @@ function thumbnailMediaUrl(accountId, chatId, messageId) {
 }
 
 /* 2.6.61：图片预览优先加载缩略图（省流量、秒开；点击 <a> 打开的仍是原图），
-   缩略图不可用（无 thumbnail/加载失败）时回退原图——Telegram 官方客户端同款策略。 */
+   缩略图不可用（无 thumbnail/加载失败）时回退原图——Telegram 官方客户端同款策略。
+   2.6.62：接入缩略图内存 blob LRU 缓存（thumbnailCache）——缓存命中时零请求
+   零解码直接渲染（不占媒体并发名额），未命中走原链路并在加载成功后回填缓存。 */
 function ImageMediaPreview({ accountId, chatId, messageId, href, label = "", compact = false }) {
   const [thumbFailed, setThumbFailed] = useState(false);
+  const cachedUrl = useCachedThumbnail(accountId, chatId, messageId);
   return (
     <a className={cx("media-preview image-preview", compact && "compact-media")} href={href} target="_blank" rel="noreferrer" title={label || "打开原图"}>
-      <QueuedImage
+      {cachedUrl ? <img src={cachedUrl} alt="" decoding="async" /> : <QueuedImage
         src={thumbFailed ? mediaUrl(accountId, chatId, messageId, true) : thumbnailMediaUrl(accountId, chatId, messageId)}
         alt=""
         onError={() => setThumbFailed(true)}
-      />
+        onLoad={() => { if (!thumbFailed) prefetchThumbnailBlob(accountId, chatId, messageId, thumbnailMediaUrl(accountId, chatId, messageId)); }}
+      />}
     </a>
   );
 }
@@ -377,7 +382,7 @@ function MessageMedia({ accountId, chatId, message, compact = false, onCache, ta
             <Download size={14} />{cacheLabel}
           </button>
           {!active && !failed && playerMode !== "local" ? <button className="video-load-button" type="button" onClick={() => setActive(true)}>
-            <QueuedImage src={thumbUrl} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} />
+            <QueuedImage src={thumbUrl} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} onLoad={() => prefetchThumbnailBlob(accountId, chatId, message.id, thumbUrl)} />
             <span><Play size={18} />点击播放视频</span>
             {!!media.duration && <b>{formatDuration(media.duration)}</b>}
           </button> : null}
@@ -1826,7 +1831,7 @@ function ChatInfoPanel({ open, accountId, chat, details, loading, autoCacheKinds
                 {file.kind === "image"
                   ? <ImageMediaPreview accountId={accountId} chatId={chat.id} messageId={file.id} href={mediaUrl(accountId, chat.id, file.id, true)} label={file.fileName} compact />
                   : <>
-                    <QueuedImage src={thumbnailMediaUrl(accountId, chat.id, file.id)} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} />
+                    <QueuedImage src={thumbnailMediaUrl(accountId, chat.id, file.id)} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} onLoad={() => prefetchThumbnailBlob(accountId, chat.id, file.id, thumbnailMediaUrl(accountId, chat.id, file.id))} />
                     <span className="info-tile-play"><Play size={16} /></span>
                     {!!file.duration && <b className="info-tile-dur">{formatDuration(file.duration)}</b>}
                   </>}
