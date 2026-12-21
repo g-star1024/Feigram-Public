@@ -3195,24 +3195,25 @@ function App() {
           }}><RefreshCw size={16} />重新加载</button>}
         </div>}
       </section>
+        {/* 2.6.59：资料栏作为 app-shell 第三列（对齐设计稿推挤式展开），不再是 fixed 抽屉 */}
+        <ChatInfoPanel
+          open={chatInfoOpen}
+          accountId={accountId}
+          chat={activeChat}
+          details={chatDetails}
+          loading={chatDetailsLoading}
+          autoCache={activeChat ? autoCacheChats[`${accountId}:${activeChat.id}`] : false}
+          autoCacheResult={autoCacheResult}
+          autoCacheBusy={autoCacheBusy}
+          cachedKeys={cachedMediaKeys}
+          onAutoCacheChange={setChatAutoCache}
+          onOpenMedia={openInfoMedia}
+          onViewChange={switchView}
+          onClose={() => setChatInfoOpen(false)}
+        />
           </div>}
         </div>
       </div>
-      <ChatInfoPanel
-        open={chatInfoOpen}
-        accountId={accountId}
-        chat={activeChat}
-        details={chatDetails}
-        loading={chatDetailsLoading}
-        autoCache={activeChat ? autoCacheChats[`${accountId}:${activeChat.id}`] : false}
-        autoCacheResult={autoCacheResult}
-        autoCacheBusy={autoCacheBusy}
-        cachedKeys={cachedMediaKeys}
-        onAutoCacheChange={setChatAutoCache}
-        onOpenMedia={openInfoMedia}
-        onViewChange={switchView}
-        onClose={() => setChatInfoOpen(false)}
-      />
       <AdminPanel
         accounts={accounts}
         accountId={accountId}
