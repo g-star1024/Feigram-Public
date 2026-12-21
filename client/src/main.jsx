@@ -16,8 +16,6 @@ import {
   MessageSquare,
   Moon,
   Palette,
-  PanelLeftClose,
-  PanelLeftOpen,
   Pause,
   Play,
   Plus,
@@ -26,8 +24,10 @@ import {
   Send,
   Settings,
   Shield,
+  Smile,
   Sun,
   ArrowLeft,
+  Check,
   Trash2,
   UserRound,
   Users,
@@ -1165,9 +1165,7 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
             <span><b>版本</b>{diagnostics.app?.version}</span>
             <span><b>运行时间</b>{Math.floor((diagnostics.app?.uptime || 0) / 60)} 分钟</span>
             <span><b>缓存大小</b>{formatBytes(diagnostics.cache?.bytes)}</span>
-            <span><b>下载任务</b>{diagnostics.cache?.downloadTasks || 0}</span>
             <span><b>后台缓存</b>{diagnostics.cache?.silentCacheTasks || 0}</span>
-            <span><b>Go 下载服务</b>{diagnostics.downloader?.ok ? `运行中 v${diagnostics.downloader.version}` : diagnostics.downloader?.error || "未连接"}</span>
           </div> : <div className="empty">点击刷新诊断查看系统状态</div>}
           {diagnostics && <div className="diagnostics-paths">
             <p><strong>数据目录</strong>{diagnostics.paths?.dataDir}</p>
@@ -1181,7 +1179,6 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
               <span>{downloaderState.ok ? "运行中" : "未连接"}</span>
             </div>
             <div className="diagnostics-grid compact">
-              <span><b>版本</b>{downloaderState.version || "-"}</span>
               <span><b>PID</b>{downloaderState.pid || "-"}</span>
               <span><b>运行时间</b>{downloaderState.uptime ? `${Math.floor(downloaderState.uptime / 60)} 分钟` : "-"}</span>
               <span><b>任务数</b>{downloaderState.tasks?.length || downloaderState.taskCount || 0}</span>
@@ -1574,9 +1571,11 @@ function DownloadCenter({ open, downloads, onStart, onCancel, onClear, onDelete,
   const statusKind = (status) => (status === "running" || status === "downloading" ? "downloading" : status === "paused" ? "cancelled" : status);
   const progressFor = (item) => item.size ? Math.min(100, Math.round((Number(item.downloaded || 0) / Number(item.size)) * 100)) : 0;
 
+  // 2.6.58：已完成任务不再滞留下载中心——完成的瞬间即视为转入资源库，
+  // 列表只保留进行中/排队/失败/暂停的任务（资源库由 libraryItems 收录 completed）。
   const unified = [
-    ...mergeDownloads(downloads).map((item) => ({ ...item, src: "manual" })),
-    ...silentCaches.map((item) => ({ ...item, src: "cache" }))
+    ...mergeDownloads(downloads).filter((item) => item.status !== "completed").map((item) => ({ ...item, src: "manual" })),
+    ...silentCaches.filter((item) => item.status !== "completed").map((item) => ({ ...item, src: "cache" }))
   ];
   const srcNav = [
     { key: "all", label: "全部任务", count: unified.length },
@@ -1588,8 +1587,7 @@ function DownloadCenter({ open, downloads, onStart, onCancel, onClear, onDelete,
     { key: "all", label: "全部", count: bySrc.length },
     { key: "downloading", label: "进行中", count: bySrc.filter((item) => statusKind(item.status) === "downloading").length },
     { key: "queued", label: "排队", count: bySrc.filter((item) => statusKind(item.status) === "queued").length },
-    { key: "error", label: "失败", count: bySrc.filter((item) => statusKind(item.status) === "error").length },
-    { key: "completed", label: "已完成", count: bySrc.filter((item) => statusKind(item.status) === "completed").length }
+    { key: "error", label: "失败", count: bySrc.filter((item) => statusKind(item.status) === "error").length }
   ];
   const byQuery = query.trim() ? bySrc.filter((item) => (item.fileName || "").toLowerCase().includes(query.trim().toLowerCase())) : bySrc;
   const visible = statusFilter === "all" ? byQuery : byQuery.filter((item) => statusKind(item.status) === statusFilter);
@@ -1739,7 +1737,7 @@ function DownloadCenter({ open, downloads, onStart, onCancel, onClear, onDelete,
               </article>
             );
           })}
-          {!visible.length && <div className="empty">该状态下暂无任务——手动下载与后台缓存的任务都会出现在这里。</div>}
+          {!visible.length && <div className="empty">暂无进行中的任务——已完成的下载会自动转入资源库。</div>}
         </div>
       </section>
     </div>
@@ -1767,72 +1765,63 @@ function PlaybackModal({ item, playerMode, onClose }) {
   );
 }
 
-function ChatInfoPanel({ open, accountId, chat, details, loading, autoCache, autoCacheBusy, autoCacheResult, mediaLoadingMore, cachedKeys, onAutoCacheChange, onClose, onOpenMedia, onLoadMoreMedia }) {
-  const [mediaTab, setMediaTab] = useState("all");
-  const contentRef = useRef(null);
+/* 2.6.58：资料栏 1:1 对齐设计稿——头像居中 + 共享媒体网格（查看全部→资源库）
+   + 文件列表（下载中心→下载视图）+ 自动缓存开关；去掉旧版 tab 筛选与分页 UI。 */
+function ChatInfoPanel({ open, accountId, chat, details, loading, autoCache, autoCacheBusy, autoCacheResult, cachedKeys, onAutoCacheChange, onClose, onOpenMedia, onViewChange }) {
   if (!open || !chat) return null;
   const info = details || chat;
   const resources = info.files || [];
-  const visibleResources = mediaTab === "all" ? resources : resources.filter((file) => file.kind === mediaTab);
-  // R4.65：已提交/已缓存的视频标 ✅（下载中/排队/已完成都算；已取消不算）。
+  const mediaTiles = resources.filter((file) => file.kind === "video" || file.kind === "image").slice(0, 6);
+  const fileRows = resources.filter((file) => file.kind === "file" || file.kind === "video").slice(0, 5);
   const isCached = (file) => Boolean(cachedKeys?.has(`${chat.id}:${file.id}`));
+  const membersLabel = info.participantsCount
+    ? `${info.participantsCount.toLocaleString("zh-CN")} 位${info.type === "channel" ? "订阅者" : "成员"}`
+    : info.username ? `@${info.username}` : info.type;
   return (
-    <aside className="chat-info-panel">
-      <header>
-        <button className="icon-button" onClick={onClose} title="关闭"><X size={18} /></button>
-        <strong>群组信息</strong>
-      </header>
-      <div
-        className="chat-info-content"
-        ref={contentRef}
-        onScroll={(event) => {
-          const element = event.currentTarget;
-          if (element.scrollHeight - element.scrollTop - element.clientHeight < 160) onLoadMoreMedia?.();
-        }}
-      >
-        <div className="chat-info-profile">
-          <Avatar accountId={accountId} peerId={chat.id} label={chat.title} size={72} />
-          <h2>{info.title}</h2>
-          <p>{info.username ? `@${info.username}` : info.type}</p>
-          {!!info.participantsCount && <span>{info.participantsCount.toLocaleString("zh-CN")} 位成员/订阅者</span>}
+    <aside className="chat-info-panel info-v3">
+      <div className="info-content" >
+        <div className="info-head">
+          <Avatar accountId={accountId} peerId={chat.id} label={info.title || chat.title} size={84} />
+          <h3>{info.title || chat.title}</h3>
+          <p>{membersLabel}{info.type === "channel" || info.type === "group" ? " · 已加入媒体索引" : ""}</p>
+          <button className="icon-button info-close" onClick={onClose} title="关闭"><X size={16} /></button>
         </div>
         {loading ? <div className="empty">加载中</div> : <>
-          {info.about && <section className="chat-info-section"><h3>简介</h3><p>{info.about}</p></section>}
-          <section className="chat-info-section">
-            <h3>文件与媒体</h3>
-            <div className="media-summary">
-              <button className={cx(mediaTab === "image" && "active")} type="button" onClick={() => setMediaTab("image")}><b>{info.mediaSummary?.images || 0}</b>图片</button>
-              <button className={cx(mediaTab === "video" && "active")} type="button" onClick={() => setMediaTab("video")}><b>{info.mediaSummary?.videos || 0}</b>视频</button>
-              <button className={cx(mediaTab === "file" && "active")} type="button" onClick={() => setMediaTab("file")}><b>{info.mediaSummary?.files || 0}</b>文件</button>
-            </div>
-            <label className="info-cache-toggle">
-              <input type="checkbox" checked={Boolean(autoCache)} disabled={autoCacheBusy} onChange={(event) => onAutoCacheChange?.(event.target.checked)} />
-              <span>{autoCacheBusy ? "正在提交后台缓存任务" : "后台自动缓存本群大于 100MB 的视频"}</span>
-            </label>
-            {/* R4.59：扫描结果持久显示——此前只弹几秒即逝的 toast，用户看到的是
-                「提交后没反应」，无法知道是提交成功/重复/失败。 */}
-            {autoCacheResult && <p className="info-cache-result">{autoCacheResult}</p>}
-          </section>
-          <section className="chat-info-section">
-            <div className="info-resource-head">
-              <h3>{mediaTab === "all" ? "最近资源" : mediaTab === "image" ? "图片" : mediaTab === "video" ? "视频" : "文件"}</h3>
-              <button type="button" onClick={() => setMediaTab("all")}>全部</button>
-            </div>
-            <div className={cx("info-resource-grid", mediaTab === "file" && "files")}>
-              {visibleResources.map((file) => <button className={cx("info-resource-item", file.kind)} type="button" key={`${file.id}-${file.fileName}`} onClick={() => onOpenMedia?.(file)}>
-                {isCached(file) && <b className="info-resource-cached" title="已在缓存队列或已完成">✓</b>}
-                {file.kind === "image" && <QueuedImage src={mediaUrl(accountId, chat.id, file.id, true)} alt="" />}
-                {file.kind === "video" && <>
-                  <QueuedImage src={thumbnailMediaUrl(accountId, chat.id, file.id)} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} />
-                  <Play size={18} />
-                  {!!file.duration && <b>{formatDuration(file.duration)}</b>}
-                </>}
-                {file.kind === "file" && <Folder size={22} />}
-                <span><strong>{file.fileName}</strong><small>{file.kind} · {formatBytes(file.size)} · {formatTime(file.date)}</small></span>
+          <section className="info-sec">
+            <div className="info-sec-head"><h4>共享媒体</h4><button type="button" onClick={() => onViewChange?.("library")}>查看全部</button></div>
+            <div className="info-media-grid">
+              {mediaTiles.map((file) => <button className="info-media-tile" type="button" key={`${file.id}-${file.fileName}`} onClick={() => onOpenMedia?.(file)} title={file.fileName}>
+                {file.kind === "image"
+                  ? <QueuedImage src={mediaUrl(accountId, chat.id, file.id, true)} alt="" />
+                  : <>
+                    <QueuedImage src={thumbnailMediaUrl(accountId, chat.id, file.id)} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} />
+                    <span className="info-tile-play"><Play size={16} /></span>
+                    {!!file.duration && <b className="info-tile-dur">{formatDuration(file.duration)}</b>}
+                  </>}
+                {isCached(file) && <i className="info-tile-cached"><Check size={11} /></i>}
               </button>)}
-              {!visibleResources.length && <div className="empty">暂无资源</div>}
+              {!mediaTiles.length && <div className="empty">暂无共享媒体</div>}
             </div>
-            {details?.hasMoreMedia && <button className="history-button" type="button" onClick={() => onLoadMoreMedia?.()} disabled={mediaLoadingMore}>{mediaLoadingMore ? "加载中" : "加载更多资源"}</button>}
+          </section>
+          <section className="info-sec">
+            <div className="info-sec-head"><h4>文件</h4><button type="button" onClick={() => onViewChange?.("downloads")}>下载中心</button></div>
+            {fileRows.map((file) => <button className="info-file-row" type="button" key={`${file.id}-${file.fileName}`} onClick={() => onOpenMedia?.(file)}>
+              <span className={cx("info-file-ic", file.kind === "image" && "is-image")}>{file.kind === "image" ? <Image size={16} /> : file.kind === "video" ? <Play size={16} /> : <FileText size={16} />}</span>
+              <span className="info-file-copy">
+                <b>{file.fileName || `消息 ${file.id}`}</b>
+                <small>{isCached(file) ? "已缓存 · " : ""}{formatBytes(file.size)}</small>
+              </span>
+            </button>)}
+            {!fileRows.length && <div className="empty">暂无文件</div>}
+          </section>
+          <section className="info-sec">
+            <div className="info-sec-head"><h4>自动缓存</h4></div>
+            <label className="info-autocache">
+              <span>缓存此会话新视频</span>
+              <input type="checkbox" checked={Boolean(autoCache)} disabled={autoCacheBusy} onChange={(event) => onAutoCacheChange?.(event.target.checked)} />
+              <i className="info-switch" aria-hidden="true" />
+            </label>
+            {autoCacheResult && <p className="info-cache-result">{autoCacheResult}</p>}
           </section>
         </>}
       </div>
@@ -1844,10 +1833,12 @@ function ChatInfoPanel({ open, accountId, chat, details, loading, autoCache, aut
 /* R4.46：资源库纳入手动下载任务。此前 LibraryPage 只渲染 silentCaches（后台缓存），
    用户手动点下载的任务（downloads，Go 下载任务表）完成后再也找不到入口。
    两个列表可能包含同一媒体（手动+自动各建过任务），复用 mergeDownloads 按
-   「账号:会话:文件名:大小」去重合并，再筛「已完成或已有文件名」的条目。 */
+   「账号:会话:文件名:大小」去重合并。
+   2.6.58：资源库只收录「已完成」的媒体——未下载、缓存中的内容留在下载中心，
+   完成后才出现在这里（与下载中心列表移除 completed 的策略互补）。 */
 function libraryItems(downloads = [], silentCaches = []) {
   const merged = mergeDownloads([...downloads, ...silentCaches]);
-  return merged.filter((task) => task.status === "completed" || task.fileName);
+  return merged.filter((task) => task.status === "completed");
 }
 
 function LibraryPage({ accountId, downloads = [], silentCaches = [], onPlay }) {
@@ -1875,13 +1866,13 @@ function LibraryPage({ accountId, downloads = [], silentCaches = [], onPlay }) {
             <b>{countFor(kind.key)}</b>
           </button>)}
         </nav>
-        <div className="dl-side-note"><b>自动归档</b><span>手动下载与后台缓存的媒体都会收录到这里</span></div>
+        <div className="dl-side-note"><b>自动归档</b><span>下载或缓存完成的媒体会自动收录到这里</span></div>
       </aside>
       <section className="dl-main">
         <header className="dl-head">
           <div className="dl-head-t">
             <h2>资源库</h2>
-            <p>所有手动下载与后台缓存的媒体都归档在这里 · 共 {cached.length} 项</p>
+            <p>下载与缓存完成的媒体自动归档在这里 · 共 {cached.length} 项</p>
           </div>
         </header>
         <div className="fn-chips lib-chips">
@@ -1912,7 +1903,7 @@ function LibraryPage({ accountId, downloads = [], silentCaches = [], onPlay }) {
           {!visible.length && <div className="fn-card fn-empty" style={{ gridColumn: "1 / -1" }}>
             <Library size={28} />
             <h3>{filter === "all" ? "资源库为空" : "该分类下暂无资源"}</h3>
-            <span>手动下载与后台缓存的媒体都会自动收录到这里</span>
+            <span>下载或缓存完成的媒体会自动收录到这里</span>
           </div>}
         </div>
         {!accountId && <p className="lib-hint">尚未选择 Telegram 账号，部分媒体可能无法打开。</p>}
@@ -1942,24 +1933,12 @@ function App() {
     playerMode: "browser"
   });
   const [activeFolder, setActiveFolder] = useState("all");
-  // R4.28：折叠目标修正（用户实测反馈）——只收起群组文件夹图标轨（folder-rail），
-  // 账号行与会话列表保持可见；状态持久化到 localStorage，刷新后保持。
-  const [railCollapsed, setRailCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem("feigram:folderRailCollapsed") === "1";
-    } catch {
-      return false;
-    }
-  });
-  const toggleRail = () => setRailCollapsed((value) => {
-    const next = !value;
-    try {
-      localStorage.setItem("feigram:folderRailCollapsed", next ? "1" : "0");
-    } catch {
-      /* localStorage 不可用时仅在当前会话生效 */
-    }
-    return next;
-  });
+  // 2.6.58：统一视图切换——切走时顺手收起会话资料栏与 emoji 面板，避免悬浮层跨视图残留。
+  const switchView = (next) => {
+    setView(next);
+    setChatInfoOpen(false);
+    setEmojiOpen(false);
+  };
   const [activeChat, setActiveChat] = useState(null);
   // R4.53：当前会话键（account:peer）。selectChat 里同步更新，用于防止
   // 「先渲染缓存/网络回包」时用户已切走导致跨会话串数据。
@@ -1996,6 +1975,7 @@ function App() {
   const [silentCaches, setSilentCaches] = useState([]);
   const [silentCacheState, setSilentCacheState] = useState({ enabled: true, rateLimitBps: 0, concurrency: 1, mode: "conservative" });
   const [chatInfoOpen, setChatInfoOpen] = useState(false);
+  const [emojiOpen, setEmojiOpen] = useState(false);
   const [chatDetails, setChatDetails] = useState(null);
   const [chatDetailsLoading, setChatDetailsLoading] = useState(false);
   const [chatMediaLoadingMore, setChatMediaLoadingMore] = useState(false);
@@ -3006,9 +2986,9 @@ function App() {
       <nav className="fn-dock" aria-label="主导航">
         <div className="fn-dock-brand" title="Feigram"><MessageSquare size={22} /></div>
         <div className="fn-dock-items">
-          <button className={cx("fn-dock-item", view === "chats" && "active")} onClick={() => setView("chats")} title="会话" aria-label="会话"><MessageSquare size={20} /><span>会话</span></button>
-          <button className={cx("fn-dock-item", view === "library" && "active")} onClick={() => setView("library")} title="资源库" aria-label="资源库"><Library size={20} /><span>资源库</span></button>
-          <button className={cx("fn-dock-item", view === "downloads" && "active")} onClick={() => setView("downloads")} title="下载中心" aria-label="下载中心">
+          <button className={cx("fn-dock-item", view === "chats" && "active")} onClick={() => switchView("chats")} title="会话" aria-label="会话"><MessageSquare size={20} /><span>会话</span></button>
+          <button className={cx("fn-dock-item", view === "library" && "active")} onClick={() => switchView("library")} title="资源库" aria-label="资源库"><Library size={20} /><span>资源库</span></button>
+          <button className={cx("fn-dock-item", view === "downloads" && "active")} onClick={() => switchView("downloads")} title="下载中心" aria-label="下载中心">
             <Download size={20} /><span>下载</span>
             {activeDownloads > 0 && <b className="fn-dock-count">{activeDownloads}</b>}
           </button>
@@ -3079,42 +3059,10 @@ function App() {
               {accounts.map((account) => <option key={account.id} value={account.id}>{account.displayName || account.label}</option>)}
             </select>}
           </> : <button className="secondary action-button" onClick={() => { setAdminInitialTab("accounts"); setAnnouncementOpen(false); setAdminOpen(true); }}><Plus size={18} />添加 Telegram 账号</button>}
-          {/* R4.28：只收起群组文件夹图标轨（账号行/会话列表不动），按钮随状态换图标 */}
-          {appSettings.foldersEnabled && <button className="icon-button sidebar-toggle" type="button" onClick={toggleRail} title={railCollapsed ? "展开分组栏" : "收起分组栏"} aria-label={railCollapsed ? "展开分组栏" : "收起分组栏"}>
-            {railCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
-          </button>}
         </div>
         <div className="sidebar-main">
-          {/* R4.24：文件夹改回「左侧竖排图标栏」（用户拍板方案 3）。此前横排胶囊行在
-              文件夹多时挤压聊天列表且不好切换；竖轨只占 64px 宽、图标 + 角标、标题走
-              tooltip，既保留一键切换又把空间还给会话列表。 */}
-          {appSettings.foldersEnabled && !railCollapsed && <nav className="folder-rail" aria-label="聊天文件夹">
-            <button
-              className={cx("folder-rail-item", activeFolder === "all" && "active")}
-              type="button"
-              title="全部会话"
-              aria-label="全部会话"
-              onClick={() => setActiveFolder("all")}
-            >
-              <MessageSquare size={20} />
-            </button>
-            {folders.map((folder) => {
-              const label = `${folder.emoticon ? `${folder.emoticon} ` : ""}${folder.title}`;
-              return <button
-                key={folder.id}
-                className={cx("folder-rail-item", String(activeFolder) === String(folder.id) && "active")}
-                type="button"
-                title={folder.chatIds?.length ? `${label}（${folder.chatIds.length}）` : label}
-                aria-label={label}
-                onClick={() => setActiveFolder(folder.id)}
-              >
-                {folder.emoticon ? <span className="folder-rail-emoji">{folder.emoticon}</span> : <Folder size={20} />}
-                {!!folder.chatIds?.length && <b>{folder.chatIds.length}</b>}
-              </button>;
-            })}
-          </nav>}
-          {/* R4.28：图标轨收起后留一条窄展开条，账号行/会话列表不受影响 */}
-          {appSettings.foldersEnabled && railCollapsed && <button className="rail-expand-strip" type="button" onClick={toggleRail} title="展开分组栏" aria-label="展开分组栏"><PanelLeftOpen size={18} /></button>}
+          {/* 2.6.58：对齐设计稿——文件夹由左侧竖轨改为搜索框下横向筛选 chips；
+              会话列表增加「置顶会话 / 最近会话」分组标题。 */}
           <div className="chat-pane">
             <form className="search" onSubmit={(event) => { event.preventDefault(); loadChats(query); }}>
               <Search size={17} />
@@ -3122,6 +3070,23 @@ function App() {
               {query && <button type="button" title="清除搜索" onClick={clearSearch}><X size={16} /></button>}
               <button title="搜索"><RefreshCw size={16} /></button>
             </form>
+            {appSettings.foldersEnabled && <nav className="folder-tabs" aria-label="聊天文件夹筛选">
+              <button type="button" className={cx(activeFolder === "all" && "on")} onClick={() => setActiveFolder("all")}>
+                <MessageSquare size={13} />全部 <b>{chats.length}</b>
+              </button>
+              {folders.map((folder) => (
+                <button
+                  key={folder.id}
+                  type="button"
+                  className={cx(String(activeFolder) === String(folder.id) && "on")}
+                  title={folder.title}
+                  onClick={() => setActiveFolder(folder.id)}
+                >
+                  {folder.emoticon ? <span className="folder-tabs-emoji">{folder.emoticon}</span> : <Folder size={13} />}
+                  {folder.title} <b>{folder.chatIds?.length || 0}</b>
+                </button>
+              ))}
+            </nav>}
             <div className="chat-list">
               {error && !activeChat && <div className="sidebar-error">
                 <strong>加载失败</strong>
@@ -3131,14 +3096,25 @@ function App() {
                   if (accountId) loadChats(query);
                 }}>重新加载</button>
               </div>}
-              {visibleChats.map((chat) => <button key={chat.id} className={cx("chat-item", activeChat?.id === chat.id && "active")} onClick={() => selectChat(chat)}>
-                <Avatar accountId={accountId} peerId={chat.id} label={chat.title} />
-                <span className="chat-copy">
-                  <span className="chat-line"><strong>{chat.title}</strong>{chat.lastMessage?.date && <time>{chatListTime(chat.lastMessage.date)}</time>}</span>
-                  <small>{chat.lastMessage?.text || chat.type}</small>
-                </span>
-                {chat.unreadCount > 0 && <span className="badge">{chat.unreadCount}</span>}
-              </button>)}
+              {(() => {
+                const isPinned = (chat) => Boolean(chat.pinned ?? chat.isPinned);
+                const pinned = visibleChats.filter(isPinned);
+                const recent = visibleChats.filter((chat) => !isPinned(chat));
+                const renderItem = (chat) => <button key={chat.id} className={cx("chat-item", activeChat?.id === chat.id && "active")} onClick={() => selectChat(chat)}>
+                  <Avatar accountId={accountId} peerId={chat.id} label={chat.title} />
+                  <span className="chat-copy">
+                    <span className="chat-line"><strong>{chat.title}</strong>{chat.lastMessage?.date && <time>{chatListTime(chat.lastMessage.date)}</time>}</span>
+                    <small>{chat.lastMessage?.text || chat.type}</small>
+                  </span>
+                  {chat.unreadCount > 0 && <span className="badge">{chat.unreadCount}</span>}
+                </button>;
+                return <>
+                  {pinned.length > 0 && <div className="ctx-title">置顶会话</div>}
+                  {pinned.map(renderItem)}
+                  {(recent.length > 0 || pinned.length > 0) && <div className="ctx-title">最近会话</div>}
+                  {recent.map(renderItem)}
+                </>;
+              })()}
               {!visibleChats.length && !error && <div className="empty">暂无会话</div>}
             </div>
           </div>
@@ -3151,10 +3127,10 @@ function App() {
             <button className="conversation-title-button" type="button" onClick={openChatInfo} title="查看群组信息">
               <Avatar accountId={accountId} peerId={activeChat.id} label={activeChat.title} size={42} />
               <span><h2>{activeChat.title}</h2><p>{chatDetails?.participantsCount
-                ? `${chatDetails.participantsCount.toLocaleString("zh-CN")} 位成员/订阅者${chatDetails.onlineCount ? ` · ${chatDetails.onlineCount} 人在线` : ""}`
+                ? `${chatDetails.participantsCount.toLocaleString("zh-CN")} 位${chatDetails.type === "channel" || activeChat.type === "channel" ? "订阅者" : "成员"}${chatDetails.onlineCount ? ` · ${chatDetails.onlineCount} 人在线` : ""}`
                 : <>{activeChat.type}{activeChat.username ? ` @${activeChat.username}` : ""}</>}</p></span>
             </button>
-            <button className="icon-button" onClick={openChatInfo} title="群组信息"><Info size={18} /></button>
+            <button className={cx("icon-button", chatInfoOpen && "active")} onClick={() => (chatInfoOpen ? setChatInfoOpen(false) : openChatInfo())} title="媒体与文件"><Info size={18} /></button>
           </header>
           {error && <p className="error inline">{error}</p>}
           <div className="messages" ref={messagesRef}>
@@ -3190,12 +3166,25 @@ function App() {
             })}
             {busy && <div className="empty">加载中</div>}
           </div>
-          <form className="composer" onSubmit={sendMessage}><textarea value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey) {
-              event.preventDefault();
-              sendMessage(event);
-            }
-          }} placeholder="输入消息" rows={1} /><button className="primary" title="发送"><Send size={18} /></button></form>
+          <form className="composer" onSubmit={sendMessage}>
+            <div className="composer-field">
+              <textarea value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  sendMessage(event);
+                }
+              }} placeholder="输入消息" rows={1} />
+              <div className="emoji-wrap">
+                <button type="button" className={cx("emoji-btn", emojiOpen && "active")} title="表情" onClick={() => setEmojiOpen((value) => !value)}><Smile size={19} /></button>
+                {emojiOpen && <div className="emoji-pop" role="menu">
+                  {["😀", "😂", "🥰", "😊", "😎", "🤔", "👍", "🙏", "🔥", "🎉", "❤️", "✅", "⭐", "🚀", "💯", "🤝", "😅", "😴"].map((emoji) => (
+                    <button key={emoji} type="button" onClick={() => { setDraft((value) => value + emoji); }}>{emoji}</button>
+                  ))}
+                </div>}
+              </div>
+            </div>
+            <button className="primary" title="发送"><Send size={18} /></button>
+          </form>
         </> : <div className="blank-state">
           <MessageSquare size={40} />
           <h2>选择或添加一个 Telegram 账号</h2>
@@ -3218,11 +3207,10 @@ function App() {
         autoCache={activeChat ? autoCacheChats[`${accountId}:${activeChat.id}`] : false}
         autoCacheResult={autoCacheResult}
         autoCacheBusy={autoCacheBusy}
-        mediaLoadingMore={chatMediaLoadingMore}
         cachedKeys={cachedMediaKeys}
         onAutoCacheChange={setChatAutoCache}
-        onLoadMoreMedia={loadMoreChatMedia}
         onOpenMedia={openInfoMedia}
+        onViewChange={switchView}
         onClose={() => setChatInfoOpen(false)}
       />
       <AdminPanel

@@ -27,8 +27,8 @@ export FEIGRAM_DOWNLOADER_URL="http://127.0.0.1:${DOWNLOADER_PORT}"
 export FEIGRAM_DOWNLOADER_LOG="$DOWNLOADER_LOG_FILE"
 export FEIGRAM_DOWNLOADER_SECRET_FILE="${DATA_HOME}/data/app-secret"
 export APP_EDITION="Feigram 2.0 fnOS Client Edition"
-export APP_VERSION="2.6.57"
-export APP_CHANGELOG="修复高级设置弹层变形；删除外观/隐私重复占位 tab；清理无引用组件"
+export APP_VERSION="2.6.58"
+export APP_CHANGELOG="运行诊断合并去重；完成任务移出下载中心转入资源库；会话窗口按设计稿 1:1 复刻"
 export NODE_ENV="production"
 
 is_running() {
