@@ -1709,3 +1709,10 @@
 .lib-tile {
   contain-intrinsic-size: auto 96px;
 }
+
+/* —— 2.6.63：未打开会话时，空态占满 conversation 网格并垂直居中（原来贴顶） —— */
+.conversation > .blank-state {
+  grid-row: 1 / -1;
+  height: auto;
+  min-height: 0;
+}
