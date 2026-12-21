@@ -762,3 +762,367 @@
   flex-basis: 100%;
 }
 
+
+/* ==========================================================================
+ * V3.0 框架 1:1：dock（logo 圆标 / 分隔线 / 我的头像）、设置中心页面化、
+ * 会话页（时间、日期胶囊、成员数副标题、出站绿色气泡、墙纸、胶囊输入栏）
+ * ========================================================================== */
+
+/* —— dock：对齐设计稿导航轨 —— */
+.fn-dock-brand {
+  background: linear-gradient(145deg, var(--fn-primary-h), var(--fn-primary));
+  border-radius: 50%;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--fn-primary) 38%, transparent);
+  color: var(--fn-on-primary);
+  height: 40px;
+  margin: 0 auto 8px;
+  width: 40px;
+}
+
+.fn-dock-sep {
+  background: var(--fn-side-brd);
+  flex: none;
+  height: 1px;
+  margin: 6px auto;
+  width: 26px;
+}
+
+.fn-dock-me {
+  min-height: 40px;
+  padding: 4px 0;
+}
+
+.fn-dock-avatar {
+  align-items: center;
+  background: linear-gradient(145deg, #7E57C2, #4F8FE0);
+  border-radius: 50%;
+  color: #fff;
+  display: flex;
+  font-size: 13px;
+  font-weight: 700;
+  height: 34px;
+  justify-content: center;
+  width: 34px;
+}
+
+/* —— 设置中心页面化（对齐设计稿 admin-grid 四卡） —— */
+.admin-view {
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-grid-v3 {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+
+.acard {
+  background: var(--fn-surface);
+  border: 1px solid var(--fn-border);
+  border-radius: var(--fn-radius-lg);
+  box-shadow: var(--fn-shadow-sm);
+  padding: 16px;
+}
+
+.acard h3 {
+  align-items: center;
+  color: var(--fn-text);
+  display: flex;
+  font-size: 14px;
+  font-weight: 700;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.acard h3 svg {
+  color: var(--fn-primary);
+  height: 17px;
+  width: 17px;
+}
+
+.acard label {
+  align-items: center;
+  border-bottom: 1px solid var(--fn-border);
+  color: var(--fn-text-2);
+  display: flex;
+  font-size: 13px;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 9px 0;
+}
+
+.acard .acc-row:last-of-type {
+  border-bottom: 0;
+}
+
+.acard label:last-of-type {
+  border-bottom: 0;
+}
+
+.acard-switch {
+  background: var(--fn-surface-3);
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-block;
+  flex: none;
+  height: 20px;
+  position: relative;
+  transition: background var(--fn-dur) var(--fn-ease);
+  width: 36px;
+}
+
+.acard-switch::after {
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .2);
+  content: "";
+  height: 16px;
+  left: 2px;
+  position: absolute;
+  top: 2px;
+  transition: left var(--fn-dur) var(--fn-ease);
+  width: 16px;
+}
+
+.acard-switch.on {
+  background: var(--fn-primary);
+}
+
+.acard-switch.on::after {
+  left: 18px;
+}
+
+.fn-tabs-inline {
+  background: var(--fn-surface-2);
+  border-radius: var(--fn-radius-sm);
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+}
+
+.fn-tabs-inline button {
+  appearance: none;
+  background: none;
+  border: 0;
+  border-radius: 7px;
+  color: var(--fn-text-2);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+
+.fn-tabs-inline button.on {
+  background: var(--fn-surface);
+  box-shadow: var(--fn-shadow-sm);
+  color: var(--fn-primary);
+  font-weight: 700;
+}
+
+.acard-btn {
+  align-items: center;
+  appearance: none;
+  background: var(--fn-surface-2);
+  border: 1px solid var(--fn-border);
+  border-radius: var(--fn-radius-sm);
+  color: var(--fn-text-2);
+  cursor: pointer;
+  display: inline-flex;
+  flex: none;
+  font-size: 12px;
+  gap: 6px;
+  padding: 6px 10px;
+  transition: color var(--fn-dur) var(--fn-ease), border-color var(--fn-dur) var(--fn-ease);
+}
+
+.acard-btn:hover {
+  border-color: var(--fn-border-2);
+  color: var(--fn-text);
+}
+
+.acard-btn--danger:hover {
+  border-color: var(--fn-danger);
+  color: var(--fn-danger);
+}
+
+.acard-btn--block {
+  justify-content: center;
+  margin-top: 12px;
+  width: 100%;
+}
+
+.acard-btn:disabled {
+  cursor: default;
+  opacity: .6;
+}
+
+.acard-badge {
+  background: var(--fn-primary-a);
+  border-radius: 999px;
+  color: var(--fn-primary);
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+}
+
+.acard-empty {
+  color: var(--fn-text-3);
+  font-size: 12px;
+  margin: 8px 0;
+}
+
+.acc-row {
+  align-items: center;
+  border-bottom: 1px solid var(--fn-border);
+  display: flex;
+  gap: 10px;
+  padding: 9px 0;
+}
+
+.acc-row .c {
+  flex: 1;
+  min-width: 0;
+}
+
+.acc-row .c b {
+  color: var(--fn-text);
+  display: block;
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.acc-row .c small {
+  color: var(--fn-text-3);
+  font-size: 11px;
+}
+
+.acard-ok {
+  color: var(--fn-success);
+  font-weight: 600;
+}
+
+.acard-bad {
+  color: var(--fn-danger);
+  font-weight: 600;
+}
+
+/* —— 会话列表：标题 + 时间 —— */
+.chat-line {
+  align-items: baseline;
+  display: flex;
+  gap: 6px;
+}
+
+.chat-line strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-line time {
+  color: var(--fn-text-3);
+  flex: none;
+  font-size: 11px;
+}
+
+.chat-item.active .chat-line time {
+  color: var(--fn-primary);
+  font-weight: 700;
+}
+
+/* —— 会话头：64px、副标题品牌色（成员数） —— */
+.conversation-head {
+  height: 64px;
+}
+
+.conversation-title-button p {
+  color: var(--fn-primary);
+}
+
+/* —— 消息流：墙纸、日期胶囊、出站绿色气泡 —— */
+.messages {
+  background: linear-gradient(135deg, #F1F5F9 0%, #E9EEF4 50%, #EFF3F8 100%);
+}
+
+[data-theme="dark"] .messages {
+  background: linear-gradient(135deg, #101B27 0%, #152434 50%, #101D2B 100%);
+}
+
+.date-pill {
+  align-self: center;
+  backdrop-filter: blur(6px);
+  background: rgba(0, 0, 0, .24);
+  border-radius: 999px;
+  color: #fff;
+  flex: none;
+  font-size: 11px;
+  padding: 4px 12px;
+}
+
+.bubble.mine {
+  background: #EFFDDE;
+  border-color: transparent;
+}
+
+[data-theme="dark"] .bubble.mine {
+  background: #254B3C;
+}
+
+/* —— 输入栏：胶囊输入框 + 圆形发送钮 —— */
+.composer textarea {
+  background: var(--fn-surface-2);
+  border-radius: 22px;
+  line-height: 1.5;
+  max-height: 90px;
+  padding: 10px 14px;
+  resize: none;
+}
+
+.composer .primary {
+  align-items: center;
+  border-radius: 50%;
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--fn-primary) 35%, transparent);
+  display: flex;
+  flex: none;
+  height: 40px;
+  justify-content: center;
+  width: 40px;
+}
+
+/* 移动端 dock 底栏：分隔线转竖向 */
+@media (max-width: 768px) {
+  .fn-dock-sep {
+    height: 26px;
+    margin: auto 4px;
+    width: 1px;
+  }
+}
+
+/* V3.0 补充：dock 头像按钮（span 默认被图标化规则隐藏，头像需恢复显示） */
+.fn-dock-me .fn-dock-avatar {
+  display: flex;
+}
+
+/* 提高特异性：确保 V3.0 气泡/墙纸覆盖 app.css 基础规则 */
+.app-shell .bubble.mine {
+  background: #EFFDDE;
+  border-color: transparent;
+}
+
+[data-theme="dark"] .app-shell .bubble.mine {
+  background: #254B3C;
+}
+
+.app-shell .messages {
+  background: linear-gradient(135deg, #F1F5F9 0%, #E9EEF4 50%, #EFF3F8 100%);
+}
+
+[data-theme="dark"] .app-shell .messages {
+  background: linear-gradient(135deg, #101B27 0%, #152434 50%, #101D2B 100%);
+}
