@@ -1144,3 +1144,396 @@
   border-color: var(--fn-danger);
   color: var(--fn-danger);
 }
+
+/* ==========================================================================
+ * 2.6.58 会话窗口 1:1 对齐设计稿：
+ * 文件夹横向 chips + 置顶/最近分组标题 + 右侧资料栏（共享媒体/文件/自动缓存）
+ * + 输入栏 emoji 选择器
+ * ========================================================================== */
+
+/* chat-pane 增加了 folder-tabs 一行 */
+.chat-pane {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+/* —— 文件夹筛选 chips（对齐设计稿 .folder-tabs） —— */
+.folder-tabs {
+  display: flex;
+  gap: 5px;
+  overflow: auto;
+  padding: 0 14px 10px;
+  scrollbar-width: none;
+}
+
+.folder-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.folder-tabs button {
+  align-items: center;
+  appearance: none;
+  background: var(--fn-surface-2);
+  border: 0;
+  border-radius: var(--fn-radius-pill);
+  color: var(--fn-text-2);
+  cursor: pointer;
+  display: flex;
+  flex: none;
+  font-size: 12px;
+  gap: 5px;
+  padding: 5px 11px;
+  white-space: nowrap;
+}
+
+.folder-tabs button.on {
+  background: var(--fn-primary-a);
+  color: var(--fn-primary);
+  font-weight: 700;
+}
+
+.folder-tabs button b {
+  font-size: 11px;
+  opacity: .7;
+}
+
+.folder-tabs button svg {
+  flex: none;
+  height: 13px;
+  width: 13px;
+}
+
+.folder-tabs .folder-tabs-emoji {
+  font-size: 12px;
+  line-height: 1;
+}
+
+/* —— 会话列表分组标题 —— */
+.ctx-title {
+  color: var(--fn-text-3);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  padding: 8px 16px 4px;
+  text-transform: uppercase;
+}
+
+/* —— 右侧资料栏（对齐设计稿 .info） —— */
+.chat-info-panel.info-v3 {
+  background: var(--fn-surface);
+  border-left: 1px solid var(--fn-border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.info-v3 .info-content {
+  overflow: auto;
+  padding: 0 0 16px;
+}
+
+.info-v3 .info-head {
+  align-items: center;
+  border-bottom: 1px solid var(--fn-border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px 16px 16px;
+  position: relative;
+  text-align: center;
+}
+
+.info-v3 .info-head h3 {
+  color: var(--fn-text);
+  font-size: 15px;
+  font-weight: 700;
+  margin: 4px 0 0;
+}
+
+.info-v3 .info-head p {
+  color: var(--fn-text-3);
+  font-size: 12px;
+  margin: 0;
+}
+
+.info-v3 .info-close {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+}
+
+.info-v3 .info-sec {
+  border-bottom: 1px solid var(--fn-border);
+  padding: 14px 16px;
+}
+
+.info-v3 .info-sec:last-child {
+  border-bottom: 0;
+}
+
+.info-v3 .info-sec-head {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.info-v3 .info-sec-head h4 {
+  color: var(--fn-text);
+  font-size: 13px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.info-v3 .info-sec-head button {
+  appearance: none;
+  background: none;
+  border: 0;
+  color: var(--fn-primary);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 0;
+}
+
+/* 共享媒体网格：3 列方形 */
+.info-media-grid {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.info-media-tile {
+  appearance: none;
+  background: var(--fn-surface-2);
+  border: 0;
+  border-radius: var(--fn-radius-sm);
+  cursor: pointer;
+  overflow: hidden;
+  padding: 0;
+  position: relative;
+  aspect-ratio: 1 / 1;
+}
+
+.info-media-tile img {
+  height: 100%;
+  object-fit: cover;
+  width: 100%;
+}
+
+.info-tile-play {
+  align-items: center;
+  background: rgba(0, 0, 0, .35);
+  border-radius: 50%;
+  color: #fff;
+  display: flex;
+  height: 28px;
+  justify-content: center;
+  left: 50%;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 28px;
+}
+
+.info-tile-dur {
+  background: rgba(0, 0, 0, .55);
+  border-radius: 6px;
+  bottom: 5px;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  position: absolute;
+  right: 5px;
+}
+
+.info-tile-cached {
+  align-items: center;
+  background: var(--fn-primary);
+  border-radius: 50%;
+  color: var(--fn-on-primary);
+  display: flex;
+  height: 16px;
+  justify-content: center;
+  left: 5px;
+  position: absolute;
+  top: 5px;
+  width: 16px;
+}
+
+/* 文件列表行 */
+.info-file-row {
+  align-items: center;
+  appearance: none;
+  background: none;
+  border: 0;
+  border-radius: var(--fn-radius-sm);
+  cursor: pointer;
+  display: flex;
+  gap: 10px;
+  padding: 7px 6px;
+  text-align: left;
+  width: 100%;
+}
+
+.info-file-row:hover {
+  background: var(--fn-surface-2);
+}
+
+.info-file-ic {
+  align-items: center;
+  background: var(--fn-primary-a);
+  border-radius: var(--fn-radius-sm);
+  color: var(--fn-primary);
+  display: flex;
+  flex: none;
+  height: 32px;
+  justify-content: center;
+  width: 32px;
+}
+
+.info-file-ic.is-image {
+  background: var(--fn-success-a);
+  color: var(--fn-success);
+}
+
+.info-file-copy {
+  min-width: 0;
+}
+
+.info-file-copy b {
+  color: var(--fn-text);
+  display: block;
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.info-file-copy small {
+  color: var(--fn-text-3);
+  font-size: 11px;
+}
+
+/* 自动缓存开关（纯 CSS switch，checkbox 隐藏） */
+.info-autocache {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  font-size: 13px;
+  justify-content: space-between;
+  color: var(--fn-text-2);
+}
+
+.info-autocache input {
+  display: none;
+}
+
+.info-switch {
+  background: var(--fn-surface-3);
+  border-radius: 999px;
+  flex: none;
+  height: 20px;
+  position: relative;
+  transition: background var(--fn-dur) var(--fn-ease);
+  width: 36px;
+}
+
+.info-switch::after {
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .2);
+  content: "";
+  height: 16px;
+  left: 2px;
+  position: absolute;
+  top: 2px;
+  transition: left var(--fn-dur) var(--fn-ease);
+  width: 16px;
+}
+
+.info-autocache input:checked + .info-switch {
+  background: var(--fn-primary);
+}
+
+.info-autocache input:checked + .info-switch::after {
+  left: 18px;
+}
+
+.info-autocache input:disabled + .info-switch {
+  opacity: .5;
+}
+
+/* —— 输入栏：emoji 按钮 + 弹出面板 —— */
+.composer-field {
+  align-items: flex-end;
+  background: var(--fn-surface-2);
+  border-radius: 22px;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px 4px 14px;
+}
+
+.composer-field textarea {
+  background: none;
+  border: 0;
+  flex: 1;
+  padding: 6px 0;
+}
+
+.emoji-wrap {
+  position: relative;
+  flex: none;
+}
+
+.emoji-btn {
+  align-items: center;
+  appearance: none;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  color: var(--fn-text-3);
+  cursor: pointer;
+  display: flex;
+  height: 32px;
+  justify-content: center;
+  width: 32px;
+}
+
+.emoji-btn:hover,
+.emoji-btn.active {
+  color: var(--fn-primary);
+}
+
+.emoji-pop {
+  backdrop-filter: blur(10px);
+  background: var(--fn-surface);
+  border: 1px solid var(--fn-border);
+  border-radius: var(--fn-radius-lg);
+  bottom: 42px;
+  box-shadow: var(--fn-shadow-md);
+  display: grid;
+  gap: 2px;
+  grid-template-columns: repeat(6, 34px);
+  padding: 8px;
+  position: absolute;
+  right: 0;
+  z-index: 30;
+}
+
+.emoji-pop button {
+  appearance: none;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 18px;
+  height: 34px;
+  line-height: 1;
+  width: 34px;
+}
+
+.emoji-pop button:hover {
+  background: var(--fn-surface-2);
+}
