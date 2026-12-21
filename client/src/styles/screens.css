@@ -1537,3 +1537,112 @@
 .emoji-pop button:hover {
   background: var(--fn-surface-2);
 }
+
+/* ==========================================================================
+ * 2.6.59：管理后台紧凑化 + 页头间距收敛 + 资料栏改栅格第三列（推挤式展开）
+ * ========================================================================== */
+
+/* —— 资料栏：桌面作为 app-shell 第三列参与布局（对齐设计稿），移动端右侧抽屉滑入 —— */
+.chat-info-panel {
+  box-shadow: none;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  overflow: hidden;
+  position: static;
+  width: 300px;
+}
+
+.chat-info-panel.info-v3 {
+  overflow: hidden;
+}
+
+@media (max-width: 768px) {
+  .chat-info-panel {
+    animation: infoSlideIn .24s var(--fn-ease);
+    box-shadow: -12px 0 32px rgba(16, 60, 52, .12);
+    inset: 0 0 0 auto;
+    max-width: 92vw;
+    position: fixed;
+    width: min(360px, 92vw);
+    z-index: 50;
+  }
+
+  @keyframes infoSlideIn {
+    from { transform: translateX(100%); }
+    to { transform: translateX(0); }
+  }
+}
+
+/* 资料栏空态占满整行（此前在网格里被挤成两列） */
+.info-v3 .empty {
+  font-size: 12px;
+  grid-column: 1 / -1;
+  padding: 14px;
+}
+
+/* —— 管理后台紧凑化（对齐设计稿行高） —— */
+.admin-grid-v3 {
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+}
+
+.acard {
+  padding: 14px;
+}
+
+.acard h3 {
+  font-size: 13.5px;
+  margin: 0 0 10px;
+}
+
+.acard label {
+  font-size: 12.5px;
+  padding: 6px 0;
+}
+
+.acc-row {
+  padding: 7px 0;
+}
+
+.acard-btn--block {
+  margin-top: 10px;
+  padding: 5px 10px;
+}
+
+.acard-perm {
+  margin-top: 10px;
+}
+
+/* —— 页头与内容间距收敛（下载中心/资源库/管理后台统一） —— */
+.dl-page {
+  gap: 14px;
+}
+
+.admin-view {
+  gap: 12px;
+}
+
+.admin-view .dl-head {
+  margin-bottom: 0;
+}
+
+.dl-head {
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+/* —— 高级设置弹层 tabs 间距收紧 —— */
+.admin-modal .tabs {
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.admin-modal .tabs button {
+  padding: 7px 11px;
+}
+
+/* 卡片高度按内容自适应，不留等高拉伸空腔 */
+.admin-grid-v3 {
+  align-items: start;
+}
