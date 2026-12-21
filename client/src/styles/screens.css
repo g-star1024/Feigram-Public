@@ -1464,6 +1464,15 @@
   opacity: .5;
 }
 
+/* 2.6.60：三类自动缓存开关下的说明文字 */
+.info-autocache-hint {
+  color: var(--fn-text-3);
+  display: block;
+  font-size: 11.5px;
+  line-height: 1.5;
+  margin: 2px 0 0;
+}
+
 /* —— 输入栏：emoji 按钮 + 弹出面板 —— */
 .composer-field {
   align-items: flex-end;
@@ -1479,7 +1488,10 @@
   background: none;
   border: 0;
   flex: 1;
+  max-height: 132px;
+  overflow-y: auto;
   padding: 6px 0;
+  resize: none;
 }
 
 .emoji-wrap {
