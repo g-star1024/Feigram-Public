@@ -337,3 +337,33 @@ func TestMediaBlobFileNameFallback(t *testing.T) {
 		t.Fatalf("expected given name, got %q", got)
 	}
 }
+
+// 2.6.72：upload.getFile（未设 precise）要求 limit 是 4096 的倍数且 1MB 能被
+// limit 整除。此前末块 ceil(want/4096) 会取到 4096×非2幂（如 28672）这类
+// 非法值，服务端必回 LIMIT_INVALID——缩略图部分瓦片确定性失败。
+func TestFileChunkLimitIsLegalUploadGetFileLimit(t *testing.T) {
+	for _, limit := range fileChunkLimits {
+		if limit%fileChunkAlign != 0 {
+			t.Fatalf("档位 %d 不是 %d 的倍数", limit, fileChunkAlign)
+		}
+		if 1048576%limit != 0 {
+			t.Fatalf("1MB 不能被档位 %d 整除", limit)
+		}
+	}
+	cases := []int64{1, 12345, 20480, 28672, 524287, 524288}
+	for _, want := range cases {
+		got := fileChunkLimit(want)
+		if got < want {
+			t.Fatalf("fileChunkLimit(%d) = %d 小于 want", want, got)
+		}
+		if got%fileChunkAlign != 0 || 1048576%got != 0 {
+			t.Fatalf("fileChunkLimit(%d) = %d 不是合法档位", want, got)
+		}
+	}
+	if got := fileChunkLimit(1); got != 4096 {
+		t.Fatalf("fileChunkLimit(1) = %d, want 4096", got)
+	}
+	if got := fileChunkLimit(524288); got != 524288 {
+		t.Fatalf("fileChunkLimit(524288) = %d, want 524288", got)
+	}
+}

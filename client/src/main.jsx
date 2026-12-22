@@ -3022,9 +3022,27 @@ function App() {
     return normalizeAutoCacheEntry(autoCacheChatsRef.current[`${accId}:${chatId}`]);
   }
 
+  // 2.6.72：关闭某类缓存开关时，取消该会话该类型仍在排队/下载中的隐身缓存任务
+  // （hidden=true，自动缓存专用——手动任务没有 hidden 标记，不会误伤）。
+  // 只发取消请求 + 本地移除；已完成的任务照常保留并进资源库。
+  function cancelPendingHiddenCaches(accId, chatId, kind) {
+    const pending = mergeDownloads(downloadsRef.current).filter((item) =>
+      item.hidden &&
+      String(item.peerId) === String(chatId) &&
+      item.kind === kind &&
+      ["queued", "downloading"].includes(item.status)
+    );
+    for (const task of pending) {
+      api(`/api/downloads/${encodeURIComponent(task.id)}/cancel`, { method: "POST" }).catch(() => {});
+    }
+    if (pending.length) {
+      const ids = new Set(pending.map((item) => item.id));
+      setDownloads((current) => current.filter((item) => !ids.has(item.id)));
+    }
+  }
+
   // 提交单条媒体缓存任务（服务端按 id/dedupKey 幂等去重）。
-  function submitCacheTask(accId, chatId, message) {
-    const dedupe = `${chatId}:${message.id}`;
+  function submitCacheTask(accId, chatId, message) {    const dedupe = `${chatId}:${message.id}`;
     if (autoCacheInFlightRef.current.has(dedupe)) return Promise.resolve("duplicate");
     autoCacheInFlightRef.current.add(dedupe);
     // 2.6.71：图片/文件自动缓存「隐身」——照常下载写本地、完成后进资源库，
@@ -3129,6 +3147,10 @@ function App() {
     localStorage.setItem("feigrame.autoCacheChats", JSON.stringify(next));
     if (!enabled) {
       if (kind === "video" && !entry.video) stopAutoCachePolling();
+      // 2.6.72：开关关闭即停——该会话该类型仍在排队/下载中的「静默缓存」隐身任务
+      // （含此前开启期间遗留的）立即取消，保证「开关没开 = 不缓存」；
+      // 手动下载/手动缓存任务不受影响。
+      cancelPendingHiddenCaches(accId, chatId, kind);
       setAutoCacheResult(null);
       return;
     }

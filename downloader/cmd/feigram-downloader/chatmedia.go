@@ -248,11 +248,30 @@ func photoTargetSize(photo *tg.Photo, thumb bool) (string, int64) {
 // readFileRange 按 [offset, offset+limit) 读取若干字节。
 // 末端返回不足一块即视为读完；已读到数据时的读错误按「读到此为止」处理，
 // 避免把最后一块的边界错误放大成整次请求失败。
-// fileChunkAlign 是 upload.getFile 的对齐约束：offset 必须是 4096 的倍数、
-// limit 也必须是 4096 的倍数（末尾除外，但 Telegram 实测对非对齐 limit 直接
-// 返回 LIMIT_INVALID——2.6.68 日志实锤）。读取时向下对齐 offset、向上取整
-// limit，返回前裁剪到精确请求区间。
+//
+// upload.getFile（未设 precise）的对齐约束（2.6.72 按官方文档修正）：
+//   - offset 必须是 4096 的倍数；
+//   - limit 必须是 4096 的倍数，且 1048576 (1MB) 必须能被 limit 整除——
+//     即合法 limit 只有 4096/8192/…/512K/1M 这一串 2 的幂档位。
+//
+// 此前对末块做 ceil(want/4096) 向上取整（如 25600→28672 = 4096×7），取到
+// 「4096 的倍数但非 1MB 因数」的值时服务端必回 LIMIT_INVALID——缩略图尺寸
+// 各不相同，表现为部分瓦片确定性失败（2.6.71 日志实锤）。改为按档位向上取。
 const fileChunkAlign = 4096
+
+var fileChunkLimits = []int64{4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576}
+
+// fileChunkLimit 取「不小于 want 的最小合法 limit 档位」。
+// 请求档位略大于 want 是安全的：服务端在文件末尾截断返回，readFileRange
+// 已有按返回字节数终止与裁剪的逻辑。
+func fileChunkLimit(want int64) int64 {
+	for _, limit := range fileChunkLimits {
+		if limit >= want {
+			return limit
+		}
+	}
+	return fileChunkLimits[len(fileChunkLimits)-1]
+}
 
 func readFileRange(ctx context.Context, api *tg.Client, location tg.InputFileLocationClass, offset int64, limit int64) ([]byte, error) {
 	aligned := offset - (offset % fileChunkAlign)
@@ -263,7 +282,7 @@ func readFileRange(ctx context.Context, api *tg.Client, location tg.InputFileLoc
 		want := need - int64(len(data))
 		chunk := int64(mediaBlobChunkSize)
 		if want < chunk {
-			chunk = ((want + fileChunkAlign - 1) / fileChunkAlign) * fileChunkAlign
+			chunk = fileChunkLimit(want)
 		}
 		result, err := api.UploadGetFile(ctx, &tg.UploadGetFileRequest{
 			Location: location,
