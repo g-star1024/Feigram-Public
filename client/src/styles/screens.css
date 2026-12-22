@@ -2016,3 +2016,13 @@
 .external-link-btn.primary:hover {
   background: var(--fn-primary-h);
 }
+
+/* —— 2.6.68：设置行辅助说明（fnOS 窗口能力边界提示） —— */
+.setting-hint {
+  color: var(--fn-text-2);
+  display: block;
+  font-size: 12px;
+  line-height: 1.55;
+  margin: 4px 0 0;
+  opacity: .85;
+}

@@ -40,6 +40,7 @@ import { api, appLogin, getToken, setToken as saveToken } from "./api";
 import { cachedChats, cachedMessages, cachedChatDetails, saveChats, saveMessages, saveChatDetails } from "./chatCache";
 import { QueuedImage } from "./mediaQueue.jsx";
 import { prefetchThumbnailBlob, releaseThumbnailLease, useCachedThumbnail } from "./thumbnailCache";
+import { applyCloseConfirmation } from "./fnosHost";
 import "./styles/tokens.css";
 import "./styles/app.css";
 import "./styles/shell.css";
@@ -849,6 +850,8 @@ function AdminPage({ canAdmin, accounts, accountId, onSwitchAccount, onLogoutAcc
           <label>同步聊天文件夹<Toggle on={appSettings.foldersEnabled} onChange={() => onUpdateSetting({ foldersEnabled: !appSettings.foldersEnabled })} label="同步 Telegram 聊天文件夹" /></label>
           <label>显示归档会话<Toggle on={appSettings.foldersShowArchived} onChange={() => onUpdateSetting({ foldersShowArchived: !appSettings.foldersShowArchived })} label="会话列表显示归档会话" /></label>
           <label>自动选中首个会话<Toggle on={appSettings.foldersAutoSelectFirst} onChange={() => onUpdateSetting({ foldersAutoSelectFirst: !appSettings.foldersAutoSelectFirst })} label="打开账号后自动选择第一个会话" /></label>
+          <label>关闭窗口前确认提示<Toggle on={appSettings.windowCloseConfirm} onChange={() => onUpdateSetting({ windowCloseConfirm: !appSettings.windowCloseConfirm })} label="关闭窗口前显示确认提示" /></label>
+          <small className="setting-hint">fnOS 桌面应用为网页窗口，系统未提供「最小化到托盘」接口；开启后在 fnOS 宿主内点击窗口关闭按钮会先弹出确认，防止误关。后台下载与消息同步始终不受窗口关闭影响。</small>
           {notificationPermission === "default" && <div className="acard-perm">
             <button type="button" className="acard-btn acard-btn--block" onClick={onRequestNotificationPermission}><Bell size={15} />申请桌面通知权限</button>
             <small>开启后，收到新消息时会弹系统通知。</small>
@@ -891,6 +894,7 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
     foldersEnabled: true,
     foldersShowArchived: false,
     foldersAutoSelectFirst: true,
+    windowCloseConfirm: false,
     playerMode: "browser",
     downloaderEngine: "go-sidecar",
     downloaderSidecarUrl: "http://127.0.0.1:3090",
@@ -945,6 +949,7 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
         foldersEnabled: nextSettings.foldersEnabled !== false,
         foldersShowArchived: Boolean(nextSettings.foldersShowArchived),
         foldersAutoSelectFirst: nextSettings.foldersAutoSelectFirst !== false,
+        windowCloseConfirm: Boolean(nextSettings.windowCloseConfirm),
         playerMode: nextSettings.playerMode || "browser",
         downloaderEngine: nextSettings.downloaderEngine || "go-sidecar",
         downloaderSidecarUrl: nextSettings.downloaderSidecarUrl || "http://127.0.0.1:3090",
@@ -2219,8 +2224,13 @@ function App() {
     foldersEnabled: true,
     foldersShowArchived: false,
     foldersAutoSelectFirst: true,
-    playerMode: "browser"
+    playerMode: "browser",
+    windowCloseConfirm: false
   });
+  // 2.6.68：fnOS 宿主内同步「关闭窗口前确认提示」（独立浏览器环境静默降级）。
+  useEffect(() => {
+    applyCloseConfirmation(Boolean(appSettings.windowCloseConfirm));
+  }, [appSettings.windowCloseConfirm]);
   const [activeFolder, setActiveFolder] = useState("all");
   // 2.6.58：统一视图切换——切走时收起会话资料栏（emoji 面板已下沉到 Composer 内部管理）。
   const switchView = (next) => {
@@ -3550,7 +3560,8 @@ function App() {
       foldersEnabled: settings.foldersEnabled !== false,
       foldersShowArchived: Boolean(settings.foldersShowArchived),
       foldersAutoSelectFirst: settings.foldersAutoSelectFirst !== false,
-      playerMode: settings.playerMode || "browser"
+      playerMode: settings.playerMode || "browser",
+      windowCloseConfirm: Boolean(settings.windowCloseConfirm)
     });
   }
 

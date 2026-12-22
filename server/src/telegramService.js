@@ -675,7 +675,12 @@ async function mediaThumbnail(userId, accountId, peerId, messageId) {
         try { detail = JSON.parse(raw)?.error || raw; } catch { detail = raw; }
         detail = String(detail || "").slice(0, 200);
         console.warn(`[thumbnail] Go blob ${upstream.status} account=${accountId} peer=${peerId} message=${messageId}: ${detail || "(无响应体)"}`);
-        thumbnailNegativeCache.set(negativeKey, Date.now());
+        // 2.6.68：只有 Go 404（真无缩略图/消息不存在/找不到会话）才进负缓存——
+        // 502/超时是瞬时错误（2.6.67 曾把「client already closed」这类瞬时 502
+        // 缓存 10 分钟，把一次连接故障放大成整页缩略图持续失败）。
+        if (upstream.status === 404) {
+          thumbnailNegativeCache.set(negativeKey, Date.now());
+        }
         throw Object.assign(new Error(`缩略图不可用：${detail || `上游 ${upstream.status}`}`), { status: 404 });
       }
       const buffer = Buffer.from(await upstream.arrayBuffer());
@@ -688,10 +693,8 @@ async function mediaThumbnail(userId, accountId, peerId, messageId) {
       } catch { /* 落盘失败不影响本次返回 */ }
       return { buffer, contentType: "image/jpeg", fileName: `${accountId}-${peerId}-${messageId}.jpg`, cacheable: true };
     } catch (err) {
-      // 请求中断（前端已放弃/超时）：记负缓存，避免同一瓦片反复打到 Go 侧。
-      if (err?.name === "AbortError" || err?.code === "ABORT_ERR") {
-        thumbnailNegativeCache.set(negativeKey, Date.now());
-      }
+      // 2.6.68：中断（前端已放弃/35s 超时）是瞬时错误，不进负缓存——
+      // 允许下次立即重试（2.6.67 曾缓存 10 分钟，把瞬时超时放大成持续失败）。
       throw err;
     } finally {
       clearTimeout(timer);
