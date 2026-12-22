@@ -27,8 +27,8 @@ export FEIGRAM_DOWNLOADER_URL="http://127.0.0.1:${DOWNLOADER_PORT}"
 export FEIGRAM_DOWNLOADER_LOG="$DOWNLOADER_LOG_FILE"
 export FEIGRAM_DOWNLOADER_SECRET_FILE="${DATA_HOME}/data/app-secret"
 export APP_EDITION="Feigram 2.0 fnOS Client Edition"
-export APP_VERSION="2.6.70"
-export APP_CHANGELOG="图片静默缓存（不进下载列表直入资源库）+ 重试元数据自愈"
+export APP_VERSION="2.6.71"
+export APP_CHANGELOG="文件缓存改为静默缓存：不再进入下载列表，完成后直接入资源库"
 export NODE_ENV="production"
 
 is_running() {
