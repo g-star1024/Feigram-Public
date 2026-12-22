@@ -650,34 +650,61 @@ async function mediaThumbnail(userId, accountId, peerId, messageId) {
   // 2.6.65：传 thumb=1 取真正的缩略图（此前误回完整媒体，视频缩略图必失败）。
   // 2.6.66：本地磁盘缓存——Telegram 缩略图字节固定不变，成功一次即落盘
   // （thumbs/{sha1(userId|acc|peer|msg)}.jpg），此后资源库翻回零请求秒开，
-  // 且消息失效/离线时仍能显示；Go 侧拉取 20s 超时，失败快速 404 由前端兜底占位。
+  // 且消息失效/离线时仍能显示；失败快速 404 由前端兜底占位。
+  // 2.6.67：①Go 错误详情透出（此前笼统「缩略图不可用」淹没真实原因）；
+  // ②内存负缓存 10 分钟——失败的瓦片不再每次打开资源库都重打一遍，消除 404 风暴；
+  // ③上游超时 20s→35s（Go 内部上限 180s，此前 Node 抢跑中断在途请求）。
   if (await nativeAccountRecord(userId, accountId)) {
     const cachedPath = await thumbnailCachePath(userId, accountId, peerId, messageId);
     if (fs.existsSync(cachedPath)) {
       return { filePath: cachedPath, contentType: "image/jpeg", fileName: path.basename(cachedPath), cacheable: true };
     }
+    const negativeKey = `${userId}|${accountId}|${peerId}|${messageId}`;
+    const negativeAt = thumbnailNegativeCache.get(negativeKey);
+    if (negativeAt && Date.now() - negativeAt < THUMBNAIL_NEGATIVE_TTL_MS) {
+      throw Object.assign(new Error("缩略图不可用"), { status: 404 });
+    }
     const url = goBlobSourceUrl(userId, accountId, peerId, messageId, true);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20000);
+    const timer = setTimeout(() => controller.abort(), THUMBNAIL_TIMEOUT_MS);
     try {
       const upstream = await fetch(url, { signal: controller.signal });
       if (!upstream.ok) {
-        throw Object.assign(new Error("缩略图不可用"), { status: 404 });
+        const raw = await upstream.text().catch(() => "");
+        let detail = "";
+        try { detail = JSON.parse(raw)?.error || raw; } catch { detail = raw; }
+        detail = String(detail || "").slice(0, 200);
+        console.warn(`[thumbnail] Go blob ${upstream.status} account=${accountId} peer=${peerId} message=${messageId}: ${detail || "(无响应体)"}`);
+        thumbnailNegativeCache.set(negativeKey, Date.now());
+        throw Object.assign(new Error(`缩略图不可用：${detail || `上游 ${upstream.status}`}`), { status: 404 });
       }
       const buffer = Buffer.from(await upstream.arrayBuffer());
       if (!buffer.length) {
+        thumbnailNegativeCache.set(negativeKey, Date.now());
         throw Object.assign(new Error("缩略图为空"), { status: 404 });
       }
       try {
         await fs.outputFile(cachedPath, buffer);
       } catch { /* 落盘失败不影响本次返回 */ }
       return { buffer, contentType: "image/jpeg", fileName: `${accountId}-${peerId}-${messageId}.jpg`, cacheable: true };
+    } catch (err) {
+      // 请求中断（前端已放弃/超时）：记负缓存，避免同一瓦片反复打到 Go 侧。
+      if (err?.name === "AbortError" || err?.code === "ABORT_ERR") {
+        thumbnailNegativeCache.set(negativeKey, Date.now());
+      }
+      throw err;
     } finally {
       clearTimeout(timer);
     }
   }
   throw reloginError(accountId);
 }
+
+// 2.6.67：缩略图失败负缓存（内存 Map，key→时间戳）。失败的瓦片 10 分钟内
+// 不再重复请求 Go，避免资源库整页瓦片失败时形成 404/超时风暴。
+const thumbnailNegativeCache = new Map();
+const THUMBNAIL_NEGATIVE_TTL_MS = 10 * 60 * 1000;
+const THUMBNAIL_TIMEOUT_MS = 35000;
 
 // 2.6.66：缩略图磁盘缓存路径。消息 id / peer id 里可能出现特殊字符，统一走 sha1。
 async function thumbnailCachePath(userId, accountId, peerId, messageId) {
