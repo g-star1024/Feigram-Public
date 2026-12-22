@@ -68,11 +68,21 @@ func (p *pooledChatClient) closed() bool {
 	}
 }
 
-// pooledChatEntry 取出（或建立并等待就绪）账号的常驻连接。
+// pooledChatEntry 取出（或建立并等待就绪）账号的常驻聊天连接。
 // 连接就绪前的等待、失败重建、空闲清扫都在这里完成。
 func (a *App) pooledChatEntry(account NativeAccount, apiHash string) (*pooledChatClient, error) {
-	key := nativeAccountKey(account.UserID, account.AccountID)
+	return a.pooledChatEntryKeyed(nativeAccountKey(account.UserID, account.AccountID), account, apiHash)
+}
 
+// pooledBlobEntry 是 blob 长传输专用的常驻连接入口（2.6.73）：与聊天查询连接
+// 同池不同键（"blob|" 前缀），互不挤占——查询连接空闲 10 分钟会被清扫，
+// 而资源库翻页期间 blob 连接持续活跃，分开后互不误伤。
+func (a *App) pooledBlobEntry(account NativeAccount, apiHash string) (*pooledChatClient, error) {
+	return a.pooledChatEntryKeyed("blob|"+nativeAccountKey(account.UserID, account.AccountID), account, apiHash)
+}
+
+// pooledChatEntryKeyed 是按显式 key 存取的池入口（pooledChatEntry/pooledBlobEntry 的实现）。
+func (a *App) pooledChatEntryKeyed(key string, account NativeAccount, apiHash string) (*pooledChatClient, error) {
 	a.chatPoolMu.Lock()
 	if a.chatPool == nil {
 		a.chatPool = map[string]*pooledChatClient{}
@@ -85,6 +95,9 @@ func (a *App) pooledChatEntry(account NativeAccount, apiHash string) (*pooledCha
 		}
 		if entry.idleExpired() || entry.closed() {
 			delete(a.chatPool, id)
+			// 2.6.73：基础连接被清扫时，同步丢弃它派生的媒体 DC 缓存池
+			// （池内连接随基础连接一起失效）。
+			a.dropBlobDCPools(id)
 			sweep = append(sweep, entry.cancel)
 		}
 	}
@@ -92,6 +105,7 @@ func (a *App) pooledChatEntry(account NativeAccount, apiHash string) (*pooledCha
 	if entry != nil && entry.closed() {
 		// 上一条连接已断开（代理抖动/服务端断开），移除后重建。
 		delete(a.chatPool, key)
+		a.dropBlobDCPools(key)
 		sweep = append(sweep, entry.cancel)
 		entry = nil
 	}
@@ -221,6 +235,8 @@ func (a *App) dropChatPoolEntry(key string, entry *pooledChatClient) {
 		delete(a.chatPool, key)
 	}
 	a.chatPoolMu.Unlock()
+	// 2.6.73：基础连接被丢弃时，同步丢弃它派生的媒体 DC 缓存池。
+	a.dropBlobDCPools(key)
 	entry.cancel()
 }
 
@@ -228,10 +244,19 @@ func (a *App) dropChatPoolEntry(key string, entry *pooledChatClient) {
 func (a *App) dropChatPool(userID, accountID string) {
 	key := nativeAccountKey(userID, accountID)
 	a.chatPoolMu.Lock()
-	entry := a.chatPool[key]
+	chatEntry := a.chatPool[key]
+	blobKey := "blob|" + key
+	blobEntry := a.chatPool[blobKey]
 	delete(a.chatPool, key)
+	delete(a.chatPool, blobKey)
 	a.chatPoolMu.Unlock()
-	if entry != nil {
-		entry.cancel()
+	// 2.6.73：连带清理两个基础连接派生的媒体 DC 缓存池。
+	a.dropBlobDCPools(key)
+	a.dropBlobDCPools(blobKey)
+	if chatEntry != nil {
+		chatEntry.cancel()
+	}
+	if blobEntry != nil {
+		blobEntry.cancel()
 	}
 }
