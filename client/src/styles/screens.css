@@ -1890,3 +1890,129 @@
 @keyframes lightbox-in {
   from { opacity: 0; }
 }
+
+/* —— 2.6.66：资源库瓦片「定位来源会话」按钮（左上角常显，悬停高亮） —— */
+.lib-tile {
+  position: relative;
+}
+
+.lib-tile-locate {
+  align-items: center;
+  background: rgb(0 0 0 / 42%);
+  border-radius: 50%;
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  height: 26px;
+  justify-content: center;
+  left: 8px;
+  opacity: .82;
+  position: absolute;
+  top: 8px;
+  transition: background var(--fn-dur) var(--fn-ease), opacity var(--fn-dur) var(--fn-ease), transform var(--fn-dur) var(--fn-ease);
+  width: 26px;
+  z-index: 3;
+}
+
+.lib-tile-locate:hover,
+.lib-tile-locate:focus-visible {
+  background: var(--fn-primary);
+  opacity: 1;
+  outline: none;
+  transform: scale(1.06);
+}
+
+/* —— 2.6.66：外部链接应用内弹窗（替代 window.open 跳浏览器） —— */
+.external-link-dialog {
+  cursor: default;
+}
+
+.external-link-card {
+  align-items: center;
+  animation: lightbox-in .18s ease;
+  background: var(--fn-surface);
+  border: 1px solid var(--fn-border);
+  border-radius: var(--fn-radius-lg);
+  box-shadow: var(--fn-shadow-lg);
+  color: var(--fn-text);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 430px;
+  padding: 22px 20px 18px;
+  width: calc(100vw - 48px);
+}
+
+.external-link-badge {
+  align-items: center;
+  background: color-mix(in srgb, var(--fn-primary) 12%, transparent);
+  border-radius: 50%;
+  color: var(--fn-primary);
+  display: flex;
+  height: 44px;
+  justify-content: center;
+  width: 44px;
+}
+
+.external-link-card h3 {
+  font-size: 16px;
+  margin: 0;
+}
+
+.external-link-card p {
+  color: var(--fn-text-2);
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.external-link-url {
+  background: var(--fn-surface-2);
+  border-radius: 8px;
+  color: var(--fn-text-2);
+  font-size: 12px;
+  line-height: 1.5;
+  max-height: 88px;
+  overflow: auto;
+  padding: 8px 10px;
+  text-align: left;
+  width: 100%;
+  word-break: break-all;
+}
+
+.external-link-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 2px;
+  width: 100%;
+}
+
+.external-link-btn {
+  align-items: center;
+  background: var(--fn-surface-2);
+  border: 1px solid var(--fn-border);
+  border-radius: var(--fn-radius);
+  color: var(--fn-text);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 13px;
+  gap: 6px;
+  justify-content: center;
+  padding: 8px 16px;
+  transition: background var(--fn-dur) var(--fn-ease), border-color var(--fn-dur) var(--fn-ease);
+}
+
+.external-link-btn:hover {
+  border-color: var(--fn-primary);
+}
+
+.external-link-btn.primary {
+  background: var(--fn-primary);
+  border-color: var(--fn-primary);
+  color: #fff;
+}
+
+.external-link-btn.primary:hover {
+  background: var(--fn-primary-h);
+}

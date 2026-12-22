@@ -648,10 +648,43 @@ async function nativeMediaMeta(userId, accountId, peerId, messageId) {
 async function mediaThumbnail(userId, accountId, peerId, messageId) {
   // B：原生账号媒体由 Go blob 端点提供；遗留 GramJS 账号需重新登录转原生。
   // 2.6.65：传 thumb=1 取真正的缩略图（此前误回完整媒体，视频缩略图必失败）。
+  // 2.6.66：本地磁盘缓存——Telegram 缩略图字节固定不变，成功一次即落盘
+  // （thumbs/{sha1(userId|acc|peer|msg)}.jpg），此后资源库翻回零请求秒开，
+  // 且消息失效/离线时仍能显示；Go 侧拉取 20s 超时，失败快速 404 由前端兜底占位。
   if (await nativeAccountRecord(userId, accountId)) {
-    return { blobUrl: goBlobSourceUrl(userId, accountId, peerId, messageId, true), contentType: "image/jpeg", fileName: `${accountId}-${peerId}-${messageId}.jpg` };
+    const cachedPath = await thumbnailCachePath(userId, accountId, peerId, messageId);
+    if (fs.existsSync(cachedPath)) {
+      return { filePath: cachedPath, contentType: "image/jpeg", fileName: path.basename(cachedPath), cacheable: true };
+    }
+    const url = goBlobSourceUrl(userId, accountId, peerId, messageId, true);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
+    try {
+      const upstream = await fetch(url, { signal: controller.signal });
+      if (!upstream.ok) {
+        throw Object.assign(new Error("缩略图不可用"), { status: 404 });
+      }
+      const buffer = Buffer.from(await upstream.arrayBuffer());
+      if (!buffer.length) {
+        throw Object.assign(new Error("缩略图为空"), { status: 404 });
+      }
+      try {
+        await fs.outputFile(cachedPath, buffer);
+      } catch { /* 落盘失败不影响本次返回 */ }
+      return { buffer, contentType: "image/jpeg", fileName: `${accountId}-${peerId}-${messageId}.jpg`, cacheable: true };
+    } finally {
+      clearTimeout(timer);
+    }
   }
   throw reloginError(accountId);
+}
+
+// 2.6.66：缩略图磁盘缓存路径。消息 id / peer id 里可能出现特殊字符，统一走 sha1。
+async function thumbnailCachePath(userId, accountId, peerId, messageId) {
+  const settings = await cacheSettings();
+  await fs.ensureDir(settings.thumbs);
+  const key = crypto.createHash("sha1").update([userId, accountId, peerId, messageId].join("|")).digest("hex");
+  return path.join(settings.thumbs, `${key}.jpg`);
 }
 
 

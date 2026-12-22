@@ -32,7 +32,9 @@ import {
   UserRound,
   Users,
   X,
-  Gauge
+  Gauge,
+  Copy,
+  LocateFixed
 } from "lucide-react";
 import { api, appLogin, getToken, setToken as saveToken } from "./api";
 import { cachedChats, cachedMessages, cachedChatDetails, saveChats, saveMessages, saveChatDetails } from "./chatCache";
@@ -214,7 +216,47 @@ function sortSilentCaches(items) {
 function normalizeLink(value) {
   if (value.startsWith("@")) return `https://t.me/${value.slice(1)}`;
   if (value.startsWith("t.me/")) return `https://${value}`;
+  // 2.6.66：tg://resolve?domain=x&post=123 → https://t.me/x/123——统一走
+  // 「应用内解析 + 消息定位」，不再把 tg:// 原样抛给系统/浏览器。
+  if (value.startsWith("tg://")) {
+    try {
+      const parsed = new URL(value);
+      const action = parsed.host || parsed.pathname.replace(/^\//, "");
+      if (action === "resolve") {
+        const domain = parsed.searchParams.get("domain");
+        if (domain) {
+          const post = parsed.searchParams.get("post");
+          return post ? `https://t.me/${domain}/${post}` : `https://t.me/${domain}`;
+        }
+      }
+    } catch { /* 非标准 tg:// 保留原值 */ }
+  }
   return value;
+}
+
+/* 2.6.66：解析 t.me 链接的关键信息（应用内导航用）。
+   username=公开群/频道名；privateId=t.me/c/<id> 私有群（"Channel:<id>" 形式，
+   与会话列表/下载任务的 peerId 格式一致）；messageId=要定位的消息 id。 */
+function telegramLinkParts(value) {
+  const normalized = normalizeLink(value);
+  const isTelegramLink = /^(https?:\/\/)?(www\.)?(t\.me|telegram\.me)(\/|$)/i.test(normalized);
+  let username = "";
+  let privateId = "";
+  let messageId = 0;
+  if (isTelegramLink) {
+    const privateMatch = normalized.match(/^https?:\/\/(?:www\.)?t\.me\/c\/(\d+)/i);
+    if (privateMatch) {
+      privateId = `Channel:${privateMatch[1]}`;
+    } else {
+      const usernameMatch = normalized.match(/^https?:\/\/(?:www\.)?t\.me\/([A-Za-z0-9_]{3,64})/i);
+      if (usernameMatch && !["c", "joinchat", "share", "s"].includes(usernameMatch[1].toLowerCase())) {
+        username = usernameMatch[1];
+      }
+    }
+    const numeric = [...normalized.split(/[/?#]/)].reverse().find((part) => /^\d+$/.test(part));
+    if (numeric) messageId = Number(numeric);
+  }
+  return { normalized, isTelegramLink, username, privateId, messageId };
 }
 
 function avatarUrl(accountId, peerId) {
@@ -304,6 +346,18 @@ function mediaUrl(accountId, chatId, messageId, inline = false) {
   return `/api/media/${accountId}/${encodeURIComponent(chatId)}/${messageId}?${params.toString()}`;
 }
 
+// 2.6.66：同源下载触发——<a download> 直接走浏览器下载通道，不弹新窗口
+// （fnOS 的 WebView 会拦截 window.open 弹出的新页面并报错）。
+function triggerDownload(url, fileName) {
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  if (fileName) anchor.download = String(fileName);
+  anchor.rel = "noopener";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+}
+
 function thumbnailMediaUrl(accountId, chatId, messageId) {
   const params = new URLSearchParams({ token: getToken() });
   return `/api/media/${accountId}/${encodeURIComponent(chatId)}/${messageId}/thumbnail?${params.toString()}`;
@@ -322,6 +376,47 @@ function LibTileThumb({ accountId, peerId, messageId }) {
     alt=""
     onLoad={() => prefetchThumbnailBlob(accountId, peerId, messageId, thumbSrc)}
   />;
+}
+
+/* 2.6.66：外部链接应用内提示——替代 window.open 跳浏览器。
+   fnOS 的 WebView 拦截新窗口并报错，Telegram 官方「直接开浏览器」的策略
+   在这个环境里体验很差；改为展示链接域名与完整地址 + 一键复制，由用户
+   自行决定怎么处理，绝不擅自离开应用。 */
+function ExternalLinkDialog({ url, onClose, onNotify }) {
+  let host = "";
+  try { host = new URL(url).hostname; } catch { host = ""; }
+  const copyLink = async () => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const helper = document.createElement("textarea");
+        helper.value = url;
+        document.body.appendChild(helper);
+        helper.select();
+        document.execCommand("copy");
+        helper.remove();
+      }
+      onNotify("链接已复制到剪贴板");
+      onClose();
+    } catch {
+      onNotify("复制失败，请手动选择链接文本复制");
+    }
+  };
+  return (
+    <div className="lightbox external-link-dialog" role="dialog" aria-modal="true" aria-label="外部链接" onClick={onClose}>
+      <div className="external-link-card" onClick={(event) => event.stopPropagation()}>
+        <span className="external-link-badge"><ExternalLink size={18} /></span>
+        <h3>外部链接</h3>
+        <p>该链接指向应用之外的网页，为避免被系统拦截，Feigram 不会自动跳转浏览器。</p>
+        <code className="external-link-url">{url}</code>
+        <div className="external-link-actions">
+          <button type="button" className="external-link-btn" onClick={onClose}>取消</button>
+          <button type="button" className="external-link-btn primary" onClick={copyLink}><Copy size={15} />复制链接</button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /* 2.6.65：内置图片查看器（Lightbox）——点击会话图片在应用内全屏查看原图，
@@ -750,7 +845,6 @@ function AdminPage({ canAdmin, accounts, accountId, onSwitchAccount, onLogoutAcc
           <label>接收新消息通知<Toggle on={appSettings.notificationEnabled} onChange={() => onUpdateSetting({ notificationEnabled: !appSettings.notificationEnabled })} label="接收新消息通知" /></label>
           <label>通知显示消息预览<Toggle on={appSettings.notificationPreview} onChange={() => onUpdateSetting({ notificationPreview: !appSettings.notificationPreview })} label="通知显示消息预览" /></label>
           <label>聊天中显示媒体预览<Toggle on={appSettings.privacyMediaPreview} onChange={() => onUpdateSetting({ privacyMediaPreview: !appSettings.privacyMediaPreview })} label="聊天中显示媒体预览" /></label>
-          <label>Telegram 链接客户端内打开<Toggle on={appSettings.privacyOpenTelegramLinksInApp} onChange={() => onUpdateSetting({ privacyOpenTelegramLinksInApp: !appSettings.privacyOpenTelegramLinksInApp })} label="Telegram 链接优先在客户端内打开" /></label>
           <label>群聊显示发言人<Toggle on={appSettings.messageShowSender} onChange={() => onUpdateSetting({ messageShowSender: !appSettings.messageShowSender })} label="群聊消息显示发言人" /></label>
           <label>同步聊天文件夹<Toggle on={appSettings.foldersEnabled} onChange={() => onUpdateSetting({ foldersEnabled: !appSettings.foldersEnabled })} label="同步 Telegram 聊天文件夹" /></label>
           <label>显示归档会话<Toggle on={appSettings.foldersShowArchived} onChange={() => onUpdateSetting({ foldersShowArchived: !appSettings.foldersShowArchived })} label="会话列表显示归档会话" /></label>
@@ -1926,7 +2020,7 @@ function libraryItems(downloads = [], silentCaches = []) {
   return merged.filter((task) => task.status === "completed");
 }
 
-function LibraryPage({ accountId, downloads = [], silentCaches = [], onPlay }) {
+function LibraryPage({ accountId, downloads = [], silentCaches = [], onPlay, onLocate }) {
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const cached = libraryItems(downloads, silentCaches);
@@ -1985,6 +2079,21 @@ function LibraryPage({ accountId, downloads = [], silentCaches = [], onPlay }) {
                   </span>
                   <small>{kindLabel(kind)} · {formatBytes(task.size)} · {formatTime(task.updatedAt || task.createdAt)}</small>
                 </span>
+                {/* 2.6.66：定位来源会话——跳到对应群聊并滚动定位到该媒体消息。
+                    瓦片本身是 <button>，这里用 span[role=button] 避免嵌套交互元素。 */}
+                {canThumb && (
+                  <span
+                    className="lib-tile-locate"
+                    role="button"
+                    tabIndex={0}
+                    title="跳转来源会话并定位该消息"
+                    aria-label="跳转来源会话并定位该消息"
+                    onClick={(event) => { event.stopPropagation(); onLocate(task); }}
+                    onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); onLocate(task); } }}
+                  >
+                    <LocateFixed size={14} />
+                  </span>
+                )}
               </button>
             );
           })}
@@ -2135,6 +2244,7 @@ function App() {
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
   const [lightbox, setLightbox] = useState(null); // 2.6.65：内置图片查看器 {src,label}
+  const [externalLink, setExternalLink] = useState(""); // 2.6.66：外部链接应用内提示弹窗
   const [adminOpen, setAdminOpen] = useState(false);
   const [adminInitialTab, setAdminInitialTab] = useState("accounts");
   const [view, setView] = useState("chats");
@@ -2767,7 +2877,13 @@ function App() {
       setPlayback(item);
       return;
     }
-    window.open(mediaUrl(task.accountId, task.peerId, task.messageId, item.kind === "image"), "_blank", "noopener,noreferrer");
+    if (item.kind === "image") {
+      // 2.6.66：资源库图片改内置查看器，不再 window.open 跳浏览器。
+      openLightbox({ src: mediaUrl(task.accountId, task.peerId, task.messageId, true), label: task.fileName || "图片" });
+      return;
+    }
+    // 文件：同源 <a download> 直接触发浏览器下载（不弹新窗口，fnOS 不拦截）。
+    triggerDownload(mediaUrl(task.accountId, task.peerId, task.messageId), task.fileName);
   }
 
   function openInfoMedia(file) {
@@ -2780,8 +2896,10 @@ function App() {
     };
     if (file.kind === "video") {
       setPlayback(item);
+    } else if (file.kind === "image") {
+      openLightbox({ src: mediaUrl(accountId, activeChat.id, file.id, true), label: file.name || "图片" });
     } else {
-      window.open(mediaUrl(accountId, activeChat.id, file.id, file.kind === "image"), "_blank", "noopener,noreferrer");
+      triggerDownload(mediaUrl(accountId, activeChat.id, file.id), file.name);
     }
   }
 
@@ -3130,32 +3248,87 @@ function App() {
     }
   }
 
-  // 2.6.60：useCallback + refs 读最新 accountId/activeChat/settings，引用稳定。
+  // 2.6.66：链接一律应用内处理，彻底移除 window.open 跳浏览器（fnOS 拦截新窗口
+  // 会报错；且群内媒体/帖子链接本来就应该定位到对应会话）。
+  // 策略：t.me/tg:// 链接 → 本地会话列表优先命中（零请求直达 + 消息定位）→
+  // 未命中走 /api/resolve-link → 失败轻提示（不再回退浏览器）；
+  // 外部 http(s) 链接 → 应用内弹窗展示 + 一键复制。
+  const navigateToChat = useCallback(async (chat, messageId = 0) => {
+    setChats((current) => current.some((item) => item.id === chat.id) ? current : [chat, ...current]);
+    const currentActive = activeChatRef.current;
+    if (currentActive && currentActive.id !== chat.id) {
+      setChatStack((current) => [...current, {
+        chat: currentActive,
+        scrollTop: messagesRef.current?.scrollTop || 0
+      }].slice(-12));
+    }
+    setView("chats");
+    await selectChatRef.current?.(chat, messageId ? { messageId } : {});
+  }, []);
+
   const openTelegramLink = useCallback(async (url) => {
-    const normalized = normalizeLink(url);
-    const currentAccountId = accountIdRef.current;
-    if (!currentAccountId || !appSettingsRef.current.privacyOpenTelegramLinksInApp) {
-      window.open(normalized, "_blank", "noopener,noreferrer");
+    const { normalized, isTelegramLink, username, privateId, messageId } = telegramLinkParts(url);
+    if (!isTelegramLink) {
+      setExternalLink(normalized);
       return;
+    }
+    const currentAccountId = accountIdRef.current;
+    if (!currentAccountId) {
+      setExternalLink(normalized);
+      return;
+    }
+    // 本地优先：私有群 id / 公开 username 已在会话列表时直接跳转定位，零网络请求。
+    const chats = chatsRef.current || [];
+    const localHit = privateId
+      ? chats.find((item) => String(item.id) === privateId)
+      : username
+        ? chats.find((item) => String(item.username || "").toLowerCase() === username.toLowerCase())
+        : null;
+    if (localHit) {
+      try {
+        await navigateToChat(localHit, messageId);
+        return;
+      } catch { /* 本地跳转失败继续走服务端解析 */ }
     }
     try {
       const chat = await api("/api/resolve-link", {
         method: "POST",
         body: JSON.stringify({ account: currentAccountId, url: normalized })
       });
-      setChats((current) => current.some((item) => item.id === chat.id) ? current : [chat, ...current]);
-      const currentActive = activeChatRef.current;
-      if (currentActive && currentActive.id !== chat.id) {
-        setChatStack((current) => [...current, {
-          chat: currentActive,
-          scrollTop: messagesRef.current?.scrollTop || 0
-        }].slice(-12));
-      }
-      await selectChatRef.current?.(chat, { messageId: chat.messageId });
-    } catch {
-      window.open(normalized, "_blank", "noopener,noreferrer");
+      await navigateToChat(chat, messageId || chat.messageId);
+    } catch (err) {
+      notify(`无法在应用内打开该链接：${err.message.replace(/^RPC_/, "")}`);
     }
-  }, []);
+  }, [navigateToChat, notify]);
+
+  // 2.6.66：资源库/下载任务「定位来源会话」——跳到对应群聊并滚动定位到该媒体消息。
+  const jumpToSource = useCallback(async (task) => {
+    if (!task?.peerId || !accountIdRef.current) {
+      notify("该缓存任务缺少来源会话信息，无法定位");
+      return;
+    }
+    const chats = chatsRef.current || [];
+    const chat = chats.find((item) => String(item.id) === String(task.peerId));
+    if (chat) {
+      await navigateToChat(chat, Number(task.messageId) || 0);
+      return;
+    }
+    // 会话列表没有该会话：私有群/频道构造 t.me/c 链接走服务端解析（peerCache 命中即可定位）。
+    const channel = String(task.peerId).match(/^Channel:(\d+)$/);
+    try {
+      if (channel) {
+        const resolved = await api("/api/resolve-link", {
+          method: "POST",
+          body: JSON.stringify({ account: accountIdRef.current, url: `https://t.me/c/${channel[1]}/${task.messageId || 1}` })
+        });
+        await navigateToChat(resolved, Number(task.messageId) || resolved.messageId || 0);
+        return;
+      }
+      notify("来源会话不在会话列表中，无法定位");
+    } catch (err) {
+      notify(`无法定位来源会话：${err.message.replace(/^RPC_/, "")}`);
+    }
+  }, [navigateToChat, notify]);
 
   const clickInlineButton = useCallback(async (message, button) => {
     if (button.url) {
@@ -3408,6 +3581,7 @@ function App() {
     <div className="fn-layout">
       {toast && <div className="toast-banner" role="status">{toast}</div>}
       {lightbox && <Lightbox src={lightbox.src} label={lightbox.label} onClose={closeLightbox} />}
+      {externalLink && <ExternalLinkDialog url={externalLink} onClose={() => setExternalLink("")} onNotify={notify} />}
       <nav className="fn-dock" aria-label="主导航">
         <div className="fn-dock-brand" title="Feigram"><MessageSquare size={22} /></div>
         <div className="fn-dock-items">
@@ -3450,7 +3624,7 @@ function App() {
             notificationPermission={notificationPermission}
             onRequestNotificationPermission={requestNotificationPermission}
           />}
-          {view === "library" && <LibraryPage accountId={accountId} downloads={downloads} silentCaches={silentCaches} onPlay={openLibraryItem} />}
+          {view === "library" && <LibraryPage accountId={accountId} downloads={downloads} silentCaches={silentCaches} onPlay={openLibraryItem} onLocate={jumpToSource} />}
           {view === "downloads" && <DownloadCenter
             open
             downloads={downloads}
