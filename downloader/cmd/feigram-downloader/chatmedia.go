@@ -300,30 +300,28 @@ func readFileRangeWithMigration(ctx context.Context, client *telegram.Client, lo
 	return readFileRange(ctx, tg.NewClient(invoker), location, offset, limit)
 }
 
-// fetchNativeMediaMeta 只解析定位信息，不下载字节，用于确定文件大小与 MIME。
-func (a *App) fetchNativeMediaMeta(ctx context.Context, client *telegram.Client, account NativeAccount, peerID string, messageID int, thumb bool) (nativeMediaSource, error) {
-	var meta nativeMediaSource
-	var err error
-	runErr := client.Run(ctx, func(ctx context.Context) error {
-		api := client.API()
-		info, resolveErr := a.resolveNativePeer(ctx, api, account, peerID)
-		if resolveErr != nil {
-			return resolveErr
-		}
-		if err = ensureNativeMediaPeer(a, account, info); err != nil {
-			return err
-		}
-		message, msgErr := a.fetchNativeMessageByID(ctx, api, info, messageID)
-		if msgErr != nil {
-			return msgErr
-		}
-		meta, err = mediaLocationFromMessage(message, thumb)
-		return err
-	})
-	if runErr != nil {
-		return nativeMediaSource{}, runErr
+// fetchNativeMediaMetaOnAPI 在「已就绪连接」上解析媒体定位信息，不下载字节。
+// 2.6.68：gotd 的 client.Run 在同一 client 实例上只能执行一次——此前 meta/head/
+// 每个分块各自 Run，第二次起必报「client already closed: context canceled」，
+// 所有需要真实 getFile 的缩略图（视频光栅/progressive 照片）100% 失败 502，
+// 是资源库缩略图全灭的直接根因。现在所有媒体读取统一由调用方包一次 Run。
+func (a *App) fetchNativeMediaMetaOnAPI(ctx context.Context, api *tg.Client, account NativeAccount, peerID string, messageID int, thumb bool) (nativeMediaSource, nativePeerInfo, error) {
+	info, resolveErr := a.resolveNativePeer(ctx, api, account, peerID)
+	if resolveErr != nil {
+		return nativeMediaSource{}, nativePeerInfo{}, resolveErr
 	}
-	return meta, nil
+	if err := ensureNativeMediaPeer(a, account, info); err != nil {
+		return nativeMediaSource{}, nativePeerInfo{}, err
+	}
+	message, msgErr := a.fetchNativeMessageByID(ctx, api, info, messageID)
+	if msgErr != nil {
+		return nativeMediaSource{}, nativePeerInfo{}, msgErr
+	}
+	meta, err := mediaLocationFromMessage(message, thumb)
+	if err != nil {
+		return nativeMediaSource{}, nativePeerInfo{}, err
+	}
+	return meta, info, nil
 }
 
 // ensureNativeMediaPeer 占位：peer 解析已在 resolveNativePeer 完成，
@@ -335,55 +333,33 @@ func ensureNativeMediaPeer(_ *App, _ NativeAccount, info nativePeerInfo) error {
 	return nil
 }
 
-// fetchNativeMediaBytes 读取 [offset, offset+limit) 区间，带 file_reference 过期续期。
-// 续期方式沿用 M3.3 的思路：重新拉取消息拿到新的 file_reference 后重建定位信息，
-// 并受 allowFileReferenceRefresh 预算封顶，避免无限重试。
-func (a *App) fetchNativeMediaBytes(ctx context.Context, client *telegram.Client, account NativeAccount, peerID string, messageID int, thumb bool, offset int64, limit int64) ([]byte, nativeMediaSource, error) {
-	var meta nativeMediaSource
-	var data []byte
-	runErr := client.Run(ctx, func(ctx context.Context) error {
-		api := client.API()
-		info, resolveErr := a.resolveNativePeer(ctx, api, account, peerID)
-		if resolveErr != nil {
-			return resolveErr
+// readNativeMediaRangeOnAPI 在「已就绪连接」上读取 [offset, offset+limit) 区间，
+// 带 file_reference 过期续期：重新拉取消息拿到新 reference 后原地更新 meta
+// （后续分块直接复用，不重复解析 peer/消息），受 allowFileReferenceRefresh 预算封顶。
+func (a *App) readNativeMediaRangeOnAPI(ctx context.Context, client *telegram.Client, api *tg.Client, info nativePeerInfo, messageID int, thumb bool, meta *nativeMediaSource, offset int64, limit int64) ([]byte, error) {
+	for attempt := 1; ; attempt++ {
+		data, readErr := readFileRangeWithMigration(ctx, client, meta.Location, offset, limit)
+		if readErr == nil {
+			return data, nil
 		}
-		message, msgErr := a.fetchNativeMessageByID(ctx, api, info, messageID)
-		if msgErr != nil {
-			return msgErr
+		if !isFileReferenceError(readErr) || !allowFileReferenceRefresh(attempt) {
+			return nil, readErr
 		}
-		meta, msgErr = mediaLocationFromMessage(message, thumb)
-		if msgErr != nil {
-			return msgErr
+		refreshed, refreshErr := a.fetchNativeMessageByID(ctx, api, info, messageID)
+		if refreshErr != nil {
+			return nil, readErr
 		}
-		for attempt := 1; ; attempt++ {
-			var readErr error
-			data, readErr = readFileRangeWithMigration(ctx, client, meta.Location, offset, limit)
-			if readErr == nil {
-				return nil
-			}
-			if !isFileReferenceError(readErr) || !allowFileReferenceRefresh(attempt) {
-				return readErr
-			}
-			refreshed, refreshErr := a.fetchNativeMessageByID(ctx, api, info, messageID)
-			if refreshErr != nil {
-				return readErr
-			}
-			newMeta, metaErr := mediaLocationFromMessage(refreshed, thumb)
-			if metaErr != nil {
-				return readErr
-			}
-			meta = newMeta
-			if nativeFileRefRefreshHook != nil {
-				if hookErr := nativeFileRefRefreshHook(attempt); hookErr != nil {
-					return hookErr
-				}
+		newMeta, metaErr := mediaLocationFromMessage(refreshed, thumb)
+		if metaErr != nil {
+			return nil, readErr
+		}
+		*meta = newMeta
+		if nativeFileRefRefreshHook != nil {
+			if hookErr := nativeFileRefRefreshHook(attempt); hookErr != nil {
+				return nil, hookErr
 			}
 		}
-	})
-	if runErr != nil {
-		return nil, nativeMediaSource{}, runErr
 	}
-	return data, meta, nil
 }
 
 // parseMediaRange 解析 Range 头，返回 [start, end] 闭区间与是否为 Range 请求。
@@ -447,6 +423,10 @@ func parseMediaRange(header string, size int64) (int64, int64, bool) {
 }
 
 // serveNativeMediaBlob 处理 /api/accounts/{accountID}/blob 请求。
+// 2.6.68：整个请求在唯一一次 client.Run 内完成（peer/消息解析一次、
+// 全部分块共享同一条连接）——gotd 的 Run 在同一 client 上只能执行一次，
+// 此前 meta/head/每个分块各 Run 一次，第二次起必报
+// 「client already closed: context canceled」（缩略图整页 502 的直接根因）。
 func (a *App) serveNativeMediaBlob(w http.ResponseWriter, r *http.Request, client *telegram.Client, account NativeAccount, query url.Values) {
 	ctx, cancel := context.WithTimeout(r.Context(), mediaBlobTimeout)
 	defer cancel()
@@ -459,94 +439,117 @@ func (a *App) serveNativeMediaBlob(w http.ResponseWriter, r *http.Request, clien
 	}
 	thumb := query.Get("thumb") == "1"
 
-	meta, err := a.fetchNativeMediaMeta(ctx, client, account, peerID, messageID, thumb)
-	if err != nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
-		return
-	}
-	// 2.6.67：stripped 内联缩略图快路径——字节已随消息下发，直接返回，
-	// 不再走 upload.getFile（stripped 数据本来就不能按位置拉取）。
-	if thumb && len(meta.InlineBytes) > 0 {
+	// 错误分类：定位失败（peer/消息/尺寸选择）→ 404；字节读取失败 → 502；
+	// 参数类（过大/Range 无效）保留原状态码。响应头已写出后不再返回 JSON。
+	var failStatus int
+	var failErr error
+	headWritten := false
+	runErr := client.Run(ctx, func(ctx context.Context) error {
+		api := client.API()
+		meta, info, err := a.fetchNativeMediaMetaOnAPI(ctx, api, account, peerID, messageID, thumb)
+		if err != nil {
+			failStatus, failErr = http.StatusNotFound, err
+			return err
+		}
+		// stripped 内联缩略图快路径——字节已随消息下发，直接返回，
+		// 不再走 upload.getFile（stripped 数据本来就不能按位置拉取）。
+		if thumb && len(meta.InlineBytes) > 0 {
+			headers := w.Header()
+			headers.Set("Content-Type", "image/jpeg")
+			headers.Set("Content-Length", strconv.Itoa(len(meta.InlineBytes)))
+			headers.Set("Cache-Control", "private, max-age=86400")
+			headers.Set("Content-Disposition", fmt.Sprintf("inline; filename=%q", mediaBlobFileName(meta)))
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(meta.InlineBytes)
+			headWritten = true
+			return nil
+		}
+		start, end, isRange := parseMediaRange(r.Header.Get("Range"), meta.Size)
+		if !isRange {
+			start, end = 0, meta.Size-1
+		}
+		total := end - start + 1
+		if !isRange && meta.Size > maxMediaBlobBytes {
+			failStatus, failErr = http.StatusRequestEntityTooLarge, errors.New("媒体过大，请使用 Range 分片读取")
+			return failErr
+		}
+		if total <= 0 {
+			failStatus, failErr = http.StatusBadRequest, errors.New("Range 范围无效")
+			return failErr
+		}
+
+		// 先读首块：读取失败时还能返回 JSON 错误，而不是已写出 200 头的半截响应。
+		first := int64(mediaBlobChunkSize)
+		if total < first {
+			first = total
+		}
+		head, err := a.readNativeMediaRangeOnAPI(ctx, client, api, info, messageID, thumb, &meta, start, first)
+		if err != nil {
+			failStatus, failErr = http.StatusBadGateway, err
+			return err
+		}
+		if len(head) == 0 {
+			failStatus, failErr = http.StatusNotFound, errors.New("媒体内容为空")
+			return failErr
+		}
+
+		contentType := strings.TrimSpace(meta.MimeType)
+		if contentType == "" {
+			contentType = "application/octet-stream"
+		}
 		headers := w.Header()
-		headers.Set("Content-Type", "image/jpeg")
-		headers.Set("Content-Length", strconv.Itoa(len(meta.InlineBytes)))
+		headers.Set("Content-Type", contentType)
+		headers.Set("Accept-Ranges", "bytes")
 		headers.Set("Cache-Control", "private, max-age=86400")
 		headers.Set("Content-Disposition", fmt.Sprintf("inline; filename=%q", mediaBlobFileName(meta)))
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write(meta.InlineBytes)
-		return
-	}
-	start, end, isRange := parseMediaRange(r.Header.Get("Range"), meta.Size)
-	if !isRange {
-		start, end = 0, meta.Size-1
-	}
-	total := end - start + 1
-	if !isRange && meta.Size > maxMediaBlobBytes {
-		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "媒体过大，请使用 Range 分片读取"})
-		return
-	}
-	if total <= 0 {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Range 范围无效"})
-		return
-	}
+		if isRange {
+			headers.Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", start, start+int64(len(head))-1, meta.Size))
+			headers.Set("Content-Length", strconv.FormatInt(int64(len(head)), 10))
+			w.WriteHeader(http.StatusPartialContent)
+		} else {
+			headers.Set("Content-Length", strconv.FormatInt(int64(len(head)), 10))
+			w.WriteHeader(http.StatusOK)
+		}
+		if _, err := w.Write(head); err != nil {
+			log.Printf("write media blob head failed: %v", err)
+			headWritten = true
+			return nil
+		}
+		headWritten = true
 
-	// 先读首块：读取失败时还能返回 JSON 错误，而不是已写出 200 头的半截响应。
-	first := int64(mediaBlobChunkSize)
-	if total < first {
-		first = total
-	}
-	head, _, err := a.fetchNativeMediaBytes(ctx, client, account, peerID, messageID, thumb, start, first)
-	if err != nil {
-		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+		// 首块之后的剩余区间按块续读，不在内存中整份缓存；
+		// file_reference 过期续期在 readNativeMediaRangeOnAPI 内原地更新 meta。
+		sent := int64(len(head))
+		for sent < total {
+			want := total - sent
+			if want > mediaBlobChunkSize {
+				want = mediaBlobChunkSize
+			}
+			chunk, err := a.readNativeMediaRangeOnAPI(ctx, client, api, info, messageID, thumb, &meta, start+sent, want)
+			if err != nil {
+				log.Printf("write media blob chunk failed: %v", err)
+				return nil
+			}
+			if len(chunk) == 0 {
+				return nil
+			}
+			if _, err := w.Write(chunk); err != nil {
+				log.Printf("write media blob chunk failed: %v", err)
+				return nil
+			}
+			sent += int64(len(chunk))
+		}
+		return nil
+	})
+	if headWritten {
 		return
 	}
-	if len(head) == 0 {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "媒体内容为空"})
-		return
+	if failStatus == 0 {
+		// Run 本身失败（连接建立/网络），没有更细的分类可用。
+		failStatus, failErr = http.StatusBadGateway, runErr
 	}
-
-	contentType := strings.TrimSpace(meta.MimeType)
-	if contentType == "" {
-		contentType = "application/octet-stream"
-	}
-	headers := w.Header()
-	headers.Set("Content-Type", contentType)
-	headers.Set("Accept-Ranges", "bytes")
-	headers.Set("Cache-Control", "private, max-age=86400")
-	headers.Set("Content-Disposition", fmt.Sprintf("inline; filename=%q", mediaBlobFileName(meta)))
-	if isRange {
-		headers.Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", start, start+int64(len(head))-1, meta.Size))
-		headers.Set("Content-Length", strconv.FormatInt(int64(len(head)), 10))
-		w.WriteHeader(http.StatusPartialContent)
-	} else {
-		headers.Set("Content-Length", strconv.FormatInt(int64(len(head)), 10))
-		w.WriteHeader(http.StatusOK)
-	}
-	if _, err := w.Write(head); err != nil {
-		log.Printf("write media blob head failed: %v", err)
-		return
-	}
-
-	// 首块之后的剩余区间按块续读，不在内存中整份缓存。
-	sent := int64(len(head))
-	for sent < total {
-		want := total - sent
-		if want > mediaBlobChunkSize {
-			want = mediaBlobChunkSize
-		}
-		chunk, _, err := a.fetchNativeMediaBytes(ctx, client, account, peerID, messageID, thumb, start+sent, want)
-		if err != nil {
-			log.Printf("write media blob chunk failed: %v", err)
-			return
-		}
-		if len(chunk) == 0 {
-			return
-		}
-		if _, err := w.Write(chunk); err != nil {
-			log.Printf("write media blob chunk failed: %v", err)
-			return
-		}
-		sent += int64(len(chunk))
+	if failErr != nil {
+		writeJSON(w, failStatus, map[string]string{"error": failErr.Error()})
 	}
 }
 
