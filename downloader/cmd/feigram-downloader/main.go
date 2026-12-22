@@ -171,6 +171,9 @@ type Task struct {
 	Status      string             `json:"status"`
 	Source      string             `json:"source"`
 	AutoCache   bool               `json:"autoCache"`
+	// 2.6.69：图片自动缓存隐身——任务照常排队下载/写本地/入媒体库，
+	// 但前端下载中心列表不再展示（由 Node/前端传递并过滤）。
+	Hidden      bool               `json:"hidden"`
 	Transport   string             `json:"transport"`
 	SourceURL   string             `json:"sourceUrl"`
 	FilePath    string             `json:"filePath"`
@@ -2654,6 +2657,11 @@ func (a *App) upsertTaskLocked(input Task) Task {
 		existing.Transport = normalizeTransport(input.Transport)
 	}
 	existing.AutoCache = existing.AutoCache || input.AutoCache
+	// 2.6.69：hidden 一旦标记不可回退——重复 ensure（不带 hidden 的旧调用）
+	// 不能把已隐身的图片缓存任务重新暴露到下载列表。
+	if input.Hidden {
+		existing.Hidden = true
+	}
 	if input.SourceURL != "" {
 		existing.SourceURL = input.SourceURL
 	}

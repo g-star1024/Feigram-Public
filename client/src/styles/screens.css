@@ -2026,3 +2026,10 @@
   margin: 4px 0 0;
   opacity: .85;
 }
+
+/* —— 2.6.69：图片静默缓存计数（统一队列面板） —— */
+.dl-side-hidden {
+  color: var(--fn-text-2);
+  font-size: 12px;
+  margin-top: 4px;
+}
