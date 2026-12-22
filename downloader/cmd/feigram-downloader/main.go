@@ -366,6 +366,22 @@ type App struct {
 	// 独立锁 chatPoolMu，与 a.mu / mediaMu / peerResolveMu 均无环（池内不做其他锁的 RPC）。
 	chatPoolMu sync.Mutex
 	chatPool   map[string]*pooledChatClient
+	// blobDCPools 缓存 blob 请求跨 DC 读取的 MediaOnly 连接池（2.6.73）：
+	// 每个（账号,媒体 DC）只 exportAuth 一次，根治资源库缩略图并发把
+	// auth.exportAuthorization 撞进 FLOOD_WAIT(1900)。独立锁 blobDCMu，
+	// 与 chatPoolMu / a.mu / mediaMu 无环（锁内做 MediaOnly 网络 IO，但该锁
+	// 只服务本 map，无嵌套）。
+	blobDCMu    sync.Mutex
+	blobDCPools map[string]blobDCPool
+	// blobFloodUntil 是账号级 FLOOD_WAIT 闸门（2.6.73）：blob 路径撞限流后
+	// 记录恢复时间，期间所有 blob 请求快速 429 返回，不再反复撞限流把惩罚
+	// 越撞越长。独立锁 blobFloodMu。
+	blobFloodMu    sync.Mutex
+	blobFloodUntil map[string]time.Time
+	// blobSems 是账号级 blob 并发闸（2.6.73）：资源库一次渲染几十个瓦片时
+	// 最多 3 个并发真实传输，其余排队。独立锁 blobSemMu。
+	blobSemMu sync.Mutex
+	blobSems  map[string]chan struct{}
 	// dialogCache 是会话列表拉取的 single-flight + 短 TTL 缓存（R4.55①，借鉴
 	// tdesktop DialogsLoadState 单加载器）：一次打开前端会并发触发 loadChats 与
 	// folders 两类请求，2.6.32 实测它们各自全量翻 6 页 = 18 个 getDialogs RPC

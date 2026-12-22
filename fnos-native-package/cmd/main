@@ -27,8 +27,8 @@ export FEIGRAM_DOWNLOADER_URL="http://127.0.0.1:${DOWNLOADER_PORT}"
 export FEIGRAM_DOWNLOADER_LOG="$DOWNLOADER_LOG_FILE"
 export FEIGRAM_DOWNLOADER_SECRET_FILE="${DATA_HOME}/data/app-secret"
 export APP_EDITION="Feigram 2.0 fnOS Client Edition"
-export APP_VERSION="2.6.72"
-export APP_CHANGELOG="缩略图 LIMIT_INVALID 档位根治 + 头像本地缓存 + 缓存开关关闭即停"
+export APP_VERSION="2.6.73"
+export APP_CHANGELOG="缩略图 FLOOD_WAIT 根治：blob 连接池化 + 限流闸门"
 export NODE_ENV="production"
 
 is_running() {

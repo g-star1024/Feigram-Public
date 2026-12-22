@@ -247,23 +247,13 @@ func (a *App) handleAccountAPI(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// R4.54：JSON 查询类动作（含 send/button/details/avatar）全部复用账号常驻连接，
-	// 免去每请求 TCP+握手与并发新连接风暴；blob 长传输保留每请求独立连接，
-	// 避免大流量挤占共享连接。
-	var client *telegram.Client
+	// 免去每请求 TCP+握手与并发新连接风暴。
+	// 2.6.73：blob 也改走常驻 blob 连接（pooledBlobEntry，与查询连接同池不同键）
+	// ——此前 blob 每请求独立连接，跨 DC 媒体每次都重新 export auth，资源库一次
+	// 渲染几十个瓦片就把账号撞进 FLOOD_WAIT(1900)（2.6.72 日志实锤），连带下载
+	// 引擎切 DC4 也撞限流。并发与限流由 serveNativeMediaBlob 内的闸门控制。
 	var runner chatRunner
-	if action == "blob" {
-		client, err = a.newTelegramClient(account, apiHash)
-		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
-			return
-		}
-		// R4.55：修复自引用闭包（runner 调 runner = 无限递归）。blob 走
-		// serveNativeMediaBlob 直传 client，此 runner 仅作兜底不被常规路径触达。
-		perRequestRunner := a.runNativeChatQuery
-		runner = func(ctx context.Context, fn func(context.Context, *tg.Client) (any, error)) (any, error) {
-			return perRequestRunner(ctx, client, fn)
-		}
-	} else {
+	if action != "blob" {
 		runner, err = a.pooledChatRunner(account, apiHash)
 		if err != nil {
 			writeJSON(w, http.StatusBadGateway, map[string]string{"error": compactError(err)})
@@ -376,9 +366,10 @@ func (a *App) handleAccountAPI(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Length", strconv.Itoa(len(data)))
 		_, _ = w.Write(data)
 	case "blob":
-		// 媒体字节流耗时远长于一次聊天查询，换成独立超时后再交给专用处理器。
+		// 媒体字节流耗时远长于一次聊天查询，换成独立超时后再交给专用处理器；
+		// 2.6.73：内部复用常驻 blob 连接 + FLOOD_WAIT 闸门 + 账号级并发闸。
 		cancel()
-		a.serveNativeMediaBlob(w, r, client, account, query)
+		a.serveNativeMediaBlob(w, r, account, apiHash, query)
 	}
 }
 

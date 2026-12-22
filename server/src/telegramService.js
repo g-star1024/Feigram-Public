@@ -675,6 +675,11 @@ async function mediaThumbnail(userId, accountId, peerId, messageId) {
         try { detail = JSON.parse(raw)?.error || raw; } catch { detail = raw; }
         detail = String(detail || "").slice(0, 200);
         console.warn(`[thumbnail] Go blob ${upstream.status} account=${accountId} peer=${peerId} message=${messageId}: ${detail || "(无响应体)"}`);
+        // 2.6.73：Go 429 = 账号处于 FLOOD_WAIT 限流保护期——透传 429 且不进
+        // 负缓存（限流恢复后同一瓦片应立即重试），错误信息由 Go 带剩余分钟数。
+        if (upstream.status === 429) {
+          throw Object.assign(new Error(`缩略图暂不可用（Telegram 限流保护中）：${detail || "请稍后刷新资源库"}`), { status: 429 });
+        }
         // 2.6.68：只有 Go 404（真无缩略图/消息不存在/找不到会话）才进负缓存——
         // 502/超时是瞬时错误（2.6.67 曾把「client already closed」这类瞬时 502
         // 缓存 10 分钟，把一次连接故障放大成整页缩略图持续失败）。
