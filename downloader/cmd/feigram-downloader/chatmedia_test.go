@@ -144,11 +144,70 @@ func TestMediaLocationFromDocumentWithoutThumb(t *testing.T) {
 	}
 	// 只有内联条目（stripped/path）同样不可通过 getFile 拉取，必须报错由调用方兜底。
 	doc.Thumbs = []tg.PhotoSizeClass{
-		&tg.PhotoStrippedSize{Type: "i", Bytes: []byte{0x01}},
 		&tg.PhotoPathSize{Type: "j"},
 	}
 	if _, err := mediaLocationFromMessage(documentTestMessage(doc), true); err == nil {
-		t.Fatal("expected error when document only has inline thumb entries")
+		t.Fatal("expected error when document only has path thumb entries")
+	}
+}
+
+func TestMediaLocationFromDocumentStrippedThumbFallback(t *testing.T) {
+	// 2.6.67 回归：大量频道/机器人视频的 thumbs 里只有 PhotoStrippedSize（无真实
+	// 光栅尺寸）——此前直接 404「暂无缩略图」，现在用 gotd thumbnail.Expand
+	// 内联还原为 JPEG 直接返回（InlineBytes 快路径）。
+	stripped := append([]byte{0x01, 0x28, 0x28, 0x29, 0x40, 0x1d, 0xff, 0x00}, make([]byte, 32)...)
+	doc := newTestDocument(17, "video/mp4", 4096)
+	doc.Thumbs = []tg.PhotoSizeClass{
+		&tg.PhotoStrippedSize{Type: "i", Bytes: stripped},
+		&tg.PhotoPathSize{Type: "j"},
+	}
+	source, err := mediaLocationFromMessage(documentTestMessage(doc), true)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if source.Location != nil {
+		t.Fatal("stripped fallback must not carry a file location")
+	}
+	if len(source.InlineBytes) == 0 {
+		t.Fatal("expected inline bytes from stripped thumb")
+	}
+	if source.InlineBytes[0] != 0xFF || source.InlineBytes[1] != 0xD8 {
+		t.Fatal("expanded bytes must start with JPEG SOI")
+	}
+	if source.Size != int64(len(source.InlineBytes)) {
+		t.Fatalf("size mismatch: %d vs %d", source.Size, len(source.InlineBytes))
+	}
+	if source.MimeType != "image/jpeg" {
+		t.Fatalf("mime mismatch: %q", source.MimeType)
+	}
+}
+
+func TestMediaLocationFromPhotoStrippedThumbFallback(t *testing.T) {
+	stripped := append([]byte{0x01, 0x28, 0x28, 0x29, 0x40, 0x1d}, make([]byte, 24)...)
+	photo := newTestPhoto()
+	photo.Sizes = []tg.PhotoSizeClass{
+		&tg.PhotoStrippedSize{Type: "i", Bytes: stripped},
+		&tg.PhotoPathSize{Type: "j"},
+	}
+	source, err := mediaLocationFromMessage(photoTestMessage(photo), true)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if source.Location != nil || len(source.InlineBytes) == 0 {
+		t.Fatalf("expected inline fallback, got location=%T inline=%d", source.Location, len(source.InlineBytes))
+	}
+	if source.InlineBytes[0] != 0xFF || source.InlineBytes[1] != 0xD8 {
+		t.Fatal("expanded bytes must start with JPEG SOI")
+	}
+}
+
+func TestExpandStrippedThumbIgnoresInvalid(t *testing.T) {
+	if got := expandStrippedThumb(nil); got != nil {
+		t.Fatal("nil sizes must yield nil")
+	}
+	// 非法 stripped 字节应静默返回 nil（Expand 报错被吞掉，调用方继续 404 兜底）。
+	if got := expandStrippedThumb([]tg.PhotoSizeClass{&tg.PhotoStrippedSize{Type: "i", Bytes: []byte{0x7f, 0x00}}}); got != nil {
+		t.Fatalf("invalid stripped must yield nil, got %d bytes", len(got))
 	}
 }
 

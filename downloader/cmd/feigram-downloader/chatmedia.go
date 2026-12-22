@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/gotd/td/telegram"
+	"github.com/gotd/td/telegram/thumbnail"
 	"github.com/gotd/td/tg"
 )
 
@@ -36,12 +37,15 @@ const (
 )
 
 // nativeMediaSource 描述一条消息媒体可供 upload.getFile 使用的定位信息。
+// InlineBytes 非空表示缩略图字节已随消息内联下发（PhotoStrippedSize），
+// 无需（也不能）再走 upload.getFile 拉取。
 type nativeMediaSource struct {
-	Location tg.InputFileLocationClass
-	Size     int64
-	MimeType string
-	FileName string
-	DCID     int
+	Location    tg.InputFileLocationClass
+	Size        int64
+	MimeType    string
+	FileName    string
+	DCID        int
+	InlineBytes []byte
 }
 
 // mediaLocationFromMessage 从消息媒体构造 InputFileLocation。
@@ -71,6 +75,19 @@ func mediaLocationFromMessage(message *tg.Message, thumb bool) (nativeMediaSourc
 		if thumb {
 			thumbSize, size = documentThumbSize(value)
 			if thumbSize == "" {
+				// 2.6.67：没有真实光栅尺寸时回退 stripped 内联缩略图——大量频道/机器人
+				// 视频的 thumbs 里只有 PhotoStrippedSize（随消息下发的小图，不能走
+				// upload.getFile，只能本地还原）。此前这里直接报「暂无缩略图」，
+				// 资源库缩略图成片 404。
+				if expanded := expandStrippedThumb(value.Thumbs); len(expanded) > 0 {
+					return nativeMediaSource{
+						InlineBytes: expanded,
+						Size:        int64(len(expanded)),
+						MimeType:    "image/jpeg",
+						FileName:    documentFileName(value),
+						DCID:        value.DCID,
+					}, nil
+				}
 				return nativeMediaSource{}, errors.New("暂无缩略图")
 			}
 		}
@@ -97,6 +114,16 @@ func mediaLocationFromMessage(message *tg.Message, thumb bool) (nativeMediaSourc
 		}
 		thumbSize, sizeBytes := photoTargetSize(value, thumb)
 		if thumbSize == "" {
+			// 2.6.67：照片同样回退 stripped 内联缩略图（与文档分支同理）。
+			if expanded := expandStrippedThumb(value.Sizes); len(expanded) > 0 {
+				return nativeMediaSource{
+					InlineBytes: expanded,
+					Size:        int64(len(expanded)),
+					MimeType:    "image/jpeg",
+					FileName:    fmt.Sprintf("photo-%d.jpg", value.ID),
+					DCID:        value.DCID,
+				}, nil
+			}
 			return nativeMediaSource{}, errors.New("暂无缩略图")
 		}
 		return nativeMediaSource{
@@ -152,6 +179,24 @@ func documentFileName(doc *tg.Document) string {
 		}
 	}
 	return fmt.Sprintf("document-%d", doc.ID)
+}
+
+// expandStrippedThumb 从尺寸列表中找 stripped 内联缩略图（PhotoStrippedSize，
+// type "i"/"b"）并用 gotd thumbnail.Expand 还原为完整 JPEG 字节。
+// 还原失败/不存在时返回 nil，由调用方继续报「暂无缩略图」。
+func expandStrippedThumb(sizes []tg.PhotoSizeClass) []byte {
+	for _, entry := range sizes {
+		stripped, ok := entry.(*tg.PhotoStrippedSize)
+		if !ok || stripped == nil || len(stripped.Bytes) < 3 {
+			continue
+		}
+		expanded, err := thumbnail.Expand(stripped.Bytes)
+		if err != nil || len(expanded) == 0 {
+			continue
+		}
+		return expanded
+	}
+	return nil
 }
 
 // photoTargetSize 选取照片的目标尺寸：缩略图取最小，原图取最大。
@@ -417,6 +462,18 @@ func (a *App) serveNativeMediaBlob(w http.ResponseWriter, r *http.Request, clien
 	meta, err := a.fetchNativeMediaMeta(ctx, client, account, peerID, messageID, thumb)
 	if err != nil {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		return
+	}
+	// 2.6.67：stripped 内联缩略图快路径——字节已随消息下发，直接返回，
+	// 不再走 upload.getFile（stripped 数据本来就不能按位置拉取）。
+	if thumb && len(meta.InlineBytes) > 0 {
+		headers := w.Header()
+		headers.Set("Content-Type", "image/jpeg")
+		headers.Set("Content-Length", strconv.Itoa(len(meta.InlineBytes)))
+		headers.Set("Cache-Control", "private, max-age=86400")
+		headers.Set("Content-Disposition", fmt.Sprintf("inline; filename=%q", mediaBlobFileName(meta)))
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(meta.InlineBytes)
 		return
 	}
 	start, end, isRange := parseMediaRange(r.Header.Get("Range"), meta.Size)

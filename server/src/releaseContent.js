@@ -14,6 +14,19 @@ const about = {
 
 const announcements = [
   {
+    id: "release-2.6.67",
+    title: "Feigram 2.6.67 更新",
+    version: "2.6.67",
+    level: "success",
+    createdAt: "2026-12-22T09:15:12.000Z",
+    body: [
+"缩略图兜底根治：无真实光栅缩略图的频道/机器人视频改用 Telegram 内联 stripped 小图本地还原（gotd thumbnail.Expand，tdesktop 同款算法），不再「暂无缩略图」404",
+      "错误诊断透出：缩略图失败时记录并返回 Go 侧具体原因（暂无缩略图/消息不存在/peer 解析失败等），不再笼统「缩略图不可用」",
+      "失败负缓存：失败的缩略图 10 分钟内不再重复请求，消除资源库整页 404/超时风暴与日志刷屏",
+      "上游超时 20s→35s：与 Go 内部超时对齐，避免 Node 抢跑中断在途请求（此前日志中的 AbortError）"
+    ].join("\n")
+  },
+  {
     id: "release-2.6.66",
     title: "Feigram 2.6.66 更新",
     version: "2.6.66",
@@ -63,18 +76,6 @@ const announcements = [
     body: [
 "未打开会话时，空态提示（选择或添加一个 Telegram 账号）占满主区域并垂直水平居中，不再贴顶（根因：conversation 为 grid 容器，空态作为唯一子项落在 auto 行）",
       "头像图片 alt 置空：加载失败瞬间不再闪现文件名文字，直接干净回退首字母占位"
-    ].join("\n")
-  },
-  {
-    id: "release-2.6.62",
-    title: "Feigram 2.6.62 更新",
-    version: "2.6.62",
-    level: "success",
-    createdAt: "2026-12-21T14:11:20.000Z",
-    body: [
-"离屏渲染跳过（对齐 Telegram Web A 消息窗口渲染策略）：消息行、日期胶囊、会话列表项、资料栏媒体九宫格、资源库瓦片启用 content-visibility:auto + 尺寸记忆，浏览器跳过视口外元素的排版与绘制——长会话（600 条缓存上限）滚动与切换会话时渲染成本大幅下降，DOM 仍可被消息定位（scrollIntoView）正常命中（已实测验证）",
-      "缩略图内存 blob 缓存（对齐 Telegram 多级缓存）：新增 L1 LRU 缓存（150 条 + 引用计数），首次加载后后台转 blob 入缓存，回访会话缩略图零请求零解码直接渲染、不占媒体并发名额（已实测：回访图片 blob 直出）；缓存驱逐仅回收无引用条目，杜绝「用着用着裂图」",
-      "消息流图片、视频海报帧、资料栏九宫格全部接入缓存回填链路"
     ].join("\n")
   },
 ];
