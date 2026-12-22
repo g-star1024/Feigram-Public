@@ -1603,13 +1603,37 @@ func serializeNativeMedia(message *tg.Message) map[string]any {
 		}
 		if photo, ok := typed.GetPhoto(); ok {
 			if value, ok := photo.(*tg.Photo); ok && value != nil {
+				// 2.6.69：补全照片下载元数据——此前 fileId/accessHash/fileReference
+				// 恒为空、size 恒为 0，照片缓存任务在 Go 侧一律「缺少 file location
+				// 元数据」失败。photoSize 取最大光栅尺寸的类型（InputPhotoFileLocation
+				// 必须给出真实存在的尺寸类型），progressive 照片取其 sizes 数组最大值。
+				var (
+					maxSize  int64
+					bestType string
+				)
 				for _, size := range value.Sizes {
-					if concrete, ok := size.(*tg.PhotoSize); ok && concrete != nil {
+					switch concrete := size.(type) {
+					case *tg.PhotoSize:
 						item["width"], item["height"] = concrete.W, concrete.H
+						if int64(concrete.Size) >= maxSize {
+							maxSize, bestType = int64(concrete.Size), concrete.Type
+						}
+					case *tg.PhotoSizeProgressive:
+						item["width"], item["height"] = concrete.W, concrete.H
+						for _, progressive := range concrete.Sizes {
+							if int64(progressive) >= maxSize {
+								maxSize, bestType = int64(progressive), concrete.Type
+							}
+						}
 					}
 				}
 				item["fileName"] = fmt.Sprintf("photo-%d.jpg", value.ID)
 				item["dcId"] = value.DCID
+				item["size"] = strconv.FormatInt(maxSize, 10)
+				item["fileId"] = strconv.FormatInt(value.ID, 10)
+				item["accessHash"] = strconv.FormatInt(value.AccessHash, 10)
+				item["fileReference"] = base64.StdEncoding.EncodeToString(value.FileReference)
+				item["photoSize"] = bestType
 			}
 		}
 		return item

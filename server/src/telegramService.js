@@ -935,6 +935,8 @@ function nativeFileLocation(peerId, message, contentType, fileName, kind) {
     fileId: document?.id ? toText(document.id) : "",
     accessHash: document?.accessHash ? toText(document.accessHash) : "",
     fileReference: base64Buffer(document?.fileReference),
+    // 2.6.69：照片尺寸类型（InputPhotoFileLocation.ThumbSize），非照片为空。
+    photoSize: document?.photoSize || "",
     dcId: Number(document?.dcId || file.dcId || 0),
     size: Number(file.size || document?.size || 0),
     mimeType: contentType || document?.mimeType || "",

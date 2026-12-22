@@ -1,5 +1,5 @@
 appname=feigrampub
-version=2.6.68
+version=2.6.69
 display_name=Feigram
 desc="""<p><strong>Feigram 2.0 fnOS Client Edition</strong> 是第三方开发的非官方 Telegram 客户端，支持管理员后台、飞牛账户隔离、加密 Telegram session、Telegram 文件夹、媒体预览、后台任务恢复、运行诊断和更新检测。</p><p>仅适用于 x86_64 / amd64 飞牛 OS 设备。</p>"""
 platform=all
@@ -8,8 +8,9 @@ maintainer=g-star1024
 maintainer_url=https://github.com/g-star1024/Feigram-Public
 distributor=g-star1024
 distributor_url=https://github.com/g-star1024/Feigram-Public
+micro_app=true
 desktop_uidir=ui
 desktop_applaunchname=feigrampub.proxy.Application
 service_port=3088
 checkport=true
-changelog=blob 单次连接会话重构（缩略图 client already closed 根治）+ 关闭确认设置
+changelog=照片缓存链路根治 + 缩略图 4096 对齐 + micro_app 桥声明

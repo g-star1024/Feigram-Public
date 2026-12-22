@@ -248,29 +248,38 @@ func photoTargetSize(photo *tg.Photo, thumb bool) (string, int64) {
 // readFileRange 按 [offset, offset+limit) 读取若干字节。
 // 末端返回不足一块即视为读完；已读到数据时的读错误按「读到此为止」处理，
 // 避免把最后一块的边界错误放大成整次请求失败。
+// fileChunkAlign 是 upload.getFile 的对齐约束：offset 必须是 4096 的倍数、
+// limit 也必须是 4096 的倍数（末尾除外，但 Telegram 实测对非对齐 limit 直接
+// 返回 LIMIT_INVALID——2.6.68 日志实锤）。读取时向下对齐 offset、向上取整
+// limit，返回前裁剪到精确请求区间。
+const fileChunkAlign = 4096
+
 func readFileRange(ctx context.Context, api *tg.Client, location tg.InputFileLocationClass, offset int64, limit int64) ([]byte, error) {
-	data := make([]byte, 0, limit)
-	for int64(len(data)) < limit {
-		want := limit - int64(len(data))
+	aligned := offset - (offset % fileChunkAlign)
+	skip := offset - aligned
+	need := skip + limit
+	data := make([]byte, 0, need)
+	for int64(len(data)) < need {
+		want := need - int64(len(data))
 		chunk := int64(mediaBlobChunkSize)
 		if want < chunk {
-			chunk = want
+			chunk = ((want + fileChunkAlign - 1) / fileChunkAlign) * fileChunkAlign
 		}
 		result, err := api.UploadGetFile(ctx, &tg.UploadGetFileRequest{
 			Location: location,
-			Offset:   offset + int64(len(data)),
+			Offset:   aligned + int64(len(data)),
 			Limit:    int(chunk),
 		})
 		if err != nil {
 			if len(data) > 0 {
-				return data, nil
+				break
 			}
 			return nil, err
 		}
 		file, ok := result.(*tg.UploadFile)
 		if !ok {
 			if len(data) > 0 {
-				return data, nil
+				break
 			}
 			return nil, fmt.Errorf("unexpected upload.getFile response: %T", result)
 		}
@@ -279,7 +288,15 @@ func readFileRange(ctx context.Context, api *tg.Client, location tg.InputFileLoc
 			break
 		}
 	}
-	return data, nil
+	// 裁剪到精确请求区间 [offset, offset+limit)。
+	end := int64(len(data))
+	if skip+limit < end {
+		end = skip + limit
+	}
+	if skip >= int64(len(data)) || skip >= end {
+		return []byte{}, nil
+	}
+	return data[skip:end], nil
 }
 
 // readFileRangeWithMigration 在命中 FILE_MIGRATE_x 时切到媒体 DC 重读。

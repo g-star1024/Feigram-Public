@@ -196,11 +196,14 @@ type NativeFileLocation struct {
 	FileID        string `json:"fileId"`
 	AccessHash    string `json:"accessHash"`
 	FileReference string `json:"fileReference"`
-	DCID          int    `json:"dcId"`
-	Size          int64  `json:"size"`
-	MimeType      string `json:"mimeType"`
-	FileName      string `json:"fileName"`
-	UpdatedAt     string `json:"updatedAt"`
+	// 2.6.69：照片专属——InputPhotoFileLocation 必须给出真实存在的尺寸类型
+	// （photoSize 为最大光栅尺寸的类型，如 "x"/"y"）。非空时下载走照片位置。
+	PhotoSize string `json:"photoSize"`
+	DCID      int    `json:"dcId"`
+	Size      int64  `json:"size"`
+	MimeType  string `json:"mimeType"`
+	FileName  string `json:"fileName"`
+	UpdatedAt string `json:"updatedAt"`
 }
 
 type NativePeerLocation struct {
@@ -1610,10 +1613,21 @@ func (a *App) downloadNativeMTProto(task *Task, cancel <-chan struct{}) error {
 			// 阶梯是 512KB → 256KB → 128KB；officialDownloadOnce 内部还会
 			// 再走一次 normalizePartSize 兜底。
 			partSize := int(adaptivePartSize(a.currentPartSize(), stallCount))
-			location := &tg.InputDocumentFileLocation{
-				ID:            fileID,
-				AccessHash:    accessHash,
-				FileReference: fileReference,
+			// 2.6.69：照片走 InputPhotoFileLocation（文档位置对照片无效）。
+			var location tg.InputFileLocationClass
+			if task.NativeFile.PhotoSize != "" {
+				location = &tg.InputPhotoFileLocation{
+					ID:            fileID,
+					AccessHash:    accessHash,
+					FileReference: fileReference,
+					ThumbSize:     task.NativeFile.PhotoSize,
+				}
+			} else {
+				location = &tg.InputDocumentFileLocation{
+					ID:            fileID,
+					AccessHash:    accessHash,
+					FileReference: fileReference,
+				}
 			}
 			// R4.41：下载交给官方 telegram/downloader —— 并发分片（WithThreads）
 			// 与分片级重试（FLOOD_WAIT 按 Telegram 秒数等待、TIMEOUT 立即重试，
