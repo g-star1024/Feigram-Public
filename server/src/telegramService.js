@@ -765,17 +765,45 @@ async function streamVideoMedia(userId, accountId, peerId, messageId, rangeHeade
 }
 
 
+// 2.6.72：头像本地磁盘缓存——群组/用户头像字节极少变化，成功一次即落盘
+// （avatars/{sha1(userId|acc|peer)}.jpg）：
+//   ①24h 内直接命中本地，会话列表/聊天页头像零回源、离线可用；
+//   ②超过 24h 或缓存缺失时回源刷新并更新落盘；
+//   ③回源失败但存在旧缓存时回退旧头像（略旧好过占位图）。
+const AVATAR_CACHE_FRESH_MS = 24 * 60 * 60 * 1000;
+
+async function avatarCachePath(userId, accountId, peerId) {
+  const settings = await cacheSettings();
+  await fs.ensureDir(settings.avatars);
+  const key = crypto.createHash("sha1").update([userId, accountId, peerId || "__self"].join("|")).digest("hex");
+  return path.join(settings.avatars, `${key}.jpg`);
+}
+
 async function profilePhoto(userId, accountId, peerId = "__self") {
   // M4.2：native 账号的头像由 Go 原生 MTProto 下载，直接返回内存缓冲。
   if (await nativeAccountRecord(userId, accountId)) {
+    const cachedPath = await avatarCachePath(userId, accountId, peerId);
+    const cachedStat = await fs.stat(cachedPath).catch(() => null);
+    if (cachedStat && cachedStat.size > 0 && Date.now() - cachedStat.mtimeMs < AVATAR_CACHE_FRESH_MS) {
+      return { filePath: cachedPath, contentType: "image/jpeg", fileName: path.basename(cachedPath), cacheable: true };
+    }
     try {
       const avatar = await downloaderSidecar.accountAvatar({ userId, accountId, peer: peerId });
+      const buffer = avatar.buffer;
+      if (buffer && buffer.length) {
+        fs.writeFile(cachedPath, buffer).catch(() => {});
+      }
       return {
-        buffer: avatar.buffer,
+        buffer,
         contentType: avatar.contentType || "image/jpeg",
         fileName: `${safeId("avatar")}.jpg`
       };
     } catch (error) {
+      if (cachedStat && cachedStat.size > 0) {
+        // 2.4.4 反馈的日志刷屏场景 + 2.6.72 离线兜底：回源失败但有旧缓存，
+        // 直接用旧头像（账号恢复/网络可达后超过 24h 会自动刷新）。
+        return { filePath: cachedPath, contentType: "image/jpeg", fileName: path.basename(cachedPath), cacheable: true };
+      }
       // 2.4.4 实测反馈：账号未就绪（failed）或头像暂时拉不到时，
       // 聊天列表每次渲染都会在日志里刷一行 "Error: Go downloader 404"。
       // 改为返回内置 SVG 占位图：前端正常显示，账号恢复后自动回到真实头像。
