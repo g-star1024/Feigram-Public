@@ -31,7 +31,10 @@ function goMessageToNodeMessage(item) {
     fileReference: Buffer.from(String(media.fileReference || ""), "base64"),
     dcId: Number(media.dcId || 0),
     size: Number(media.size || 0),
-    mimeType: String(media.mimeType || "")
+    mimeType: String(media.mimeType || ""),
+    // 2.6.69：照片专属尺寸类型（InputPhotoFileLocation.ThumbSize），
+    // 由 Go serializeNativeMedia 的 photoSize 字段平移；文档媒体为空串。
+    photoSize: String(media.photoSize || "")
   };
   return {
     id: Number(item && item.id ? item.id : 0),

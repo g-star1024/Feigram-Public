@@ -27,8 +27,8 @@ export FEIGRAM_DOWNLOADER_URL="http://127.0.0.1:${DOWNLOADER_PORT}"
 export FEIGRAM_DOWNLOADER_LOG="$DOWNLOADER_LOG_FILE"
 export FEIGRAM_DOWNLOADER_SECRET_FILE="${DATA_HOME}/data/app-secret"
 export APP_EDITION="Feigram 2.0 fnOS Client Edition"
-export APP_VERSION="2.6.68"
-export APP_CHANGELOG="blob 单次连接会话重构（缩略图 client already closed 根治）+ 关闭确认设置"
+export APP_VERSION="2.6.69"
+export APP_CHANGELOG="照片缓存链路根治 + 缩略图 4096 对齐 + micro_app 桥声明"
 export NODE_ENV="production"
 
 is_running() {
