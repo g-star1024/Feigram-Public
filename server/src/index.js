@@ -389,7 +389,7 @@ app.get("/api/media/:account/:peer/:messageId/thumbnail", asyncRoute(async (req,
 }));
 
 app.post("/api/media/:account/:peer/:messageId/cache", asyncRoute(async (req, res) => {
-  res.json(await tg.startDownloadTask(req.user.id, req.params.account, req.params.peer, req.params.messageId, io));
+  res.json(await tg.startDownloadTask(req.user.id, req.params.account, req.params.peer, req.params.messageId, io, { hidden: Boolean(req.body?.hidden) }));
 }));
 
 app.get("/api/downloads", asyncRoute(async (req, res) => {

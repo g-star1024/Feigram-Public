@@ -1748,8 +1748,11 @@ function DownloadCenter({ open, downloads, onStart, onCancel, onClear, onDelete,
 
   // 2.6.58：已完成任务不再滞留下载中心——完成的瞬间即视为转入资源库，
   // 列表只保留进行中/排队/失败/暂停的任务（资源库由 libraryItems 收录 completed）。
+  // 2.6.69：图片自动缓存任务（hidden=true）不进列表——照常下载写本地、
+  // 完成后直接入资源库；统一队列面板展示隐身数量便于感知。
+  const hiddenActive = mergeDownloads(downloads).filter((item) => item.hidden && item.status !== "completed").length;
   const unified = [
-    ...mergeDownloads(downloads).filter((item) => item.status !== "completed").map((item) => ({ ...item, src: "manual" })),
+    ...mergeDownloads(downloads).filter((item) => !item.hidden && item.status !== "completed").map((item) => ({ ...item, src: "manual" })),
     ...silentCaches.filter((item) => item.status !== "completed").map((item) => ({ ...item, src: "cache" }))
   ];
   const srcNav = [
@@ -1800,7 +1803,7 @@ function DownloadCenter({ open, downloads, onStart, onCancel, onClear, onDelete,
             <b>{nav.count}</b>
           </button>)}
         </nav>
-        <div className="dl-side-note"><b>统一队列</b><span>按优先级顺序执行 · 缓存让位手动</span></div>
+        <div className="dl-side-note"><b>统一队列</b><span>按优先级顺序执行 · 缓存让位手动</span>{hiddenActive > 0 && <span className="dl-side-hidden">图片静默缓存 {hiddenActive} 项（完成后入资源库）</span>}</div>
         {activeCacheRows.length > 0 && (
           <div className="dl-side-ops">
             <button type="button" onClick={() => setSelectedCacheIds(activeCacheRows.map((task) => task.id))}>全选缓存</button>
@@ -3024,7 +3027,10 @@ function App() {
     const dedupe = `${chatId}:${message.id}`;
     if (autoCacheInFlightRef.current.has(dedupe)) return Promise.resolve("duplicate");
     autoCacheInFlightRef.current.add(dedupe);
-    return api(`/api/media/${encodeURIComponent(accId)}/${encodeURIComponent(chatId)}/${message.id}/cache`, { method: "POST", timeoutMs: 60000 })
+    // 2.6.69：图片自动缓存「隐身」——照常下载写本地、完成后进资源库，
+    // 但不进入下载中心列表（手动下载仍正常展示）。
+    const hidden = message.media?.kind === "image";
+    return api(`/api/media/${encodeURIComponent(accId)}/${encodeURIComponent(chatId)}/${message.id}/cache`, { method: "POST", timeoutMs: 60000, body: JSON.stringify({ hidden }) })
       .then((result) => {
         if (result?.id) setDownloads((current) => mergeDownloads([result, ...current.filter((item) => item.id !== result.id)]));
         return "queued";
@@ -3586,7 +3592,8 @@ function App() {
 
   if (!token) return <AuthGate onReady={(nextToken, user) => { setTokenState(nextToken); setMe(user); }} />;
 
-  const activeDownloads = downloads.filter((item) => ["queued", "downloading"].includes(item.status)).length;
+  // 2.6.69：隐身任务（图片自动缓存）不计入侧栏下载角标——它们不属于用户关心的下载列表。
+  const activeDownloads = downloads.filter((item) => !item.hidden && ["queued", "downloading"].includes(item.status)).length;
 
   return (
     <div className="fn-layout">

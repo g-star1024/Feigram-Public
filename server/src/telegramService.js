@@ -977,6 +977,7 @@ function normalizeGoDownloadTask(task) {
     speedBps: Number(task.speedBps || 0),
     source: task.source || "manual",
     autoCache: Boolean(task.autoCache || task.source === "auto"),
+    hidden: Boolean(task.hidden),
     order: Number(task.order || 0),
     error: task.error || "",
     createdAt: task.createdAt,
@@ -1056,6 +1057,7 @@ async function ensureGoDownloadTask(userId, accountId, peerId, messageId, option
     size,
     source,
     autoCache: Boolean(options.autoCache || source === "auto"),
+    hidden: Boolean(options.hidden),
     transport,
     sourceUrl: goBlobSourceUrl(userId, accountId, peerId, messageId),
     inlineUrl: `/api/media/${accountId}/${encodeURIComponent(peerId)}/${messageId}?inline=1`,
@@ -1181,6 +1183,20 @@ async function cancelGoSilentCacheTasks(userId, taskIds = []) {
 async function resumeGoDownloadTask(userId, taskId) {
   const task = await downloaderSidecar.getTask(taskId);
   if (!task || task.userId !== userId) throw Object.assign(new Error("找不到下载任务"), { status: 404 });
+  // 2.6.69：重试/续传前刷新原生元数据——file_reference 会过期，且 2.6.69 之前
+  // 的照片任务缺 file location 元数据。刷新后用 enqueue 合并写入（Go 侧按
+  // 复活规则把 error/cancelled 重新排队），存量失败任务「全部重试」即可恢复。
+  if (task.status !== "completed" && task.accountId && task.peerId && task.messageId) {
+    try {
+      const meta = await mediaNativeMetadata(userId, task.accountId, task.peerId, task.messageId);
+      if (meta.nativeFile?.fileId) {
+        task.nativeFile = meta.nativeFile;
+        task.nativePeer = meta.nativePeer;
+        if (Number(meta.nativeFile.size) > 0) task.size = Number(meta.nativeFile.size);
+      }
+    } catch { /* 刷新失败保留旧元数据照常重试 */ }
+    return normalizeGoDownloadTask(await downloaderSidecar.enqueueTask(task));
+  }
   return normalizeGoDownloadTask(await downloaderSidecar.queueTask(taskId));
 }
 
