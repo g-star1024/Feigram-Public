@@ -27,8 +27,8 @@ export FEIGRAM_DOWNLOADER_URL="http://127.0.0.1:${DOWNLOADER_PORT}"
 export FEIGRAM_DOWNLOADER_LOG="$DOWNLOADER_LOG_FILE"
 export FEIGRAM_DOWNLOADER_SECRET_FILE="${DATA_HOME}/data/app-secret"
 export APP_EDITION="Feigram 2.0 fnOS Client Edition"
-export APP_VERSION="2.6.64"
-export APP_CHANGELOG="资源库真实缩略图 + 图片骨架屏 + 加载队列视口优先"
+export APP_VERSION="2.6.65"
+export APP_CHANGELOG="缩略图链路根治 + 内置图片查看器 + 加载超时兜底 + 管理后台瀑布流"
 export NODE_ENV="production"
 
 is_running() {

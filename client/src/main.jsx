@@ -324,22 +324,47 @@ function LibTileThumb({ accountId, peerId, messageId }) {
   />;
 }
 
-/* 2.6.61：图片预览优先加载缩略图（省流量、秒开；点击 <a> 打开的仍是原图），
+/* 2.6.65：内置图片查看器（Lightbox）——点击会话图片在应用内全屏查看原图，
+   Esc / 点击遮罩关闭，不再 window.open 跳浏览器（fnOS 会拦截新页面报错）。
+   原图较大时显示加载指示；查看器是普通 <img>，不占媒体并发名额。 */
+function Lightbox({ src, label = "", onClose }) {
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    const handler = (event) => { if (event.key === "Escape") onClose(); };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [onClose]);
+  useEffect(() => { setLoaded(false); }, [src]);
+  return (
+    <div className="lightbox" role="dialog" aria-modal="true" aria-label={label || "图片查看"} onClick={onClose}>
+      <button type="button" className="lightbox-close" onClick={onClose} title="关闭 (Esc)"><X size={18} /></button>
+      {!loaded && <span className="lightbox-spinner" aria-hidden="true"><span className="button-spinner" /></span>}
+      <img src={src} alt={label || ""} onClick={(event) => event.stopPropagation()} onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />
+    </div>
+  );
+}
+
+/* 2.6.61：图片预览优先加载缩略图（省流量、秒开；点击打开的仍是原图），
    缩略图不可用（无 thumbnail/加载失败）时回退原图——Telegram 官方客户端同款策略。
    2.6.62：接入缩略图内存 blob LRU 缓存（thumbnailCache）——缓存命中时零请求
    零解码直接渲染（不占媒体并发名额），未命中走原链路并在加载成功后回填缓存。 */
-function ImageMediaPreview({ accountId, chatId, messageId, href, label = "", compact = false }) {
+function ImageMediaPreview({ accountId, chatId, messageId, href, label = "", compact = false, onView }) {
   const [thumbFailed, setThumbFailed] = useState(false);
   const cachedUrl = useCachedThumbnail(accountId, chatId, messageId);
   return (
-    <a className={cx("media-preview image-preview", compact && "compact-media")} href={href} target="_blank" rel="noreferrer" title={label || "打开原图"}>
+    <button
+      type="button"
+      className={cx("media-preview image-preview", compact && "compact-media")}
+      onClick={(event) => { event.stopPropagation(); onView?.({ src: href, label }); }}
+      title={label || "查看图片"}
+    >
       {cachedUrl ? <img src={cachedUrl} alt="" decoding="async" /> : <QueuedImage
         src={thumbFailed ? mediaUrl(accountId, chatId, messageId, true) : thumbnailMediaUrl(accountId, chatId, messageId)}
         alt=""
         onError={() => setThumbFailed(true)}
         onLoad={() => { if (!thumbFailed) prefetchThumbnailBlob(accountId, chatId, messageId, thumbnailMediaUrl(accountId, chatId, messageId)); }}
       />}
-    </a>
+    </button>
   );
 }
 
@@ -354,7 +379,7 @@ function FeigramVideo({ src, onError }) {
   return <video ref={ref} controls autoPlay preload="metadata" playsInline onError={onError} />;
 }
 
-function MessageMedia({ accountId, chatId, message, compact = false, onCache, task, playerMode = "browser" }) {
+function MessageMedia({ accountId, chatId, message, compact = false, onCache, task, playerMode = "browser", onViewImage }) {
   const [failed, setFailed] = useState(false);
   const [active, setActive] = useState(false);
   const [localStatus, setLocalStatus] = useState("");
@@ -368,7 +393,7 @@ function MessageMedia({ accountId, chatId, message, compact = false, onCache, ta
   const cacheLabel = cacheStatus === "completed" ? "已缓存" : cacheStatus === "downloading" ? "下载中" : cacheStatus === "queued" ? "排队中" : cacheStatus === "cancelled" ? "继续缓存" : "缓存";
   if (media.kind === "image") {
     return (
-      <ImageMediaPreview accountId={accountId} chatId={chatId} messageId={message.id} href={previewUrl} label={label} compact={compact} />
+      <ImageMediaPreview accountId={accountId} chatId={chatId} messageId={message.id} href={previewUrl} label={label} compact={compact} onView={onViewImage} />
     );
   }
   if (media.kind === "video") {
@@ -432,7 +457,7 @@ function buildMessageItems(messages) {
 /* 2.6.60（借鉴 Telegram Web A 的 Teact 记忆化）：React.memo 包裹消息气泡 +
    全部回调经 useCallback 稳定 + 下载任务经 ref 读取。此前输入框每敲一个字、
    下载进度每 3 秒轮询一次都会让整条消息流（数百个气泡 + 链接正则解析）全量重渲染。 */
-const MessageBubble = React.memo(function MessageBubble({ item, accountId, chatId, showSender, showMedia, playerMode, onOpenLink, onInlineButton, onCacheMedia, getTask, highlighted = false, dataMids = "" }) {
+const MessageBubble = React.memo(function MessageBubble({ item, accountId, chatId, showSender, showMedia, playerMode, onOpenLink, onInlineButton, onCacheMedia, onViewImage, getTask, highlighted = false, dataMids = "" }) {
   const messages = item.type === "group" ? item.messages : [item.message];
   const first = messages[0];
   const caption = messages.find((message) => message.text) || first;
@@ -447,8 +472,8 @@ const MessageBubble = React.memo(function MessageBubble({ item, accountId, chatI
         {showSender && !first.outgoing && <div className="sender-line">{first.sender?.title || first.senderId}<span>{first.sender?.username ? `@${first.sender.username}` : first.senderId}</span></div>}
         {caption.text && <MessageText text={caption.text} entities={caption.entities} onOpenLink={onOpenLink} />}
         {showMedia && item.type === "group" ? <div className={cx("media-grid", messages.length > 1 && "multi")}>
-          {messages.map((message) => <MessageMedia key={message.id} accountId={accountId} chatId={chatId} message={message} compact onCache={onCacheMedia} task={taskFor(message)} playerMode={playerMode} />)}
-        </div> : showMedia && <MessageMedia accountId={accountId} chatId={chatId} message={first} onCache={onCacheMedia} task={taskFor(first)} playerMode={playerMode} />}
+          {messages.map((message) => <MessageMedia key={message.id} accountId={accountId} chatId={chatId} message={message} compact onCache={onCacheMedia} task={taskFor(message)} playerMode={playerMode} onViewImage={onViewImage} />)}
+        </div> : showMedia && <MessageMedia accountId={accountId} chatId={chatId} message={first} onCache={onCacheMedia} task={taskFor(first)} playerMode={playerMode} onViewImage={onViewImage} />}
         {!!caption.buttons?.length && <div className="inline-buttons">
           {caption.buttons.map((row, rowIndex) => <div className="inline-button-row" key={`${caption.id}-row-${rowIndex}`}>
             {row.map((button, buttonIndex) => <button type="button" key={`${button.text}-${buttonIndex}`} onClick={() => onInlineButton(caption, button)} disabled={button.type === "unsupported"}>
@@ -2109,6 +2134,7 @@ function App() {
   const [query, setQuery] = useState("");  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
+  const [lightbox, setLightbox] = useState(null); // 2.6.65：内置图片查看器 {src,label}
   const [adminOpen, setAdminOpen] = useState(false);
   const [adminInitialTab, setAdminInitialTab] = useState("accounts");
   const [view, setView] = useState("chats");
@@ -3175,6 +3201,13 @@ function App() {
     }
   }, [notify]);
 
+  // 2.6.65：内置图片查看器（替代 window.open——fnOS 拦截新窗口会报错）。
+  const openLightbox = useCallback((payload) => {
+    if (!payload?.src) return;
+    setLightbox({ src: payload.src, label: payload.label || "" });
+  }, []);
+  const closeLightbox = useCallback(() => setLightbox(null), []);
+
   const sendMessage = useCallback(async (text) => {
     const chat = activeChatRef.current;
     const accId = accountIdRef.current;
@@ -3374,6 +3407,7 @@ function App() {
   return (
     <div className="fn-layout">
       {toast && <div className="toast-banner" role="status">{toast}</div>}
+      {lightbox && <Lightbox src={lightbox.src} label={lightbox.label} onClose={closeLightbox} />}
       <nav className="fn-dock" aria-label="主导航">
         <div className="fn-dock-brand" title="Feigram"><MessageSquare size={22} /></div>
         <div className="fn-dock-items">
@@ -3540,6 +3574,7 @@ function App() {
                 onOpenLink={openTelegramLink}
                 onInlineButton={clickInlineButton}
                 onCacheMedia={cacheMedia}
+                onViewImage={openLightbox}
                 getTask={getTaskFor}
                 highlighted={ids.includes(String(highlightMessageId))}
                 dataMids={ids.join(" ")}
