@@ -370,6 +370,15 @@ app.get("/api/media/:account/:peer/:messageId", asyncRoute(async (req, res) => {
 
 app.get("/api/media/:account/:peer/:messageId/thumbnail", asyncRoute(async (req, res) => {
   const thumb = await tg.mediaThumbnail(req.user.id, req.params.account, req.params.peer, req.params.messageId);
+  // 2.6.66：缩略图已本地化（磁盘缓存命中/落盘成功后返回文件或内存缓冲），
+  // 不再经 proxyBlob 流式转发，且带 24h 客户端缓存——资源库翻回零请求秒开。
+  if (thumb.buffer) {
+    res.setHeader("Content-Type", thumb.contentType);
+    res.setHeader("Content-Length", thumb.buffer.length);
+    res.setHeader("Cache-Control", "private, max-age=86400");
+    res.send(thumb.buffer);
+    return;
+  }
   if (thumb.blobUrl) {
     await tg.proxyBlob(res, thumb.blobUrl, { inline: true, fileName: thumb.fileName });
     return;

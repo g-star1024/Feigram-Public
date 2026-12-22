@@ -95,7 +95,7 @@ func mediaLocationFromMessage(message *tg.Message, thumb bool) (nativeMediaSourc
 		if !ok || value == nil {
 			return nativeMediaSource{}, errors.New("这条消息没有可下载媒体")
 		}
-		_, thumbSize, sizeBytes := photoTargetSize(value, thumb)
+		thumbSize, sizeBytes := photoTargetSize(value, thumb)
 		if thumbSize == "" {
 			return nativeMediaSource{}, errors.New("暂无缩略图")
 		}
@@ -115,18 +115,34 @@ func mediaLocationFromMessage(message *tg.Message, thumb bool) (nativeMediaSourc
 	return nativeMediaSource{}, errors.New("这条消息没有可下载媒体")
 }
 
-// documentThumbSize 选取文档缩略图：Node 侧取 thumbs 的最后一项，这里保持一致。
+// documentThumbSize 选取文档缩略图：在真实光栅尺寸（PhotoSize / PhotoSizeProgressive）
+// 里取字节最多的一项。此前「取 thumbs 最后一项」的选择是 2.6.66 资源库缩略图全灭的
+// 根因——Telegram 的 thumbs 数组经常混入 PhotoStrippedSize（"i"/"b"，strip 字节随消息
+// 内联下发、不走 getFile）与 PhotoPathSize（"j"，矢量轮廓），它们不是可通过
+// InputDocumentFileLocation.ThumbSize 拉取的尺寸；拿到它们就报「暂无缩略图」404，
+// 资源库整页瓦片只剩渐变兜底。
 func documentThumbSize(doc *tg.Document) (string, int64) {
-	if len(doc.Thumbs) == 0 {
-		return "", 0
+	bestType := ""
+	var bestBytes int64
+	for _, entry := range doc.Thumbs {
+		switch size := entry.(type) {
+		case *tg.PhotoSize:
+			if size == nil || size.Type == "" {
+				continue
+			}
+			if int64(size.Size) > bestBytes {
+				bestType, bestBytes = size.Type, int64(size.Size)
+			}
+		case *tg.PhotoSizeProgressive:
+			if size == nil || size.Type == "" || len(size.Sizes) == 0 {
+				continue
+			}
+			if progressive := int64(size.Sizes[len(size.Sizes)-1]); progressive > bestBytes {
+				bestType, bestBytes = size.Type, progressive
+			}
+		}
 	}
-	if size, ok := doc.Thumbs[len(doc.Thumbs)-1].(*tg.PhotoSize); ok && size != nil {
-		return size.Type, int64(size.Size)
-	}
-	if size, ok := doc.Thumbs[0].(*tg.PhotoSize); ok && size != nil {
-		return size.Type, int64(size.Size)
-	}
-	return "", 0
+	return bestType, bestBytes
 }
 
 func documentFileName(doc *tg.Document) string {
@@ -140,29 +156,48 @@ func documentFileName(doc *tg.Document) string {
 
 // photoTargetSize 选取照片的目标尺寸：缩略图取最小，原图取最大。
 // Telegram 的 InputPhotoFileLocation 必须给出一个真实存在的尺寸类型。
-func photoTargetSize(photo *tg.Photo, thumb bool) (*tg.PhotoSize, string, int64) {
-	var best *tg.PhotoSize
+// 2.6.66：候选同时接受 PhotoSize 与 PhotoSizeProgressive——现代 Telegram 照片的
+// 尺寸数组几乎全部是 progressive 条目，此前只认 PhotoSize 导致照片缩略图
+// 一律「暂无缩略图」404。Stripped/Path 等内联条目不能通过 InputPhotoFileLocation
+// 拉取，继续排除。
+func photoTargetSize(photo *tg.Photo, thumb bool) (string, int64) {
+	bestType := ""
+	var bestArea, bestBytes int64
 	for _, entry := range photo.Sizes {
-		size, ok := entry.(*tg.PhotoSize)
-		if !ok || size == nil || size.Type == "" {
+		var sizeType string
+		var w, h, bytes int64
+		switch size := entry.(type) {
+		case *tg.PhotoSize:
+			if size == nil || size.Type == "" {
+				continue
+			}
+			sizeType, w, h, bytes = size.Type, int64(size.W), int64(size.H), int64(size.Size)
+		case *tg.PhotoSizeProgressive:
+			if size == nil || size.Type == "" || len(size.Sizes) == 0 {
+				continue
+			}
+			sizeType, w, h = size.Type, int64(size.W), int64(size.H)
+			bytes = int64(size.Sizes[len(size.Sizes)-1])
+		default:
 			continue
 		}
-		if best == nil {
-			best = size
+		area := w * h
+		if bestType == "" {
+			bestType, bestArea, bestBytes = sizeType, area, bytes
 			continue
 		}
-		better := size.W*size.H > best.W*best.H
+		better := area > bestArea
 		if thumb {
-			better = size.W*size.H < best.W*best.H
+			better = area < bestArea
 		}
-		if better {
-			best = size
+		if better || (area == bestArea && bytes > bestBytes) {
+			bestType, bestArea, bestBytes = sizeType, area, bytes
 		}
 	}
-	if best == nil {
-		return nil, "", 0
+	if bestType == "" {
+		return "", 0
 	}
-	return best, best.Type, int64(best.Size)
+	return bestType, bestBytes
 }
 
 // readFileRange 按 [offset, offset+limit) 读取若干字节。

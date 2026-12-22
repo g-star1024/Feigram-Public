@@ -82,9 +82,17 @@ func TestMediaLocationFromDocument(t *testing.T) {
 	}
 }
 
-func TestMediaLocationFromDocumentUsesLastThumb(t *testing.T) {
-	// Node 侧 mediaThumbnail 取 thumbs 的最后一项，Go 侧必须保持一致。
-	source, err := mediaLocationFromMessage(documentTestMessage(newTestDocument(12, "video/mp4", 4096)), true)
+func TestMediaLocationFromDocumentPicksRealRasterThumb(t *testing.T) {
+	// 2.6.66 回归：真实 thumbs 数组经常混入 PhotoStrippedSize（"i"，随消息内联）与
+	// PhotoPathSize（"j"，矢量轮廓）。此前取最后一项拿到 PathSize 就报「暂无缩略图」，
+	// 资源库缩略图整页 404；现在必须在真实光栅尺寸里选择。
+	doc := newTestDocument(12, "video/mp4", 4096)
+	doc.Thumbs = []tg.PhotoSizeClass{
+		&tg.PhotoStrippedSize{Type: "i", Bytes: []byte{0x01, 0x02}},
+		&tg.PhotoSize{Type: "m", W: 320, H: 180, Size: 2048},
+		&tg.PhotoPathSize{Type: "j"},
+	}
+	source, err := mediaLocationFromMessage(documentTestMessage(doc), true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -97,11 +105,50 @@ func TestMediaLocationFromDocumentUsesLastThumb(t *testing.T) {
 	}
 }
 
+func TestMediaLocationFromDocumentPrefersLargestRasterThumb(t *testing.T) {
+	doc := newTestDocument(15, "video/mp4", 4096)
+	doc.Thumbs = []tg.PhotoSizeClass{
+		&tg.PhotoSize{Type: "s", W: 100, H: 56, Size: 512},
+		&tg.PhotoSize{Type: "m", W: 320, H: 180, Size: 2048},
+		&tg.PhotoSize{Type: "x", W: 800, H: 450, Size: 18432},
+	}
+	source, err := mediaLocationFromMessage(documentTestMessage(doc), true)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if source.Location.(*tg.InputDocumentFileLocation).ThumbSize != "x" {
+		t.Fatal("expected largest raster thumb x")
+	}
+}
+
+func TestMediaLocationFromDocumentProgressiveThumb(t *testing.T) {
+	doc := newTestDocument(16, "video/mp4", 4096)
+	doc.Thumbs = []tg.PhotoSizeClass{
+		&tg.PhotoSizeProgressive{Type: "m", W: 320, H: 180, Sizes: []int{1024, 2048, 4096}},
+	}
+	source, err := mediaLocationFromMessage(documentTestMessage(doc), true)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	location := source.Location.(*tg.InputDocumentFileLocation)
+	if location.ThumbSize != "m" || source.Size != 4096 {
+		t.Fatalf("expected progressive thumb m/4096, got %q/%d", location.ThumbSize, source.Size)
+	}
+}
+
 func TestMediaLocationFromDocumentWithoutThumb(t *testing.T) {
 	doc := newTestDocument(13, "application/pdf", 1024)
 	doc.Thumbs = nil
 	if _, err := mediaLocationFromMessage(documentTestMessage(doc), true); err == nil {
 		t.Fatal("expected error when document has no thumb")
+	}
+	// 只有内联条目（stripped/path）同样不可通过 getFile 拉取，必须报错由调用方兜底。
+	doc.Thumbs = []tg.PhotoSizeClass{
+		&tg.PhotoStrippedSize{Type: "i", Bytes: []byte{0x01}},
+		&tg.PhotoPathSize{Type: "j"},
+	}
+	if _, err := mediaLocationFromMessage(documentTestMessage(doc), true); err == nil {
+		t.Fatal("expected error when document only has inline thumb entries")
 	}
 }
 
@@ -133,6 +180,31 @@ func TestMediaLocationFromPhotoPicksSmallestForThumb(t *testing.T) {
 	location := source.Location.(*tg.InputPhotoFileLocation)
 	if location.ThumbSize != "s" {
 		t.Fatalf("expected smallest size s, got %q", location.ThumbSize)
+	}
+}
+
+func TestMediaLocationFromPhotoAllProgressiveSizes(t *testing.T) {
+	// 2.6.66 回归：现代 Telegram 照片的尺寸数组几乎全部是 progressive 条目，
+	// 此前 photoTargetSize 只认 PhotoSize，照片缩略图一律「暂无缩略图」404。
+	photo := newTestPhoto()
+	photo.Sizes = []tg.PhotoSizeClass{
+		&tg.PhotoSizeProgressive{Type: "s", W: 90, H: 90, Sizes: []int{900}},
+		&tg.PhotoSizeProgressive{Type: "x", W: 1280, H: 960, Sizes: []int{64000, 128000}},
+		&tg.PhotoSizeProgressive{Type: "m", W: 320, H: 240, Sizes: []int{16000, 32000}},
+	}
+	thumb, err := mediaLocationFromMessage(photoTestMessage(photo), true)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if thumb.Location.(*tg.InputPhotoFileLocation).ThumbSize != "s" {
+		t.Fatal("expected smallest progressive thumb s")
+	}
+	full, err := mediaLocationFromMessage(photoTestMessage(photo), false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if full.Location.(*tg.InputPhotoFileLocation).ThumbSize != "x" || full.Size != 128000 {
+		t.Fatalf("expected largest progressive x/128000, got %q/%d", full.Location.(*tg.InputPhotoFileLocation).ThumbSize, full.Size)
 	}
 }
 
