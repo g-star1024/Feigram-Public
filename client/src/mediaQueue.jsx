@@ -146,6 +146,20 @@ export function QueuedImage({ src, alt = "", hideOnError = true, ...rest }) {
     return () => observer.disconnect();
   }, [granted, bump, src]);
 
+  // 2.6.65：加载超时兜底——src 已发起但 30s 无响应（服务端卡死/代理断流）时
+  // 按失败处理：释放并发名额、显示失败占位，杜绝「骨架屏无限转圈」。
+  useEffect(() => {
+    if (!granted || failed || loaded || !src) return undefined;
+    const timer = setTimeout(() => {
+      const current = imgRef.current;
+      if (current && !current.complete) {
+        settle();
+        setFailed(true);
+      }
+    }, 30000);
+    return () => clearTimeout(timer);
+  }, [granted, failed, loaded, src, settle]);
+
   const { onError, onLoad, ...others } = rest;
   // data-qstate 外露四个阶段，供 CSS 渲染骨架屏/失败占位（2.6.64）：
   // queued=排队未请求；loading=请求在途；loaded=成功；error=失败（hideOnError 时隐藏）。

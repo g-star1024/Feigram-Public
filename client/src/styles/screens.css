@@ -1808,3 +1808,85 @@
   pointer-events: none;
   position: absolute;
 }
+
+/* —— 2.6.65：管理后台瀑布流（小窗口卡片高度不一时 2×2 网格留大片空白） ——
+   中等宽度（769–1359px）改 CSS 多列瀑布流：卡片按列向下紧密堆叠、高度互不牵制；
+   窄屏（≤768px）单列、宽屏（≥1360px）四卡等高一行的既有排布不变。 */
+@media (min-width: 769px) and (max-width: 1359px) {
+  .admin-grid-v3 {
+    column-gap: 12px;
+    columns: 2;
+    display: block;
+  }
+
+  .admin-grid-v3 > .acard {
+    break-inside: avoid;
+    margin-bottom: 12px;
+    width: 100%;
+  }
+}
+
+/* —— 2.6.65：内置图片查看器（替代 window.open） —— */
+.lightbox {
+  align-items: center;
+  animation: lightbox-in .18s ease;
+  background: rgb(0 0 0 / 82%);
+  backdrop-filter: blur(8px);
+  cursor: zoom-out;
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  position: fixed;
+  z-index: 999;
+}
+
+.lightbox img {
+  background: var(--fn-surface-2);
+  border-radius: 10px;
+  box-shadow: 0 12px 48px rgb(0 0 0 / 45%);
+  cursor: default;
+  max-height: 88vh;
+  max-width: 92vw;
+  object-fit: contain;
+}
+
+.lightbox-close {
+  align-items: center;
+  background: var(--fn-scrim);
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  height: 38px;
+  justify-content: center;
+  padding: 0;
+  position: absolute;
+  right: 18px;
+  top: 18px;
+  width: 38px;
+}
+
+.lightbox-close:hover {
+  background: rgb(0 0 0 / 55%);
+}
+
+.lightbox-spinner {
+  left: 50%;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.lightbox-spinner .button-spinner {
+  animation: button-spin 800ms linear infinite;
+  border: 3px solid rgb(255 255 255 / 30%);
+  border-radius: 50%;
+  border-top-color: #fff;
+  height: 30px;
+  width: 30px;
+}
+
+@keyframes lightbox-in {
+  from { opacity: 0; }
+}

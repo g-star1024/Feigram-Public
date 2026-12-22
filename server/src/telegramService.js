@@ -647,8 +647,9 @@ async function nativeMediaMeta(userId, accountId, peerId, messageId) {
 
 async function mediaThumbnail(userId, accountId, peerId, messageId) {
   // B：原生账号媒体由 Go blob 端点提供；遗留 GramJS 账号需重新登录转原生。
+  // 2.6.65：传 thumb=1 取真正的缩略图（此前误回完整媒体，视频缩略图必失败）。
   if (await nativeAccountRecord(userId, accountId)) {
-    return { blobUrl: goBlobSourceUrl(userId, accountId, peerId, messageId), contentType: "image/jpeg", fileName: `${accountId}-${peerId}-${messageId}.jpg` };
+    return { blobUrl: goBlobSourceUrl(userId, accountId, peerId, messageId, true), contentType: "image/jpeg", fileName: `${accountId}-${peerId}-${messageId}.jpg` };
   }
   throw reloginError(accountId);
 }
@@ -840,12 +841,16 @@ function serveLocalFile(res, filePath, size, rangeHeader) {
 
 // M4.1：Go 下载器的 http-bridge 回退源直接指向 Go 原生 blob 端点，
 // 不再经由 Node 侧 GramJS 内部媒体桥（该桥已移除）。
-function goBlobSourceUrl(userId, accountId, peerId, messageId) {
+function goBlobSourceUrl(userId, accountId, peerId, messageId, thumb = false) {
   const search = new URLSearchParams({
     userId: String(userId),
     peer: String(peerId),
     messageId: String(messageId)
   });
+  // 2.6.65：thumb=1 让 Go 侧取消息缩略图（文档/视频取 thumbs、照片回退整图）。
+  // 此前 /thumbnail 端点误把完整媒体当缩略图——视频（最大 1.7GB）永远加载失败、
+  // 大图"缩略图"实为原图导致会话图片长时间转圈。
+  if (thumb) search.set("thumb", "1");
   return `${downloaderSidecar.baseUrl()}/api/accounts/${encodeURIComponent(accountId)}/blob?${search.toString()}`;
 }
 
