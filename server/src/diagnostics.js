@@ -1,4 +1,5 @@
 const fs = require("fs-extra");
+const { t } = require("./i18n");
 const fsp = require("fs/promises");
 const os = require("os");
 const path = require("path");
@@ -99,10 +100,10 @@ async function diagnostics() {
 // R4.5 · 清空日志文件：仅允许 node / downloader 两个已知目标，路径必须来自环境变量且为绝对路径，
 // 杜绝任意路径截断。截断前确保文件存在（运行中进程可能尚未写出该文件）。
 async function clearLog(target) {
-  if (target !== "node" && target !== "downloader") throw new Error("无效的日志目标");
+  if (target !== "node" && target !== "downloader") throw new Error(t("无效的日志目标"));
   const file = target === "downloader" ? process.env.FEIGRAM_DOWNLOADER_LOG : process.env.LOG_FILE;
-  if (!file) throw new Error("未配置日志文件路径，无法清空");
-  if (!path.isAbsolute(file)) throw new Error("日志路径非法，已拒绝清空");
+  if (!file) throw new Error(t("未配置日志文件路径，无法清空"));
+  if (!path.isAbsolute(file)) throw new Error(t("日志路径非法，已拒绝清空"));
   await fs.ensureFile(file);
   await fsp.truncate(file, 0);
   return { ok: true, target, file };

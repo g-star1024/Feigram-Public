@@ -27,8 +27,8 @@ export FEIGRAM_DOWNLOADER_URL="http://127.0.0.1:${DOWNLOADER_PORT}"
 export FEIGRAM_DOWNLOADER_LOG="$DOWNLOADER_LOG_FILE"
 export FEIGRAM_DOWNLOADER_SECRET_FILE="${DATA_HOME}/data/app-secret"
 export APP_EDITION="Feigram 2.0 fnOS Client Edition"
-export APP_VERSION="2.6.74"
-export APP_CHANGELOG="客户端中英双语切换 + 运行日志一键复制"
+export APP_VERSION="2.6.75"
+export APP_CHANGELOG="服务端错误消息双语 + README 中英双语"
 export NODE_ENV="production"
 
 is_running() {

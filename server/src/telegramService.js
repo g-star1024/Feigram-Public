@@ -1,4 +1,5 @@
 const path = require("path");
+const { t } = require("./i18n");
 const crypto = require("crypto");
 const fs = require("fs-extra");
 const mime = require("mime-types");
@@ -130,7 +131,7 @@ async function telegramConfig() {
   const apiId = Number(settings.telegramApiId || 0);
   const apiHash = settings.telegramApiHash || "";
   if (!apiId || !apiHash || apiHash.includes("put-your")) {
-    const err = new Error("Telegram API 凭据未配置：必须通过 fnOS 安装向导或管理员后台填写你自有的 api_id / api_hash（my.telegram.org 申请）。本应用禁止使用内置默认凭据，缺失凭据时拒绝启动登录。");
+    const err = new Error(t("Telegram API 凭据未配置：必须通过 fnOS 安装向导或管理员后台填写你自有的 api_id / api_hash（my.telegram.org 申请）。本应用禁止使用内置默认凭据，缺失凭据时拒绝启动登录。"));
     err.status = 500;
     throw err;
   }
@@ -306,20 +307,20 @@ async function startLogin(userId, { label, phoneNumber }) {
 // 注意：pendingLogins 中已不再保存 GramJS client，这里不能再引用 pending.client。
 async function completeCode({ loginId, code }, io) {
   const pending = pendingLogins.get(loginId);
-  if (!pending) throw Object.assign(new Error("登录流程已过期，请重新发送验证码"), { status: 400 });
+  if (!pending) throw Object.assign(new Error(t("登录流程已过期，请重新发送验证码")), { status: 400 });
   const result = await downloaderSidecar.authSubmitCode({ loginId, code });
   if (result.passwordRequired) return { passwordRequired: true };
-  if (!result.done) throw Object.assign(new Error("验证码提交后登录未完成，请重试"), { status: 400 });
+  if (!result.done) throw Object.assign(new Error(t("验证码提交后登录未完成，请重试")), { status: 400 });
   return saveLoggedInClient(loginId, io, result.account);
 }
 
 // M2.2：两步验证密码提交同样经 Go（/api/auth/password）。
 async function completePassword({ loginId, password }, io) {
   const pending = pendingLogins.get(loginId);
-  if (!pending) throw Object.assign(new Error("登录流程已过期，请重新开始"), { status: 400 });
+  if (!pending) throw Object.assign(new Error(t("登录流程已过期，请重新开始")), { status: 400 });
   const result = await downloaderSidecar.authSubmitPassword({ loginId, password });
   if (result.done) return saveLoggedInClient(loginId, io, result.account);
-  throw Object.assign(new Error("密码提交后登录未完成"), { status: 400 });
+  throw Object.assign(new Error(t("密码提交后登录未完成")), { status: 400 });
 }
 
 // M2.2/M4.0：登录成功后 Node 只保存账号展示信息与「已就绪」状态，
@@ -327,7 +328,7 @@ async function completePassword({ loginId, password }, io) {
 // 以避免双端同时握有同一 auth_key 触发 AUTH_KEY_DUPLICATED。
 async function saveLoggedInClient(loginId, io, goAccount) {
   const pending = pendingLogins.get(loginId);
-  if (!pending) throw Object.assign(new Error("登录流程已过期，请重新开始"), { status: 400 });
+  if (!pending) throw Object.assign(new Error(t("登录流程已过期，请重新开始")), { status: 400 });
   const account = {
     id: pending.accountId,
     userId: pending.userId,
@@ -356,7 +357,7 @@ async function logout(userId, accountId) {
   await resetCacheClient(accountId);
   peerCache.delete(accountId);
   const account = (await readAccounts()).find((item) => item.id === accountId);
-  if (!account || account.userId !== userId) throw Object.assign(new Error("账号不存在"), { status: 404 });
+  if (!account || account.userId !== userId) throw Object.assign(new Error(t("账号不存在")), { status: 404 });
   await removeAccount(accountId);
   // 登出即清理 Go 侧记录：否则 native-sessions 里留下孤儿记录，
   // 诊断页会一直显示一条「failed」的同号账号（2026-09-22 用户截图实证）。
@@ -424,7 +425,7 @@ async function listNativeChats(userId, accountId, query = "", includeArchived = 
     if (error && error.name === "AbortError") {
       // R4.0a：裸 AbortError（"The operation was aborted"）对用户无意义，
       // 换成可读文案并给出可操作的排查方向。
-      throw new Error("会话列表加载超时（超过 65 秒）。网络可能不通，请在「设置 → 网络代理」核对地址与端口，或稍后重试");
+      throw new Error(t("会话列表加载超时（超过 65 秒）。网络可能不通，请在「设置 → 网络代理」核对地址与端口，或稍后重试"));
     }
     throw error;
   }
@@ -442,7 +443,7 @@ async function listNativeFolders(userId, accountId) {
       // R4.34：启动窗口 Go 侧忙（首个任务 + 健康检查 + 媒体连接竞争）时
       // 45s 超时 abort，裸 DOMException 对用户无意义——转可读文案。
       // 2.6.11 实测：启动即打出整段 "DOMException [AbortError]" 噪音。
-      throw new Error("文件夹列表加载超时（超过 45 秒）。Go 下载服务可能正在启动或繁忙，请稍后重试");
+      throw new Error(t("文件夹列表加载超时（超过 45 秒）。Go 下载服务可能正在启动或繁忙，请稍后重试"));
     }
     throw error;
   }
@@ -471,7 +472,7 @@ async function resolveNativePeerEntity(userId, accountId, peerId) {
   if (cached) return cached;
   const info = await downloaderSidecar.accountPeer({ userId, accountId, peer: peerId });
   const entity = syntheticNativeEntity({ ...info, peerId });
-  if (!entity) throw Object.assign(new Error("找不到会话，可能已退出该群组、会话已被删除，或 Telegram 暂时无法解析该会话"), { status: 404 });
+  if (!entity) throw Object.assign(new Error(t("找不到会话，可能已退出该群组、会话已被删除，或 Telegram 暂时无法解析该会话")), { status: 404 });
   if (!peerCache.has(accountId)) peerCache.set(accountId, new Map());
   peerCache.get(accountId).set(peerId, entity);
   return entity;
@@ -543,7 +544,7 @@ async function sendText(userId, accountId, peerId, text) {
 }
 
 async function clickMessageButton(userId, accountId, peerId, messageId, data) {
-  if (!data) throw Object.assign(new Error("这个按钮暂不支持点击"), { status: 400 });
+  if (!data) throw Object.assign(new Error(t("这个按钮暂不支持点击")), { status: 400 });
   // M4.3：native 账号的按钮回调由 Go 的 messages.getBotCallbackAnswer 提供。
   if (await nativeAccountRecord(userId, accountId)) {
     return downloaderSidecar.accountButton({ userId, accountId, peer: peerId, message: messageId, data });
@@ -618,7 +619,7 @@ async function nativeMediaMeta(userId, accountId, peerId, messageId) {
   });
   const item = findNativeMessage(items, messageId);
   if (!item || !item.media || !item.media.hasPreview) {
-    throw Object.assign(new Error("这条消息没有可下载媒体"), { status: 404 });
+    throw Object.assign(new Error(t("这条消息没有可下载媒体")), { status: 404 });
   }
   const message = goMessageToNodeMessage(item);
   return { client: null, entity, message };
@@ -662,7 +663,7 @@ async function mediaThumbnail(userId, accountId, peerId, messageId) {
     const negativeKey = `${userId}|${accountId}|${peerId}|${messageId}`;
     const negativeAt = thumbnailNegativeCache.get(negativeKey);
     if (negativeAt && Date.now() - negativeAt < THUMBNAIL_NEGATIVE_TTL_MS) {
-      throw Object.assign(new Error("缩略图不可用"), { status: 404 });
+      throw Object.assign(new Error(t("缩略图不可用")), { status: 404 });
     }
     const url = goBlobSourceUrl(userId, accountId, peerId, messageId, true);
     const controller = new AbortController();
@@ -678,7 +679,7 @@ async function mediaThumbnail(userId, accountId, peerId, messageId) {
         // 2.6.73：Go 429 = 账号处于 FLOOD_WAIT 限流保护期——透传 429 且不进
         // 负缓存（限流恢复后同一瓦片应立即重试），错误信息由 Go 带剩余分钟数。
         if (upstream.status === 429) {
-          throw Object.assign(new Error(`缩略图暂不可用（Telegram 限流保护中）：${detail || "请稍后刷新资源库"}`), { status: 429 });
+          throw Object.assign(new Error(t("缩略图暂不可用（Telegram 限流保护中）：{p0}", { p0: detail || t("请稍后刷新资源库") })), { status: 429 });
         }
         // 2.6.68：只有 Go 404（真无缩略图/消息不存在/找不到会话）才进负缓存——
         // 502/超时是瞬时错误（2.6.67 曾把「client already closed」这类瞬时 502
@@ -686,12 +687,12 @@ async function mediaThumbnail(userId, accountId, peerId, messageId) {
         if (upstream.status === 404) {
           thumbnailNegativeCache.set(negativeKey, Date.now());
         }
-        throw Object.assign(new Error(`缩略图不可用：${detail || `上游 ${upstream.status}`}`), { status: 404 });
+        throw Object.assign(new Error(t("缩略图不可用：{p0}", { p0: detail || t("上游 {p0}", { p0: upstream.status }) })), { status: 404 });
       }
       const buffer = Buffer.from(await upstream.arrayBuffer());
       if (!buffer.length) {
         thumbnailNegativeCache.set(negativeKey, Date.now());
-        throw Object.assign(new Error("缩略图为空"), { status: 404 });
+        throw Object.assign(new Error(t("缩略图为空")), { status: 404 });
       }
       try {
         await fs.outputFile(cachedPath, buffer);
@@ -829,7 +830,7 @@ function goDownloaderTaskId(userId, accountId, peerId, messageId) {
 
 // B：遗留 GramJS 账号已不再受支持；统一引导重新登录转原生模式。
 function reloginError(accountId) {
-  return Object.assign(new Error("该账号需重新登录以升级到原生模式（Feigram 已移除旧版 GramJS 客户端）"), {
+  return Object.assign(new Error(t("该账号需重新登录以升级到原生模式（Feigram 已移除旧版 GramJS 客户端）")), {
     status: 409,
     needsRelogin: true,
     accountId
@@ -1196,7 +1197,7 @@ async function reorderGoSilentCacheTasks(userId, orderedIds = []) {
 
 async function cancelGoSilentCacheTask(userId, taskId) {
   const task = await downloaderSidecar.getTask(taskId);
-  if (!task || task.userId !== userId) throw Object.assign(new Error("找不到后台缓存任务"), { status: 404 });
+  if (!task || task.userId !== userId) throw Object.assign(new Error(t("找不到后台缓存任务")), { status: 404 });
   await downloaderSidecar.cancelTask(taskId);
   return { ok: true, id: taskId };
 }
@@ -1215,7 +1216,7 @@ async function cancelGoSilentCacheTasks(userId, taskIds = []) {
 
 async function resumeGoDownloadTask(userId, taskId) {
   const task = await downloaderSidecar.getTask(taskId);
-  if (!task || task.userId !== userId) throw Object.assign(new Error("找不到下载任务"), { status: 404 });
+  if (!task || task.userId !== userId) throw Object.assign(new Error(t("找不到下载任务")), { status: 404 });
   // 2.6.69：重试/续传前刷新原生元数据——file_reference 会过期，且 2.6.69 之前
   // 的照片任务缺 file location 元数据。刷新后用 enqueue 合并写入（Go 侧按
   // 复活规则把 error/cancelled 重新排队），存量失败任务「全部重试」即可恢复。
@@ -1235,20 +1236,20 @@ async function resumeGoDownloadTask(userId, taskId) {
 
 async function cancelGoDownloadTask(userId, taskId) {
   const task = await downloaderSidecar.getTask(taskId);
-  if (!task || task.userId !== userId) throw Object.assign(new Error("找不到下载任务"), { status: 404 });
+  if (!task || task.userId !== userId) throw Object.assign(new Error(t("找不到下载任务")), { status: 404 });
   return normalizeGoDownloadTask(await downloaderSidecar.cancelTask(taskId));
 }
 
 async function clearGoDownloadTask(userId, taskId) {
   const task = await downloaderSidecar.getTask(taskId);
-  if (!task || task.userId !== userId) throw Object.assign(new Error("找不到下载任务"), { status: 404 });
+  if (!task || task.userId !== userId) throw Object.assign(new Error(t("找不到下载任务")), { status: 404 });
   await downloaderSidecar.deleteTask(taskId);
   return { ok: true };
 }
 
 async function deleteGoDownloadTask(userId, taskId) {
   const task = await downloaderSidecar.getTask(taskId);
-  if (!task || task.userId !== userId) throw Object.assign(new Error("找不到下载任务"), { status: 404 });
+  if (!task || task.userId !== userId) throw Object.assign(new Error(t("找不到下载任务")), { status: 404 });
   await downloaderSidecar.deleteTask(taskId);
   await fs.remove(task.partPath || `${task.filePath}.part`).catch(() => {});
   await fs.remove(task.filePath).catch(() => {});
@@ -1485,7 +1486,7 @@ async function goSilentCacheSpeedDiagnostics(userId) {
     },
     task: primary ? normalizeGoSilentTask(primary) : null,
     activeTasks: tasks.slice(0, 20).map(normalizeGoSilentTask),
-    note: "Go 下载服务已接管队列与文件写入；诊断显示 Go 任务聚合速度。"
+    note: t("Go 下载服务已接管队列与文件写入；诊断显示 Go 任务聚合速度。")
   };
 }
 
@@ -1502,21 +1503,21 @@ async function goNativeAccounts() {
 async function deleteOrphanNativeAccount(userId, accountId) {
   const accounts = await readAccounts();
   if (accounts.some((item) => item.id === accountId && item.userId === userId)) {
-    throw Object.assign(new Error("该记录仍关联着应用内账号，请用「退出登录」清理"), { status: 409 });
+    throw Object.assign(new Error(t("该记录仍关联着应用内账号，请用「退出登录」清理")), { status: 409 });
   }
   return downloaderSidecar.deleteNativeAccount(userId, accountId);
 }
 
 async function goNativeAccountHealth(userId, accountId) {
   const account = (await readAccounts()).find((item) => item.userId === userId && item.id === accountId);
-  if (!account) throw Object.assign(new Error("账号不存在"), { status: 404 });
+  if (!account) throw Object.assign(new Error(t("账号不存在")), { status: 404 });
   await syncGoNativeAccount(account).catch(() => null);
   return downloaderSidecar.checkNativeAccount(userId, accountId);
 }
 
 async function goNativeAccountLoginStart(userId, accountId, payload = {}) {
   const account = (await readAccounts()).find((item) => item.userId === userId && item.id === accountId);
-  if (!account) throw Object.assign(new Error("账号不存在"), { status: 404 });
+  if (!account) throw Object.assign(new Error(t("账号不存在")), { status: 404 });
   const { apiId, apiHash } = await telegramConfig();
   await syncGoNativeAccount(account).catch(() => null);
   return downloaderSidecar.startNativeLogin(userId, accountId, {
@@ -1528,7 +1529,7 @@ async function goNativeAccountLoginStart(userId, accountId, payload = {}) {
 
 async function goNativeAccountQRLoginStart(userId, accountId, payload = {}) {
   const account = (await readAccounts()).find((item) => item.userId === userId && item.id === accountId);
-  if (!account) throw Object.assign(new Error("账号不存在"), { status: 404 });
+  if (!account) throw Object.assign(new Error(t("账号不存在")), { status: 404 });
   const { apiId, apiHash } = await telegramConfig();
   await syncGoNativeAccount(account).catch(() => null);
   return downloaderSidecar.startNativeQRLogin(userId, accountId, {
@@ -1594,17 +1595,17 @@ async function cleanupCache() {
 async function migrateAccountToGo(userId, accountId) {
   const accounts = await readAccounts();
   const account = accounts.find((item) => item.id === accountId && item.userId === userId);
-  if (!account) throw Object.assign(new Error("账号不存在"), { status: 404 });
+  if (!account) throw Object.assign(new Error(t("账号不存在")), { status: 404 });
   if (account.authMode === "native") {
     return { migrated: true, alreadyMigrated: true, account: stripAccountSession(account) };
   }
   if (!account.session) {
-    throw Object.assign(new Error("该账号没有可迁移的 GramJS session，请直接重新登录"), { status: 400, needsRelogin: true });
+    throw Object.assign(new Error(t("该账号没有可迁移的 GramJS session，请直接重新登录")), { status: 400, needsRelogin: true });
   }
   const { apiId, apiHash } = await telegramConfig();
   const gramjsSession = await decryptText(account.session);
   if (!gramjsSession) {
-    throw Object.assign(new Error("GramJS session 解密结果为空，请直接重新登录"), { status: 400, needsRelogin: true });
+    throw Object.assign(new Error(t("GramJS session 解密结果为空，请直接重新登录")), { status: 400, needsRelogin: true });
   }
   // 先停后启：迁移前断开该账号的 GramJS 连接，避免同一 auth_key 被双端同时持有。
   await resetTelegramClient(accountId);
@@ -1618,7 +1619,7 @@ async function migrateAccountToGo(userId, accountId) {
     apiHash
   });
   if (!result.ok || !result.migrated) {
-    throw Object.assign(new Error(result.error || "迁移失败，请改用重新登录"), { status: 502, needsRelogin: true });
+    throw Object.assign(new Error(result.error || t("迁移失败，请改用重新登录")), { status: 502, needsRelogin: true });
   }
   // M4.0：丢弃 Node 侧持有的 GramJS session，账户结构不再含 session 字段。
   const { session: droppedGramjsSession } = account;

@@ -1,6 +1,7 @@
 require("dotenv").config();
 
 const path = require("path");
+const { t, langMiddleware } = require("./i18n");
 const fs = require("fs");
 const express = require("express");
 const cors = require("cors");
@@ -39,6 +40,7 @@ const io = new Server(server, {
 });
 
 app.use(cors({ origin: true, credentials: true }));
+app.use(langMiddleware); // 请求级语言判定（X-Feigram-Lang），供 t() 本地化错误消息
 app.use(express.json({ limit: "1mb" }));
 
 function asyncRoute(handler) {
@@ -138,7 +140,7 @@ app.get("/api/admin/diagnostics", adminOnly, asyncRoute(async (_req, res) => {
 app.post("/api/admin/diagnostics/logs/clear", adminOnly, asyncRoute(async (req, res) => {
   const target = req.body && req.body.target;
   if (target !== "node" && target !== "downloader") {
-    return res.status(400).json({ error: "无效的日志目标" });
+    return res.status(400).json({ error: t("无效的日志目标") });
   }
   try {
     res.json(await clearLog(target));
@@ -210,11 +212,11 @@ app.get("/api/admin/update-check", adminOnly, asyncRoute(async (_req, res) => {
 app.post("/api/admin/users", adminOnly, asyncRoute(async (req, res) => {
   const { username, password, displayName, role } = req.body || {};
   if (!username || !password || String(password).length < 8) {
-    res.status(400).json({ error: "请输入飞牛账户和至少 8 位密码" });
+    res.status(400).json({ error: t("请输入飞牛账户和至少 8 位密码") });
     return;
   }
   if (await findUserByUsername(username)) {
-    res.status(409).json({ error: "飞牛账户已存在" });
+    res.status(409).json({ error: t("飞牛账户已存在") });
     return;
   }
   const user = await upsertUser({
@@ -233,7 +235,7 @@ app.put("/api/admin/users/:id", adminOnly, asyncRoute(async (req, res) => {
   const users = await readUsers();
   const user = users.find((item) => item.id === req.params.id);
   if (!user) {
-    res.status(404).json({ error: "飞牛账户不存在" });
+    res.status(404).json({ error: t("飞牛账户不存在") });
     return;
   }
   const next = {
@@ -294,7 +296,7 @@ app.get("/api/messages", asyncRoute(async (req, res) => {
 app.post("/api/messages", asyncRoute(async (req, res) => {
   const { account, peer, text } = req.body || {};
   if (!text || !text.trim()) {
-    res.status(400).json({ error: "消息不能为空" });
+    res.status(400).json({ error: t("消息不能为空") });
     return;
   }
   res.json(await tg.sendText(req.user.id, account, peer, text.trim()));
@@ -445,7 +447,7 @@ io.use(async (socket, next) => {
     next();
     return;
   }
-  next(new Error("未授权"));
+  next(new Error(t("未授权")));
 });
 
 io.on("connection", (socket) => {
@@ -486,7 +488,7 @@ io.on("connection", (socket) => {
   socket.on("cache-large-videos:start", async (payload, reply) => {
     try {
       const { account, peer } = payload || {};
-      if (!account || !peer) throw Object.assign(new Error("缺少 account/peer"), { status: 400 });
+      if (!account || !peer) throw Object.assign(new Error(t("缺少 account/peer")), { status: 400 });
       reply({ ok: true, data: await tg.cacheLargeVideosInChat(socket.user.id, account, peer, io) });
     } catch (error) {
       reply({ ok: false, error: error.message });
@@ -498,7 +500,7 @@ io.on("connection", (socket) => {
   socket.on("account:migrate", async (payload, reply) => {
     try {
       const accountId = payload && payload.accountId;
-      if (!accountId) throw Object.assign(new Error("缺少 accountId"), { status: 400 });
+      if (!accountId) throw Object.assign(new Error(t("缺少 accountId")), { status: 400 });
       reply({ ok: true, data: await tg.migrateAccountToGo(socket.user.id, accountId) });
     } catch (error) {
       reply({ ok: false, error: error.message, needsRelogin: Boolean(error.needsRelogin) });
@@ -508,7 +510,7 @@ io.on("connection", (socket) => {
 
 app.use((error, _req, res, _next) => {
   console.error(error);
-  res.status(error.status || 500).json({ error: error.message || "服务器错误" });
+  res.status(error.status || 500).json({ error: error.message || t("服务器错误") });
 });
 
 ensureStore()

@@ -1,3 +1,5 @@
+import { getLang } from "./i18n";
+
 export function getToken() {
   return localStorage.getItem("feigrame.token") || "";
 }
@@ -30,6 +32,7 @@ export async function api(path, options = {}) {
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${getToken()}`,
+        "X-Feigram-Lang": getLang(),
         ...(options.headers || {})
       }
     });

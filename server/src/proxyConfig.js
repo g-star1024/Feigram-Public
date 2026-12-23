@@ -1,3 +1,5 @@
+
+const { t } = require("./i18n");
 // 网络代理配置的规范化与脱敏（纯函数，便于单测）。
 //
 // 单一真源说明：真正决定「代理是否生效」的是 Go 侧（MTProto dialer 与媒体下载都在那里）。
@@ -41,25 +43,25 @@ function normalizeProxyUrl(raw) {
   try {
     parsed = new URL(withScheme);
   } catch {
-    return { value: trimmed, error: "代理地址无法解析，示例：socks5://127.0.0.1:7890" };
+    return { value: trimmed, error: t("代理地址无法解析，示例：socks5://127.0.0.1:7890") };
   }
   if (!SUPPORTED_PROTOCOLS.has(parsed.protocol)) {
     return {
       value: trimmed,
-      error: `不支持的代理协议 ${parsed.protocol.replace(":", "")}（仅支持 socks5 / socks5h / http / https）`
+      error: t("不支持的代理协议 {p0}（仅支持 socks5 / socks5h / http / https）", { p0: parsed.protocol.replace(":", "") })
     };
   }
   if (!parsed.hostname) {
-    return { value: trimmed, error: "代理地址缺少主机名" };
+    return { value: trimmed, error: t("代理地址缺少主机名") };
   }
   if (!isValidProxyHost(parsed.hostname)) {
-    return { value: trimmed, error: "代理地址的主机名无效，请填写 IPv4/IPv6/域名" };
+    return { value: trimmed, error: t("代理地址的主机名无效，请填写 IPv4/IPv6/域名") };
   }
   if (!parsed.port) {
-    return { value: trimmed, error: "代理地址缺少端口，请写完整（如 socks5://127.0.0.1:7890）" };
+    return { value: trimmed, error: t("代理地址缺少端口，请写完整（如 socks5://127.0.0.1:7890）") };
   }
   if (parsed.pathname && parsed.pathname !== "/") {
-    return { value: trimmed, error: "代理地址不应包含路径" };
+    return { value: trimmed, error: t("代理地址不应包含路径") };
   }
   const credentials = parsed.username
     ? `${parsed.username}${parsed.password ? `:${parsed.password}` : ""}@`
@@ -90,16 +92,16 @@ function maskProxyUrl(raw) {
 function describeProxySource(source) {
   const value = String(source ?? "").trim();
   if (value === "settings") {
-    return "应用内设置";
+    return t("应用内设置");
   }
   if (value === "none" || value === "") {
-    return "未启用（直连）";
+    return t("未启用（直连）");
   }
   if (value === "invalid") {
-    return "配置无效";
+    return t("配置无效");
   }
   if (value.startsWith("env:")) {
-    return `环境变量 ${value.slice(4)}`;
+    return t("环境变量 {p0}", { p0: value.slice(4) });
   }
   return value;
 }

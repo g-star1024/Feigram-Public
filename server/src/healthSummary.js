@@ -1,3 +1,5 @@
+
+const { t } = require("./i18n");
 // M5.3：健康账户汇总从 index.js 抽出为纯函数，便于单元测试（index.js 一加载即监听端口，不能直接被测试引入）。
 "use strict";
 
@@ -16,7 +18,7 @@ function summarizeNativeAccounts(sidecarAccounts) {
   }
   const summary = { total: list.length, healthy, byStatus };
   if (sidecarAccounts && sidecarAccounts.ok === false) {
-    summary.error = sidecarAccounts.error || "Go 下载服务不可达";
+    summary.error = sidecarAccounts.error || t("Go 下载服务不可达");
   }
   return summary;
 }

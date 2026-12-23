@@ -1,4 +1,5 @@
 const crypto = require("crypto");
+const { t } = require("./i18n");
 const { findUserByUsername, getSecret, readUsers, safeId, upsertUser } = require("./store");
 const { hashPassword, verifyPassword } = require("./cryptoBox");
 
@@ -25,7 +26,7 @@ async function login(req, res) {
   const { username, password } = req.body || {};
   const user = await findUserByUsername(username);
   if (!user || user.disabled || !verifyPassword(password, user.passwordHash)) {
-    res.status(401).json({ error: "飞牛账户或密码不正确" });
+    res.status(401).json({ error: t("飞牛账户或密码不正确") });
     return;
   }
   res.json({ token: await makeUserToken(user.id), user: publicUser(user) });
@@ -33,12 +34,12 @@ async function login(req, res) {
 
 async function bootstrap(req, res) {
   if ((await readUsers()).length > 0) {
-    res.status(403).json({ error: "管理员已创建" });
+    res.status(403).json({ error: t("管理员已创建") });
     return;
   }
   const { username, password } = req.body || {};
   if (!username || !password || String(password).length < 8) {
-    res.status(400).json({ error: "请输入飞牛账户和至少 8 位密码" });
+    res.status(400).json({ error: t("请输入飞牛账户和至少 8 位密码") });
     return;
   }
   const user = await upsertUser({
@@ -74,7 +75,7 @@ function authMiddleware() {
       next();
       return;
     }
-    res.status(401).json({ error: "请先输入应用访问密码" });
+    res.status(401).json({ error: t("请先输入应用访问密码") });
   };
 }
 
@@ -83,7 +84,7 @@ function adminOnly(req, res, next) {
     next();
     return;
   }
-  res.status(403).json({ error: "需要管理员权限" });
+  res.status(403).json({ error: t("需要管理员权限") });
 }
 
 async function bootstrapStatus(_req, res) {

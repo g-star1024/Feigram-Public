@@ -1,3 +1,5 @@
+
+const { t } = require("./i18n");
 const buckets = new Map();
 
 function rateLimit({ windowMs, max, key }) {
@@ -13,7 +15,7 @@ function rateLimit({ windowMs, max, key }) {
     bucket.count += 1;
     buckets.set(bucketKey, bucket);
     if (bucket.count > max) {
-      res.status(429).json({ error: "请求过于频繁，请稍后再试" });
+      res.status(429).json({ error: t("请求过于频繁，请稍后再试") });
       return;
     }
     next();
