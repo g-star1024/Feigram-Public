@@ -1,4 +1,5 @@
 const fs = require("fs-extra");
+const { t } = require("./i18n");
 const path = require("path");
 const { dataDir, ensureStore } = require("./store");
 const { normalizeProxyUrl } = require("./proxyConfig");
@@ -6,7 +7,7 @@ const { normalizeProxyUrl } = require("./proxyConfig");
 const settingsPath = path.join(dataDir, "settings.json");
 
 // 单一事实源：登录前展示的 Telegram 服务条款与账号观察提示。
-const TELEGRAM_LEGAL_NOTICE = "使用本应用即表示你已阅读并同意遵守 Telegram 服务条款。第三方客户端登录的账号会被 Telegram 自动观察；请勿滥用、刷量或违反平台规则，否则可能导致账号受限或封禁。你必须提供自有的 api_id / api_hash（于 my.telegram.org 申请），本应用绝不内置任何默认凭据。";
+const TELEGRAM_LEGAL_NOTICE = t("使用本应用即表示你已阅读并同意遵守 Telegram 服务条款。第三方客户端登录的账号会被 Telegram 自动观察；请勿滥用、刷量或违反平台规则，否则可能导致账号受限或封禁。你必须提供自有的 api_id / api_hash（于 my.telegram.org 申请），本应用绝不内置任何默认凭据。");
 
 function envDefaults() {
   const dataRoot = process.env.DATA_DIR || "/data";
@@ -96,7 +97,7 @@ function publicSettings(settings) {
     publicBaseUrl: settings.publicBaseUrl,
     // M1.3 合规要求：登录弹窗必须展示 Telegram 服务条款与账号观察提示。
     // 此前字段从未输出，前端 legalNotice 恒为空——合规提示静默失效（2026-09-22 复盘发现）。
-    telegramLegalNotice: TELEGRAM_LEGAL_NOTICE,
+    telegramLegalNotice: t(TELEGRAM_LEGAL_NOTICE),
     telegramApiId: "",
     telegramApiIdSet: Boolean(settings.telegramApiId),
     telegramApiHashSet: Boolean(settings.telegramApiHash && !settings.telegramApiHash.includes("put-your")),

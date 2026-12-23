@@ -1,3 +1,5 @@
+
+const { t } = require("./i18n");
 const DEFAULT_URL = "http://127.0.0.1:3090";
 
 function baseUrl() {
@@ -34,7 +36,7 @@ async function safe(call) {
     return {
       ok: false,
       url: baseUrl(),
-      error: error.name === "AbortError" ? "Go 下载服务无响应" : error.message
+      error: error.name === "AbortError" ? t("Go 下载服务无响应") : error.message
     };
   }
 }
@@ -208,7 +210,7 @@ async function migrateAccount(payload) {
     return {
       ok: false,
       migrated: false,
-      error: error.name === "AbortError" ? "迁移超时，请改用重新登录" : (error.message || "迁移失败")
+      error: error.name === "AbortError" ? t("迁移超时，请改用重新登录") : (error.message || t("迁移失败"))
     };
   }
 }
@@ -297,7 +299,7 @@ async function accountAvatar({ userId, accountId, peer }) {
       throw new Error(`Go downloader ${response.status}`);
     }
     const buffer = Buffer.from(await response.arrayBuffer());
-    if (!buffer.length) throw new Error("暂无头像");
+    if (!buffer.length) throw new Error(t("暂无头像"));
     return {
       buffer,
       contentType: response.headers.get("content-type") || "image/jpeg"
