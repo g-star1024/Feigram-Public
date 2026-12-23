@@ -400,6 +400,7 @@ svg{display:block}
 }
 /* 窄视口下演示条自身压缩（视口级，保留） */
 @media(max-width:820px){.demo .note{display:none}}
+[data-i18n]{font-style:normal}
 </style>
 </head>
 <body>
@@ -455,32 +456,37 @@ svg{display:block}
 
 <!-- ============ 演示控制条 ============ -->
 <div class="demo">
-  <h1>Feigram 重构预览 <b>V3.0</b></h1>
+  <h1><span data-i18n="demo.title">Feigram 重构预览</span> <b>V3.0</b></h1>
   <div class="grp" id="viewSwitch">
-    <span>视图</span>
-    <button data-view="chats" class="on">会话</button>
-    <button data-view="library">资源库</button>
-    <button data-view="downloads">下载</button>
-    <button data-view="admin">管理</button>
+    <span data-i18n="demo.view">视图</span>
+    <button data-view="chats" class="on" data-i18n="nav.chats">会话</button>
+    <button data-view="library" data-i18n="nav.library">资源库</button>
+    <button data-view="downloads" data-i18n="nav.downloads">下载</button>
+    <button data-view="admin" data-i18n="nav.admin">管理</button>
   </div>
   <div class="grp" id="deviceSwitch">
-    <span>设备</span>
-    <button data-device="auto">自适应</button>
-    <button data-device="desktop" class="on">桌面</button>
-    <button data-device="tablet">平板</button>
-    <button data-device="mobile">手机</button>
+    <span data-i18n="demo.device">设备</span>
+    <button data-device="auto" data-i18n="demo.dauto">自适应</button>
+    <button data-device="desktop" class="on" data-i18n="demo.desktop">桌面</button>
+    <button data-device="tablet" data-i18n="demo.tablet">平板</button>
+    <button data-device="mobile" data-i18n="demo.mobile">手机</button>
   </div>
   <div class="grp" id="themeSwitch">
-    <span>主题</span>
-    <button data-theme="light" class="on">浅色</button>
-    <button data-theme="dark">深色</button>
+    <span data-i18n="demo.theme">主题</span>
+    <button data-theme="light" class="on" data-i18n="demo.light">浅色</button>
+    <button data-theme="dark" data-i18n="demo.dark">深色</button>
   </div>
   <div class="grp" id="accentSwitch">
-    <span>强调色</span>
-    <button data-accent="tg" class="on">Telegram 蓝</button>
-    <button data-accent="teal">归档青绿</button>
+    <span data-i18n="demo.accent">强调色</span>
+    <button data-accent="tg" class="on" data-i18n="demo.tg">Telegram 蓝</button>
+    <button data-accent="teal" data-i18n="demo.teal">归档青绿</button>
   </div>
-  <span class="note">媒体优先信息架构 · 点击媒体卡可打开查看器</span>
+  <div class="grp" id="langSwitch">
+    <span data-i18n="demo.lang">语言</span>
+    <button data-lang="zh" class="on">中文</button>
+    <button data-lang="en">English</button>
+  </div>
+  <span class="note" data-i18n="demo.note">媒体优先信息架构 · 点击媒体卡可打开查看器</span>
 </div>
 
 <!-- ============ 应用（设备预览容器） ============ -->
@@ -491,14 +497,14 @@ svg{display:block}
   <!-- 导航轨 -->
   <nav class="rail">
     <div class="logo"><svg><use href="#i-send"/></svg></div>
-    <button class="rbtn" data-view="chats" title="会话"><svg><use href="#i-chat"/></svg><span class="nb">3</span></button>
-    <button class="rbtn" data-view="library" title="资源库"><svg><use href="#i-lib"/></svg></button>
-    <button class="rbtn" data-view="downloads" title="下载"><svg><use href="#i-dl"/></svg><span class="nb">2</span></button>
+    <button class="rbtn" data-view="chats" title="会话" data-i18n-title="nav.chats"><svg><use href="#i-chat"/></svg><span class="nb">3</span></button>
+    <button class="rbtn" data-view="library" title="资源库" data-i18n-title="nav.library"><svg><use href="#i-lib"/></svg></button>
+    <button class="rbtn" data-view="downloads" title="下载" data-i18n-title="nav.downloads"><svg><use href="#i-dl"/></svg><span class="nb">2</span></button>
     <div class="rsep"></div>
-    <button class="rbtn" data-view="admin" title="管理"><svg><use href="#i-users"/></svg></button>
+    <button class="rbtn" data-view="admin" title="管理" data-i18n-title="nav.admin"><svg><use href="#i-users"/></svg></button>
     <div class="grow"></div>
-    <button class="rbtn" id="railTheme" title="切换主题"><svg><use href="#i-moon"/></svg></button>
-    <div class="avatar-me" title="我的账号">FL</div>
+    <button class="rbtn" id="railTheme" title="切换主题" data-i18n-title="demo.switchTheme"><svg><use href="#i-moon"/></svg></button>
+    <div class="avatar-me" title="我的账号" data-i18n-title="demo.myAccount">FL</div>
   </nav>
 
   <div class="work">
@@ -508,41 +514,41 @@ svg{display:block}
       <aside class="ctx">
         <div class="ctx-head">
           <div class="ctx-search">
-            <div class="box"><svg><use href="#i-search"/></svg><input placeholder="搜索会话或消息"><button title="新建会话"><svg><use href="#i-plus"/></svg></button></div>
+            <div class="box"><svg><use href="#i-search"/></svg><input placeholder="搜索会话或消息" data-i18n-ph="ph.searchChats"><button title="新建会话"><svg><use href="#i-plus"/></svg></button></div>
           </div>
           <div class="folder-tabs">
-            <button class="on">全部 <b>6</b></button>
-            <button><svg><use href="#i-image"/></svg>媒体群 <b>3</b></button>
-            <button><svg><use href="#i-video"/></svg>影视</button>
-            <button><svg><use href="#i-star"/></svg>收藏</button>
+            <button class="on"><i data-i18n="f.all">全部 </i><b>6</b></button>
+            <button><svg><use href="#i-image"/></svg><i data-i18n="f.media">媒体群 </i><b>3</b></button>
+            <button><svg><use href="#i-video"/></svg><i data-i18n="f.movies">影视</i></button>
+            <button><svg><use href="#i-star"/></svg><i data-i18n="f.fav">收藏</i></button>
           </div>
         </div>
         <div class="ctx-scroll" id="chatList">
-          <div class="ctx-title">置顶会话</div>
+          <div class="ctx-title" data-i18n="h.pinned">置顶会话</div>
           <button class="chat-item on" data-chat="设计素材群">
-            <div class="av a1">设<span class="pin"><svg><use href="#i-pin"/></svg></span></div>
-            <div class="ci-copy"><div class="ci-top"><strong>设计素材共享群</strong><time>12:42</time></div><div class="ci-bot"><svg class="ticks"><use href="#i-ticks"/></svg><small>阿哲：这套图标我打包好了</small><span class="cnt">5</span></div></div>
+            <div class="av a1"><i data-i18n="av.d1">设</i><span class="pin"><svg><use href="#i-pin"/></svg></span></div>
+            <div class="ci-copy"><div class="ci-top"><strong data-i18n="c.d1">设计素材共享群</strong><time>12:42</time></div><div class="ci-bot"><svg class="ticks"><use href="#i-ticks"/></svg><small data-i18n="p.d1">阿哲：这套图标我打包好了</small><span class="cnt">5</span></div></div>
           </button>
           <button class="chat-item" data-chat="影视资源频道">
-            <div class="av a3">影</div>
-            <div class="ci-copy"><div class="ci-top"><strong>影视资源频道</strong><time class="unread">11:20</time></div><div class="ci-bot"><small>新片单已更新 · 12 条</small><span class="cnt">12</span></div></div>
+            <div class="av a3" data-i18n="av.d2">影</div>
+            <div class="ci-copy"><div class="ci-top"><strong data-i18n="c.d2">影视资源频道</strong><time class="unread">11:20</time></div><div class="ci-bot"><small data-i18n="p.d2">新片单已更新 · 12 条</small><span class="cnt">12</span></div></div>
           </button>
-          <div class="ctx-title">最近会话</div>
+          <div class="ctx-title" data-i18n="h.recent">最近会话</div>
           <button class="chat-item" data-chat="Saved Messages">
             <div class="av a5"><svg style="width:20px;height:20px"><use href="#i-bookmark"/></svg></div>
-            <div class="ci-copy"><div class="ci-top"><strong>收藏夹</strong><time>昨天</time></div><div class="ci-bot"><small>你：产品需求草稿 v3</small></div></div>
+            <div class="ci-copy"><div class="ci-top"><strong data-i18n="c.d3">收藏夹</strong><time data-i18n="d.yesterday">昨天</time></div><div class="ci-bot"><small data-i18n="p.d3">你：产品需求草稿 v3</small></div></div>
           </button>
           <button class="chat-item" data-chat="摄影交流">
-            <div class="av a4">摄</div>
-            <div class="ci-copy"><div class="ci-top"><strong>摄影交流小组</strong><time>昨天</time></div><div class="ci-bot"><small>小林：RAW 原片发你了</small><span class="cnt mute">2</span></div></div>
+            <div class="av a4" data-i18n="av.d4">摄</div>
+            <div class="ci-copy"><div class="ci-top"><strong data-i18n="c.d4">摄影交流小组</strong><time data-i18n="d.yesterday">昨天</time></div><div class="ci-bot"><small data-i18n="p.d4">小林：RAW 原片发你了</small><span class="cnt mute">2</span></div></div>
           </button>
           <button class="chat-item" data-chat="产品讨论">
-            <div class="av a2">产</div>
-            <div class="ci-copy"><div class="ci-top"><strong>产品讨论组</strong><time>周二</time></div><div class="ci-bot"><svg class="ticks"><use href="#i-ticks"/></svg><small>你：好的，下周同步</small></div></div>
+            <div class="av a2" data-i18n="av.d5">产</div>
+            <div class="ci-copy"><div class="ci-top"><strong data-i18n="c.d5">产品讨论组</strong><time>周二</time></div><div class="ci-bot"><svg class="ticks"><use href="#i-ticks"/></svg><small data-i18n="p.d5">你：好的，下周同步</small></div></div>
           </button>
           <button class="chat-item" data-chat="文件传输">
-            <div class="av a7">文</div>
-            <div class="ci-copy"><div class="ci-top"><strong>文件传输助手</strong><time>周一</time></div><div class="ci-bot"><small>文档归档 · 3 个文件</small></div></div>
+            <div class="av a7" data-i18n="av.d6">文</div>
+            <div class="ci-copy"><div class="ci-top"><strong data-i18n="c.d6">文件传输助手</strong><time>周一</time></div><div class="ci-bot"><small data-i18n="p.d6">文档归档 · 3 个文件</small></div></div>
           </button>
         </div>
       </aside>
@@ -551,71 +557,71 @@ svg{display:block}
         <header class="chat-head">
           <button class="back" id="chatBack"><svg><use href="#i-back"/></svg></button>
           <button class="who" id="chatWho">
-            <div class="av a1">设</div>
-            <span><h2 id="chatTitle">设计素材共享群</h2><p id="chatSub">1,284 位成员 · 48 人在线</p></span>
+            <div class="av a1" data-i18n="av.d1">设</div>
+            <span><h2 id="chatTitle" data-i18n="c.d1">设计素材共享群</h2><p id="chatSub" data-i18n="c.sub0">1,284 位成员 · 48 人在线</p></span>
           </button>
           <div class="acts">
-            <button class="icon-btn" title="搜索"><svg><use href="#i-search"/></svg></button>
-            <button class="icon-btn" title="通话"><svg><use href="#i-phone"/></svg></button>
-            <button class="icon-btn on" id="infoToggle" title="媒体与文件"><svg><use href="#i-info"/></svg></button>
+            <button class="icon-btn" title="搜索" data-i18n-title="t.search"><svg><use href="#i-search"/></svg></button>
+            <button class="icon-btn" title="通话" data-i18n-title="t.call"><svg><use href="#i-phone"/></svg></button>
+            <button class="icon-btn on" id="infoToggle" title="媒体与文件" data-i18n-title="t.mediaFiles"><svg><use href="#i-info"/></svg></button>
           </div>
         </header>
         <div class="msgs" id="msgs">
-          <div class="date-pill">今天</div>
-          <div class="msg in"><div class="sender">阿哲</div><div class="txt">这套图标我打包好了，对齐了 Telegram 的线性风格，你看下附件</div><div class="meta">12:38</div></div>
+          <div class="date-pill" data-i18n="d.today">今天</div>
+          <div class="msg in"><div class="sender" data-i18n="m.sender1">阿哲</div><div class="txt" data-i18n="m.t1">这套图标我打包好了，对齐了 Telegram 的线性风格，你看下附件</div><div class="meta">12:38</div></div>
           <div class="msg out">
             <div class="media-msg">
               <div class="media-thumb v1"><div class="play"><svg><use href="#i-play"/></svg></div><span class="dur">04:32</span></div>
-              <div class="media-cap"><div class="fc"><b>图标规范讲解.mp4</b><small>视频 · 18.4 MB</small></div><button class="dl done" title="已缓存"><svg><use href="#i-check"/></svg></button></div>
+              <div class="media-cap"><div class="fc"><b>图标规范讲解.mp4</b><small data-i18n="m.v1">视频 · 18.4 MB</small></div><button class="dl done" title="已缓存" data-i18n-title="t.cached"><svg><use href="#i-check"/></svg></button></div>
             </div>
             <div class="meta">12:41<svg><use href="#i-ticks"/></svg></div>
           </div>
           <div class="msg in">
             <div class="media-msg">
               <div class="media-thumb v2"><div class="play"><svg><use href="#i-play"/></svg></div><span class="dur">12:08</span></div>
-              <div class="media-cap"><div class="fc"><b>UI_设计稿_终版.mp4</b><small>视频 · 86.2 MB · 点击缓存到本地</small></div><button class="dl" data-action="cache" title="缓存到资源库"><svg><use href="#i-dl"/></svg></button></div>
+              <div class="media-cap"><div class="fc"><b>UI_设计稿_终版.mp4</b><small data-i18n="m.v2">视频 · 86.2 MB · 点击缓存到本地</small></div><button class="dl" data-action="cache" title="缓存到资源库" data-i18n-title="t.cacheToLib"><svg><use href="#i-dl"/></svg></button></div>
             </div>
             <div class="meta">12:42</div>
           </div>
-          <div class="msg out"><div class="txt">收到，我把大视频加入后台缓存队列了，完成后会自动进资源库。</div><div class="meta">12:43<svg><use href="#i-ticks"/></svg></div></div>
-          <div class="date-pill">昨天</div>
+          <div class="msg out"><div class="txt" data-i18n="m.t2">收到，我把大视频加入后台缓存队列了，完成后会自动进资源库。</div><div class="meta">12:43<svg><use href="#i-ticks"/></svg></div></div>
+          <div class="date-pill" data-i18n="d.yesterday">昨天</div>
           <div class="msg in">
             <div class="media-msg">
-              <div class="media-thumb v4" style="height:110px"><span style="color:#fff;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:5px"><svg style="width:14px;height:14px"><use href="#i-image"/></svg>12 张图片</span></div>
-              <div class="media-cap"><div class="fc"><b>参考图集 · 北欧风</b><small>图片组 · 32.6 MB</small></div><button class="dl done"><svg><use href="#i-check"/></svg></button></div>
+              <div class="media-thumb v4" style="height:110px"><span style="color:#fff;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:5px"><svg style="width:14px;height:14px"><use href="#i-image"/></svg><i data-i18n="m.n12">12 张图片</i></span></div>
+              <div class="media-cap"><div class="fc"><b data-i18n="m.album">参考图集 · 北欧风</b><small data-i18n="m.g1">图片组 · 32.6 MB</small></div><button class="dl done"><svg><use href="#i-check"/></svg></button></div>
             </div>
-            <div class="meta">昨天 20:15</div>
+            <div class="meta"><i data-i18n="m.yt">昨天 20:15</i></div>
           </div>
         </div>
         <form class="composer" id="composer">
-          <button type="button" class="attach" title="附件"><svg><use href="#i-attach"/></svg></button>
-          <div class="field"><textarea id="draft" rows="1" placeholder="输入消息…"></textarea><button type="button" class="em"><svg><use href="#i-smile"/></svg></button></div>
-          <button type="submit" class="send" title="发送"><svg><use href="#i-send"/></svg></button>
+          <button type="button" class="attach" title="附件" data-i18n-title="t.attach"><svg><use href="#i-attach"/></svg></button>
+          <div class="field"><textarea id="draft" rows="1" placeholder="输入消息…" data-i18n-ph="ph.compose">></textarea><button type="button" class="em"><svg><use href="#i-smile"/></svg></button></div>
+          <button type="submit" class="send" title="发送" data-i18n-title="t.send"><svg><use href="#i-send"/></svg></button>
         </form>
       </section>
 
       <aside class="info" id="infoPanel">
         <div class="info-head">
-          <div class="av a1">设</div>
-          <h3>设计素材共享群</h3>
-          <p>1,284 位成员 · 已加入媒体优先索引</p>
+          <div class="av a1" data-i18n="av.d1">设</div>
+          <h3 data-i18n="c.d1">设计素材共享群</h3>
+          <p data-i18n="info.sub">1,284 位成员 · 已加入媒体优先索引</p>
         </div>
         <div class="info-sec">
-          <div class="h">共享媒体 <button data-goto="library">查看全部</button></div>
+          <div class="h"><i data-i18n="h.sharedMedia">共享媒体 </i><button data-goto="library" data-i18n="lib.viewAll">查看全部</button></div>
           <div class="media-grid">
             <div class="m g1"></div><div class="m g2"></div><div class="m g3"></div>
             <div class="m g4"></div><div class="m g5"></div><div class="m g6"></div>
           </div>
         </div>
         <div class="info-sec">
-          <div class="h">文件 <button data-goto="downloads">下载中心</button></div>
-          <div class="file-row"><div class="fi"><svg><use href="#i-video"/></svg></div><div class="fc"><b>UI_设计稿_终版.mp4</b><small>86.2 MB · 缓存中 62%</small></div></div>
+          <div class="h"><i data-i18n="h.files">文件 </i><button data-goto="downloads" data-i18n="dl.center">下载中心</button></div>
+          <div class="file-row"><div class="fi"><svg><use href="#i-video"/></svg></div><div class="fc"><b>UI_设计稿_终版.mp4</b><small data-i18n="f.caching62">86.2 MB · 缓存中 62%</small></div></div>
           <div class="file-row"><div class="fi"><svg><use href="#i-file"/></svg></div><div class="fc"><b>图标源文件.fig</b><small>12.4 MB</small></div></div>
           <div class="file-row"><div class="fi"><svg><use href="#i-image"/></svg></div><div class="fc"><b>参考图集.zip</b><small>32.6 MB</small></div></div>
         </div>
         <div class="info-sec">
-          <div class="h">自动缓存</div>
-          <label style="display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--text-2)">缓存此会话新视频<span class="switch on" data-switch></span></label>
+          <div class="h" data-i18n="h.autocache">自动缓存</div>
+          <label style="display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--text-2)"><i data-i18n="s.cacheNewVideo">缓存此会话新视频</i><span class="switch on" data-switch></span></label>
         </div>
       </aside>
     </div>
@@ -623,36 +629,36 @@ svg{display:block}
     <!-- ========== 资源库视图 ========== -->
     <div class="view" data-view="library" id="view-library" hidden>
       <aside class="ctx">
-        <div class="ctx-head"><div class="ctx-search"><div class="box"><svg><use href="#i-search"/></svg><input placeholder="搜索已归档媒体"></div></div></div>
+        <div class="ctx-head"><div class="ctx-search"><div class="box"><svg><use href="#i-search"/></svg><input placeholder="搜索已归档媒体" data-i18n-ph="ph.searchLib">></div></div></div>
         <div class="ctx-scroll">
           <div class="lib-cat">
-            <button class="on" data-lib="all"><svg><use href="#i-grid"/></svg>全部媒体<span class="n">128</span></button>
-            <button data-lib="video"><svg><use href="#i-video"/></svg>视频<span class="n">42</span></button>
-            <button data-lib="image"><svg><use href="#i-image"/></svg>图片<span class="n">63</span></button>
-            <button data-lib="file"><svg><use href="#i-file"/></svg>文件<span class="n">18</span></button>
-            <button data-lib="link"><svg><use href="#i-link"/></svg>链接<span class="n">5</span></button>
+            <button class="on" data-lib="all"><svg><use href="#i-grid"/></svg><i data-i18n="l.all">全部媒体</i><span class="n">128</span></button>
+            <button data-lib="video"><svg><use href="#i-video"/></svg><i data-i18n="l.video">视频</i><span class="n">42</span></button>
+            <button data-lib="image"><svg><use href="#i-image"/></svg><i data-i18n="l.image">图片</i><span class="n">63</span></button>
+            <button data-lib="file"><svg><use href="#i-file"/></svg><i data-i18n="l.file">文件</i><span class="n">18</span></button>
+            <button data-lib="link"><svg><use href="#i-link"/></svg><i data-i18n="l.link">链接</i><span class="n">5</span></button>
           </div>
         </div>
       </aside>
       <section class="stage">
         <div class="pane">
           <div class="pane-head">
-            <div class="t"><h2>资源库</h2><p>所有手动下载与后台缓存的媒体都归档在这里 · 共 128 项</p></div>
+            <div class="t"><h2 data-i18n="nav.library">资源库</h2><p data-i18n="l.sub">所有手动下载与后台缓存的媒体都归档在这里 · 共 128 项</p></div>
             <div class="tools">
               <div class="seg"><button class="on"><svg style="width:15px;height:15px"><use href="#i-grid"/></svg></button><button><svg style="width:15px;height:15px"><use href="#i-list"/></svg></button></div>
-              <button class="btn sec"><svg><use href="#i-filter"/></svg>筛选</button>
+              <button class="btn sec"><svg><use href="#i-filter"/></svg><i data-i18n="l.filter">筛选</i></button>
             </div>
           </div>
-          <div class="chips"><button class="on">全部</button><button>最近 7 天</button><button>来自会话</button><button>已收藏</button></div>
+          <div class="chips"><button class="on" data-i18n="l.chAll">全部</button><button data-i18n="l.ch7d">最近 7 天</button><button data-i18n="l.chFromChat">来自会话</button><button data-i18n="l.chFav">已收藏</button></div>
           <div class="media-grid-big" id="mediaGrid">
-            <button class="mcard" data-viewer="UI_设计稿_终版.mp4"><div class="thumb t1"><div class="ic-big"><svg><use href="#i-play"/></svg></div><span class="badge">12:08</span></div><div class="body"><b>UI_设计稿_终版.mp4</b><div class="row"><small>设计素材群</small><span class="tag" style="background:var(--succ-a);color:var(--succ)">已缓存</span></div></div></button>
-            <button class="mcard" data-viewer="产品宣传片.mp4"><div class="thumb t2"><div class="ic-big"><svg><use href="#i-play"/></svg></div><span class="badge">08:45</span></div><div class="body"><b>产品宣传片.mp4</b><div class="row"><small>产品讨论组</small><span class="tag" style="background:var(--succ-a);color:var(--succ)">已缓存</span></div></div></button>
-            <button class="mcard" data-viewer="北欧风参考图集"><div class="thumb t3"><div class="ic-big"><svg><use href="#i-image"/></svg></div><span class="badge">12 张</span></div><div class="body"><b>北欧风参考图集</b><div class="row"><small>摄影交流</small></div></div></button>
-            <button class="mcard" data-viewer="品牌手册.pdf"><div class="thumb t4"><div class="ic-big"><svg><use href="#i-file"/></svg></div></div><div class="body"><b>品牌手册.pdf</b><div class="row"><small>文件传输助手</small></div></div></button>
-            <button class="mcard" data-viewer="城市延时摄影.mp4"><div class="thumb t5"><div class="ic-big"><svg><use href="#i-play"/></svg></div><span class="badge">03:20</span></div><div class="body"><b>城市延时摄影.mp4</b><div class="row"><small>影视资源频道</small><span class="tag" style="background:var(--succ-a);color:var(--succ)">已缓存</span></div></div></button>
-            <button class="mcard" data-viewer="色彩规范.png"><div class="thumb t6"><div class="ic-big"><svg><use href="#i-image"/></svg></div></div><div class="body"><b>色彩规范.png</b><div class="row"><small>设计素材群</small></div></div></button>
-            <button class="mcard" data-viewer="用户访谈录音.m4a"><div class="thumb t7"><div class="ic-big"><svg><use href="#i-play"/></svg></div><span class="badge">24:10</span></div><div class="body"><b>用户访谈录音.m4a</b><div class="row"><small>产品讨论组</small></div></div></button>
-            <button class="mcard" data-viewer="自然风光4K.mp4"><div class="thumb t8"><div class="ic-big"><svg><use href="#i-play"/></svg></div><span class="badge">15:36</span></div><div class="body"><b>自然风光4K.mp4</b><div class="row"><small>影视资源频道</small><span class="tag" style="background:var(--succ-a);color:var(--succ)">已缓存</span></div></div></button>
+            <button class="mcard" data-viewer="UI_设计稿_终版.mp4"><div class="thumb t1"><div class="ic-big"><svg><use href="#i-play"/></svg></div><span class="badge">12:08</span></div><div class="body"><b>UI_设计稿_终版.mp4</b><div class="row"><small data-i18n="l.src.d1">设计素材群</small><span class="tag" style="background:var(--succ-a);color:var(--succ)" data-i18n="t.cached">已缓存</span></div></div></button>
+            <button class="mcard" data-viewer="产品宣传片.mp4"><div class="thumb t2"><div class="ic-big"><svg><use href="#i-play"/></svg></div><span class="badge">08:45</span></div><div class="body"><b>产品宣传片.mp4</b><div class="row"><small data-i18n="l.src.d5">产品讨论组</small><span class="tag" style="background:var(--succ-a);color:var(--succ)" data-i18n="t.cached">已缓存</span></div></div></button>
+            <button class="mcard" data-viewer="北欧风参考图集"><div class="thumb t3"><div class="ic-big"><svg><use href="#i-image"/></svg></div><span class="badge" data-i18n="l.n12">12 张</span></div><div class="body"><b data-i18n="l.album">北欧风参考图集</b><div class="row"><small data-i18n="l.src.d4">摄影交流</small></div></div></button>
+            <button class="mcard" data-viewer="品牌手册.pdf"><div class="thumb t4"><div class="ic-big"><svg><use href="#i-file"/></svg></div></div><div class="body"><b>品牌手册.pdf</b><div class="row"><small data-i18n="l.src.d6">文件传输助手</small></div></div></button>
+            <button class="mcard" data-viewer="城市延时摄影.mp4"><div class="thumb t5"><div class="ic-big"><svg><use href="#i-play"/></svg></div><span class="badge">03:20</span></div><div class="body"><b>城市延时摄影.mp4</b><div class="row"><small data-i18n="l.src.d2">影视资源频道</small><span class="tag" style="background:var(--succ-a);color:var(--succ)" data-i18n="t.cached">已缓存</span></div></div></button>
+            <button class="mcard" data-viewer="色彩规范.png"><div class="thumb t6"><div class="ic-big"><svg><use href="#i-image"/></svg></div></div><div class="body"><b>色彩规范.png</b><div class="row"><small data-i18n="l.src.d1">设计素材群</small></div></div></button>
+            <button class="mcard" data-viewer="用户访谈录音.m4a"><div class="thumb t7"><div class="ic-big"><svg><use href="#i-play"/></svg></div><span class="badge">24:10</span></div><div class="body"><b>用户访谈录音.m4a</b><div class="row"><small data-i18n="l.src.d5">产品讨论组</small></div></div></button>
+            <button class="mcard" data-viewer="自然风光4K.mp4"><div class="thumb t8"><div class="ic-big"><svg><use href="#i-play"/></svg></div><span class="badge">15:36</span></div><div class="body"><b>自然风光4K.mp4</b><div class="row"><small data-i18n="l.src.d2">影视资源频道</small><span class="tag" style="background:var(--succ-a);color:var(--succ)" data-i18n="t.cached">已缓存</span></div></div></button>
           </div>
         </div>
       </section>
@@ -661,30 +667,30 @@ svg{display:block}
     <!-- ========== 下载视图（手动 + 缓存统一队列） ========== -->
     <div class="view" data-view="downloads" id="view-downloads" hidden>
       <aside class="ctx">
-        <div class="ctx-head"><div class="ctx-search"><div class="box"><svg><use href="#i-search"/></svg><input placeholder="搜索下载任务"></div></div></div>
+        <div class="ctx-head"><div class="ctx-search"><div class="box"><svg><use href="#i-search"/></svg><input placeholder="搜索下载任务" data-i18n-ph="ph.searchDl">></div></div></div>
         <div class="ctx-scroll"><div class="lib-cat">
-          <button class="on" data-dlf="all"><svg><use href="#i-dl"/></svg>全部任务<span class="n">7</span></button>
-          <button data-dlf="manual"><svg><use href="#i-cloud"/></svg>手动下载<span class="n">4</span></button>
-          <button data-dlf="auto"><svg><use href="#i-refresh"/></svg>自动缓存<span class="n">3</span></button>
-          <div class="sub">统一队列</div>
-          <div class="tag-cloud" style="padding-top:0"><button class="on">按顺序执行</button><button>缓存让位手动</button></div>
+          <button class="on" data-dlf="all"><svg><use href="#i-dl"/></svg><i data-i18n="dl.all">全部任务</i><span class="n">7</span></button>
+          <button data-dlf="manual"><svg><use href="#i-cloud"/></svg><i data-i18n="dl.manualCat">手动下载</i><span class="n">4</span></button>
+          <button data-dlf="auto"><svg><use href="#i-refresh"/></svg><i data-i18n="dl.autoCat">自动缓存</i><span class="n">3</span></button>
+          <div class="sub" data-i18n="dl.unified">统一队列</div>
+          <div class="tag-cloud" style="padding-top:0"><button class="on" data-i18n="dl.inOrder">按顺序执行</button><button data-i18n="dl.cacheYield">缓存让位手动</button></div>
         </div></div>
       </aside>
       <section class="stage">
         <div class="pane">
           <div class="pane-head">
-            <div class="t"><h2>下载中心</h2><p>手动下载与后台缓存合并为同一队列 · 按优先级顺序执行</p></div>
-            <div class="tools"><button class="btn sec"><svg><use href="#i-pause"/></svg>全部暂停</button><button class="btn pri"><svg><use href="#i-refresh"/></svg>全部重试</button></div>
+            <div class="t"><h2 data-i18n="dl.center">下载中心</h2><p data-i18n="dl.sub">手动下载与后台缓存合并为同一队列 · 按优先级顺序执行</p></div>
+            <div class="tools"><button class="btn sec"><svg><use href="#i-pause"/></svg><i data-i18n="dl.pauseAll">全部暂停</i></button><button class="btn pri"><svg><use href="#i-refresh"/></svg><i data-i18n="dl.retryAll">全部重试</i></button></div>
           </div>
-          <div class="chips" id="dlChips"><button class="on" data-st="all">全部 7</button><button data-st="run">进行中 3</button><button data-st="wait">排队 1</button><button data-st="err">失败 1</button><button data-st="done">已完成 2</button></div>
+          <div class="chips" id="dlChips"><button class="on" data-st="all" data-i18n="dl.stAll">全部 7</button><button data-st="run" data-i18n="dl.stRun">进行中 3</button><button data-st="wait" data-i18n="dl.stWait">排队 1</button><button data-st="err" data-i18n="dl.stErr">失败 1</button><button data-st="done" data-i18n="dl.stDone">已完成 2</button></div>
           <div id="taskList">
-            <div class="task" data-src="manual" data-st="run"><div class="ti v"><svg><use href="#i-video"/></svg></div><div class="tc"><div class="l1"><b>UI_设计稿_终版.mp4</b><span class="src">手动</span><span class="status run">下载中 · 62%</span></div><div class="l2"><div class="bar"><i style="width:62%"></i></div><small>53.5 / 86.2 MB · 4.2 MB/s</small></div></div><div class="ta"><button class="icon-btn" title="暂停"><svg><use href="#i-pause"/></svg></button><button class="icon-btn" title="取消"><svg><use href="#i-x"/></svg></button></div></div>
-            <div class="task" data-src="manual" data-st="run"><div class="ti v"><svg><use href="#i-video"/></svg></div><div class="tc"><div class="l1"><b>城市延时摄影.mp4</b><span class="src">手动</span><span class="status run">下载中 · 28%</span></div><div class="l2"><div class="bar"><i style="width:28%"></i></div><small>45 / 160 MB · 6.8 MB/s</small></div></div><div class="ta"><button class="icon-btn" title="暂停"><svg><use href="#i-pause"/></svg></button><button class="icon-btn" title="取消"><svg><use href="#i-x"/></svg></button></div></div>
-            <div class="task" data-src="auto" data-st="run"><div class="ti v"><svg><use href="#i-video"/></svg></div><div class="tc"><div class="l1"><b>修图教程_03.mp4</b><span class="src auto">缓存</span><span class="status run">下载中 · 45%</span></div><div class="l2"><div class="bar"><i style="width:45%"></i></div><small>126 / 280 MB · 5.1 MB/s · 来自 摄影交流</small></div></div><div class="ta"><button class="icon-btn" title="暂停"><svg><use href="#i-pause"/></svg></button><button class="icon-btn" title="取消"><svg><use href="#i-x"/></svg></button></div></div>
-            <div class="task" data-src="manual" data-st="wait"><div class="ti i"><svg><use href="#i-image"/></svg></div><div class="tc"><div class="l1"><b>北欧风参考图集.zip</b><span class="src">手动</span><span class="status wait">排队中</span></div><div class="l2"><div class="bar"><i style="width:0%"></i></div><small>等待前置任务完成</small></div></div><div class="ta"><button class="icon-btn" title="取消"><svg><use href="#i-x"/></svg></button></div></div>
-            <div class="task" data-src="manual" data-st="err"><div class="ti f"><svg><use href="#i-file"/></svg></div><div class="tc"><div class="l1"><b>超大素材包.zip</b><span class="src">手动</span><span class="status err">失败 · 连接中断</span></div><div class="l2"><div class="bar"><i style="width:81%"></i></div><small>已下载 810 MB / 1.0 GB</small></div></div><div class="ta"><button class="icon-btn" title="重试"><svg><use href="#i-refresh"/></svg></button><button class="icon-btn" title="删除"><svg><use href="#i-trash"/></svg></button></div></div>
-            <div class="task" data-src="auto" data-st="done"><div class="ti i" style="background:var(--succ-a);color:var(--succ)"><svg><use href="#i-check"/></svg></div><div class="tc"><div class="l1"><b>纪录片_EP01.mp4</b><span class="src auto">缓存</span><span class="status done">已完成 · 已归档资源库</span></div><div class="l2"><div class="bar done"><i style="width:100%"></i></div><small>1.2 GB · 来自 影视资源频道</small></div></div><div class="ta"><button class="icon-btn" title="打开"><svg><use href="#i-play"/></svg></button><button class="icon-btn" title="删除"><svg><use href="#i-trash"/></svg></button></div></div>
-            <div class="task" data-src="auto" data-st="done"><div class="ti i" style="background:var(--succ-a);color:var(--succ)"><svg><use href="#i-check"/></svg></div><div class="tc"><div class="l1"><b>摄影预设合集.zip</b><span class="src auto">缓存</span><span class="status done">已完成 · 已归档资源库</span></div><div class="l2"><div class="bar done"><i style="width:100%"></i></div><small>86 MB · 来自 摄影交流</small></div></div><div class="ta"><button class="icon-btn" title="打开"><svg><use href="#i-play"/></svg></button><button class="icon-btn" title="删除"><svg><use href="#i-trash"/></svg></button></div></div>
+            <div class="task" data-src="manual" data-st="run"><div class="ti v"><svg><use href="#i-video"/></svg></div><div class="tc"><div class="l1"><b>UI_设计稿_终版.mp4</b><span class="src" data-i18n="dl.manual">手动</span><span class="status run" data-i18n="dl.run62">下载中 · 62%</span></div><div class="l2"><div class="bar"><i style="width:62%"></i></div><small>53.5 / 86.2 MB · 4.2 MB/s</small></div></div><div class="ta"><button class="icon-btn" title="暂停" data-i18n-title="t.pause"><svg><use href="#i-pause"/></svg></button><button class="icon-btn" title="取消" data-i18n-title="t.cancel"><svg><use href="#i-x"/></svg></button></div></div>
+            <div class="task" data-src="manual" data-st="run"><div class="ti v"><svg><use href="#i-video"/></svg></div><div class="tc"><div class="l1"><b>城市延时摄影.mp4</b><span class="src" data-i18n="dl.manual">手动</span><span class="status run" data-i18n="dl.run28">下载中 · 28%</span></div><div class="l2"><div class="bar"><i style="width:28%"></i></div><small>45 / 160 MB · 6.8 MB/s</small></div></div><div class="ta"><button class="icon-btn" title="暂停" data-i18n-title="t.pause"><svg><use href="#i-pause"/></svg></button><button class="icon-btn" title="取消" data-i18n-title="t.cancel"><svg><use href="#i-x"/></svg></button></div></div>
+            <div class="task" data-src="auto" data-st="run"><div class="ti v"><svg><use href="#i-video"/></svg></div><div class="tc"><div class="l1"><b>修图教程_03.mp4</b><span class="src auto" data-i18n="dl.cache">缓存</span><span class="status run" data-i18n="dl.run45">下载中 · 45%</span></div><div class="l2"><div class="bar"><i style="width:45%"></i></div><small data-i18n="dl.fromPh">126 / 280 MB · 5.1 MB/s · 来自 摄影交流</small></div></div><div class="ta"><button class="icon-btn" title="暂停" data-i18n-title="t.pause"><svg><use href="#i-pause"/></svg></button><button class="icon-btn" title="取消" data-i18n-title="t.cancel"><svg><use href="#i-x"/></svg></button></div></div>
+            <div class="task" data-src="manual" data-st="wait"><div class="ti i"><svg><use href="#i-image"/></svg></div><div class="tc"><div class="l1"><b>北欧风参考图集.zip</b><span class="src" data-i18n="dl.manual">手动</span><span class="status wait" data-i18n="dl.queued">排队中</span></div><div class="l2"><div class="bar"><i style="width:0%"></i></div><small data-i18n="dl.waitPrev">等待前置任务完成</small></div></div><div class="ta"><button class="icon-btn" title="取消" data-i18n-title="t.cancel"><svg><use href="#i-x"/></svg></button></div></div>
+            <div class="task" data-src="manual" data-st="err"><div class="ti f"><svg><use href="#i-file"/></svg></div><div class="tc"><div class="l1"><b>超大素材包.zip</b><span class="src" data-i18n="dl.manual">手动</span><span class="status err" data-i18n="dl.errConn">失败 · 连接中断</span></div><div class="l2"><div class="bar"><i style="width:81%"></i></div><small data-i18n="dl.dl810">已下载 810 MB / 1.0 GB</small></div></div><div class="ta"><button class="icon-btn" title="重试" data-i18n-title="t.retry"><svg><use href="#i-refresh"/></svg></button><button class="icon-btn" title="删除" data-i18n-title="t.del"><svg><use href="#i-trash"/></svg></button></div></div>
+            <div class="task" data-src="auto" data-st="done"><div class="ti i" style="background:var(--succ-a);color:var(--succ)"><svg><use href="#i-check"/></svg></div><div class="tc"><div class="l1"><b>纪录片_EP01.mp4</b><span class="src auto" data-i18n="dl.cache">缓存</span><span class="status done" data-i18n="dl.doneArch">已完成 · 已归档资源库</span></div><div class="l2"><div class="bar done"><i style="width:100%"></i></div><small data-i18n="dl.fromMovie">1.2 GB · 来自 影视资源频道</small></div></div><div class="ta"><button class="icon-btn" title="打开" data-i18n-title="t.open"><svg><use href="#i-play"/></svg></button><button class="icon-btn" title="删除" data-i18n-title="t.del"><svg><use href="#i-trash"/></svg></button></div></div>
+            <div class="task" data-src="auto" data-st="done"><div class="ti i" style="background:var(--succ-a);color:var(--succ)"><svg><use href="#i-check"/></svg></div><div class="tc"><div class="l1"><b>摄影预设合集.zip</b><span class="src auto" data-i18n="dl.cache">缓存</span><span class="status done" data-i18n="dl.doneArch">已完成 · 已归档资源库</span></div><div class="l2"><div class="bar done"><i style="width:100%"></i></div><small data-i18n="dl.fromPh2">86 MB · 来自 摄影交流</small></div></div><div class="ta"><button class="icon-btn" title="打开" data-i18n-title="t.open"><svg><use href="#i-play"/></svg></button><button class="icon-btn" title="删除" data-i18n-title="t.del"><svg><use href="#i-trash"/></svg></button></div></div>
           </div>
         </div>
       </section>
@@ -694,29 +700,29 @@ svg{display:block}
     <div class="view" data-view="admin" id="view-admin" hidden>
       <section class="stage">
         <div class="pane">
-          <div class="pane-head"><div class="t"><h2>管理后台</h2><p>账号、外观、隐私与运行诊断</p></div></div>
+          <div class="pane-head"><div class="t"><h2 data-i18n="a.center">管理后台</h2><p data-i18n="a.sub">账号、外观、隐私与运行诊断</p></div></div>
           <div class="admin-grid">
-            <div class="acard"><h3><svg><use href="#i-users"/></svg>账号管理</h3>
-              <div class="acc-row"><div class="av a5">主</div><div class="c"><b>主账号 · @feigram</b><small>原生 MTProto · 在线</small></div><span class="badge" style="background:var(--succ)">正常</span></div>
-              <div class="acc-row"><div class="av a2">备</div><div class="c"><b>备份账号 · @archive</b><small>原生 MTProto · 在线</small></div><span class="badge" style="background:var(--succ)">正常</span></div>
-              <button class="btn gho" style="width:100%;margin-top:12px"><svg><use href="#i-plus"/></svg>添加 Telegram 账号</button>
+            <div class="acard"><h3><svg><use href="#i-users"/></svg><i data-i18n="a.accounts">账号管理</i></h3>
+              <div class="acc-row"><div class="av a5" data-i18n="a.avMain">主</div><div class="c"><b data-i18n="a.mainAcc">主账号 · @feigram</b><small data-i18n="a.nativeOnline">原生 MTProto · 在线</small></div><span class="badge" style="background:var(--succ)" data-i18n="a.ok">正常</span></div>
+              <div class="acc-row"><div class="av a2" data-i18n="a.avBackup">备</div><div class="c"><b data-i18n="a.backupAcc">备份账号 · @archive</b><small data-i18n="a.nativeOnline">原生 MTProto · 在线</small></div><span class="badge" style="background:var(--succ)" data-i18n="a.ok">正常</span></div>
+              <button class="btn gho" style="width:100%;margin-top:12px"><svg><use href="#i-plus"/></svg><i data-i18n="a.addAcc">添加 Telegram 账号</i></button>
             </div>
-            <div class="acard"><h3><svg><use href="#i-sun"/></svg>外观</h3>
-              <label>深色主题<span class="switch" id="adminTheme" data-switch></span></label>
-              <label>强调色<span style="color:var(--brand);font-weight:600">Telegram 蓝</span></label>
-              <label>紧凑模式<span class="switch on" data-switch></span></label>
-              <label>显示媒体预览<span class="switch on" data-switch></span></label>
+            <div class="acard"><h3><svg><use href="#i-sun"/></svg><i data-i18n="a.appearance">外观</i></h3>
+              <label><i data-i18n="a.darkTheme">深色主题</i><span class="switch" id="adminTheme" data-switch></span></label>
+              <label><i data-i18n="a.accentLbl">强调色</i><span style="color:var(--brand);font-weight:600" data-i18n="demo.tg">Telegram 蓝</span></label>
+              <label><i data-i18n="a.compact">紧凑模式</i><span class="switch on" data-switch></span></label>
+              <label><i data-i18n="a.mediaPreview">显示媒体预览</i><span class="switch on" data-switch></span></label>
             </div>
-            <div class="acard"><h3><svg><use href="#i-shield"/></svg>隐私与安全</h3>
-              <label>通知显示消息预览<span class="switch on" data-switch></span></label>
-              <label>聊天中显示媒体预览<span class="switch on" data-switch></span></label>
-              <label>本地应用锁<span class="switch" data-switch></span></label>
+            <div class="acard"><h3><svg><use href="#i-shield"/></svg><i data-i18n="a.privacy">隐私与安全</i></h3>
+              <label><i data-i18n="a.notifPreview">通知显示消息预览</i><span class="switch on" data-switch></span></label>
+              <label><i data-i18n="a.chatPreview">聊天中显示媒体预览</i><span class="switch on" data-switch></span></label>
+              <label><i data-i18n="a.appLock">本地应用锁</i><span class="switch" data-switch></span></label>
             </div>
-            <div class="acard"><h3><svg><use href="#i-gauge"/></svg>运行诊断</h3>
-              <label>MTProto 连接<span style="color:var(--succ)">正常 · 42ms</span></label>
-              <label>下载引擎<span style="color:var(--succ)">运行中</span></label>
-              <label>缓存占用<span>2.4 GB / 20 GB</span></label>
-              <button class="btn sec" style="width:100%;margin-top:12px"><svg><use href="#i-refresh"/></svg>重新检测</button>
+            <div class="acard"><h3><svg><use href="#i-gauge"/></svg><i data-i18n="a.diag">运行诊断</i></h3>
+              <label><i data-i18n="a.mtproto">MTProto 连接</i><span style="color:var(--succ)" data-i18n="a.ok42">正常 · 42ms</span></label>
+              <label><i data-i18n="a.engine">下载引擎</i><span style="color:var(--succ)" data-i18n="a.running">运行中</span></label>
+              <label><i data-i18n="a.cacheUse">缓存占用</i><span>2.4 GB / 20 GB</span></label>
+              <button class="btn sec" style="width:100%;margin-top:12px"><svg><use href="#i-refresh"/></svg><i data-i18n="a.redetect">重新检测</i></button>
             </div>
           </div>
         </div>
@@ -729,10 +735,10 @@ svg{display:block}
   <div class="viewer" id="viewer" hidden>
     <div class="viewer-top">
       <button class="icon-btn" id="viewerClose"><svg><use href="#i-x"/></svg></button>
-      <div class="vt"><b id="viewerTitle">媒体查看器</b><small id="viewerSub">设计素材共享群 · 今天 12:42</small></div>
-      <button class="icon-btn" title="收藏"><svg><use href="#i-star"/></svg></button>
-      <button class="icon-btn" title="下载"><svg><use href="#i-dl"/></svg></button>
-      <button class="icon-btn" title="更多"><svg><use href="#i-more"/></svg></button>
+      <div class="vt"><b id="viewerTitle" data-i18n="v.title">媒体查看器</b><small id="viewerSub" data-i18n="v.sub">设计素材共享群 · 今天 12:42</small></div>
+      <button class="icon-btn" title="收藏" data-i18n-title="t.fav"><svg><use href="#i-star"/></svg></button>
+      <button class="icon-btn" title="下载" data-i18n-title="t.dl"><svg><use href="#i-dl"/></svg></button>
+      <button class="icon-btn" title="更多" data-i18n-title="t.more"><svg><use href="#i-more"/></svg></button>
     </div>
     <div class="viewer-body">
       <div class="viewer-stage">
@@ -745,14 +751,14 @@ svg{display:block}
       </div>
       <aside class="viewer-info">
         <h3 id="infoTitle">UI_设计稿_终版.mp4</h3>
-        <div class="sub">来自「设计素材共享群」</div>
-        <div class="vrow"><span>类型</span><b>视频 · MP4</b></div>
-        <div class="vrow"><span>大小</span><b>86.2 MB</b></div>
-        <div class="vrow"><span>分辨率</span><b>1920 × 1080</b></div>
-        <div class="vrow"><span>归档时间</span><b>今天 12:41</b></div>
-        <div class="vrow"><span>缓存状态</span><b style="color:var(--succ)">已缓存到本地</b></div>
-        <button class="btn pri"><svg><use href="#i-dl"/></svg>下载到本地</button>
-        <button class="btn sec" style="margin-top:8px"><svg><use href="#i-bookmark"/></svg>加入收藏</button>
+        <div class="sub" data-i18n="v.from">来自「设计素材共享群」</div>
+        <div class="vrow"><span data-i18n="v.type">类型</span><b data-i18n="v.mp4">视频 · MP4</b></div>
+        <div class="vrow"><span data-i18n="v.size">大小</span><b>86.2 MB</b></div>
+        <div class="vrow"><span data-i18n="v.res">分辨率</span><b>1920 × 1080</b></div>
+        <div class="vrow"><span data-i18n="v.archived">归档时间</span><b>今天 12:41</b></div>
+        <div class="vrow"><span data-i18n="v.cacheStatus">缓存状态</span><b style="color:var(--succ)" data-i18n="v.cachedLocal">已缓存到本地</b></div>
+        <button class="btn pri"><svg><use href="#i-dl"/></svg><i data-i18n="v.dlLocal">下载到本地</i></button>
+        <button class="btn sec" style="margin-top:8px"><svg><use href="#i-bookmark"/></svg><i data-i18n="v.favAdd">加入收藏</i></button>
       </aside>
     </div>
   </div>
@@ -761,8 +767,140 @@ svg{display:block}
 </div>
 </div>
 
-<div class="toast" id="toast"><svg><use href="#i-check"/></svg><span>操作成功</span></div>
+<div class="toast" id="toast"><svg><use href="#i-check"/></svg><span data-i18n="t.ok">操作成功</span></div>
 
+<script>
+/* ---- 双语 i18n 引擎（与官网联动：?lang= 参数 / postMessage / localStorage） ---- */
+window.PI=(function(){
+  var D={
+    "doc.title":["Feigram 重构预览 V3.0 · Telegram 原生 × 媒体优先","Feigram UI Preview V3.0 · Telegram Native \u00d7 Media First"],
+    "demo.title":["Feigram 重构预览","Feigram UI Preview"],
+    "demo.view":["视图","View"],"demo.device":["设备","Device"],"demo.theme":["主题","Theme"],
+    "demo.accent":["强调色","Accent"],"demo.lang":["语言","Language"],
+    "demo.note":["媒体优先信息架构 · 点击媒体卡可打开查看器","Media-first IA \u00b7 Click any media card to open the viewer"],
+    "nav.chats":["会话","Chats"],"nav.library":["资源库","Library"],"nav.downloads":["下载","Downloads"],"nav.admin":["管理","Admin"],
+    "demo.dauto":["自适应","Auto"],"demo.desktop":["桌面","Desktop"],"demo.tablet":["平板","Tablet"],"demo.mobile":["手机","Mobile"],
+    "demo.light":["浅色","Light"],"demo.dark":["深色","Dark"],
+    "demo.tg":["Telegram 蓝","Telegram Blue"],"demo.teal":["归档青绿","Archive Teal"],
+    "demo.switchTheme":["切换主题","Toggle theme"],"demo.myAccount":["我的账号","My account"],
+    "ph.searchChats":["搜索会话或消息","Search chats or messages"],
+    "f.all":["全部 ","All "],"f.media":["媒体群 ","Media "],"f.movies":["影视","Movies"],"f.fav":["收藏","Favorites"],
+    "h.pinned":["置顶会话","Pinned"],"h.recent":["最近会话","Recent"],
+    "c.d1":["设计素材共享群","Design Assets Group"],"c.d2":["影视资源频道","Movie & TV Channel"],
+    "c.d3":["收藏夹","Saved"],"c.d4":["摄影交流小组","Photography Club"],
+    "c.d5":["产品讨论组","Product Talks"],"c.d6":["文件传输助手","File Transfers"],
+    "c.sub0":["1,284 位成员 · 48 人在线","1,284 members · 48 online"],
+    "p.d1":["阿哲：这套图标我打包好了","Ash: Icon set is packed and ready"],
+    "p.d2":["新片单已更新 · 12 条","New list uploaded · 12 items"],
+    "p.d3":["你：产品需求草稿 v3","You: Product spec draft v3"],
+    "p.d4":["小林：RAW 原片发你了","Lin: RAW files sent to you"],
+    "p.d5":["你：好的，下周同步","You: Sure, sync next week"],
+    "p.d6":["文档归档 · 3 个文件","Documents \u00b7 3 files"],
+    "av.d1":["设","De"],"av.d2":["影","Mo"],"av.d4":["摄","Ph"],"av.d5":["产","Pr"],"av.d6":["文","Fi"],
+    "a.avMain":["主","A"],"a.avBackup":["备","B"],
+    "t.search":["搜索","Search"],"t.call":["通话","Call"],"t.mediaFiles":["媒体与文件","Media & files"],
+    "t.newChat":["新建会话","New chat"],"t.attach":["附件","Attach"],"t.send":["发送","Send"],
+    "t.pause":["暂停","Pause"],"t.cancel":["取消","Cancel"],"t.retry":["重试","Retry"],
+    "t.del":["删除","Delete"],"t.open":["打开","Open"],"t.fav":["收藏","Star"],
+    "t.dl":["下载","Download"],"t.more":["更多","More"],"t.cached":["已缓存","Cached"],
+    "t.cacheToLib":["缓存到资源库","Cache to Library"],"t.justnow":["刚刚","just now"],"t.ok":["操作成功","Done"],
+    "d.today":["今天","Today"],"d.yesterday":["昨天","Yesterday"],"m.yt":["昨天 20:15","Yesterday 20:15"],
+    "m.sender1":["阿哲","Ash"],
+    "m.t1":["这套图标我打包好了，对齐了 Telegram 的线性风格，你看下附件","Icon set is packed, aligned with the Telegram line style \u2014 check the attachment"],
+    "m.t2":["收到，我把大视频加入后台缓存队列了，完成后会自动进资源库。","Got it \u2014 big videos added to the background cache queue; they will land in Library when done."],
+    "m.v1":["视频 · 18.4 MB","Video · 18.4 MB"],
+    "m.v2":["视频 · 86.2 MB · 点击缓存到本地","Video · 86.2 MB · Tap to cache locally"],
+    "m.album":["参考图集 · 北欧风","Reference · Nordic"],
+    "m.g1":["图片组 · 32.6 MB","Photo set · 32.6 MB"],"m.n12":["12 张图片","12 photos"],
+    "ph.compose":["输入消息…","Message…"],
+    "info.sub":["1,284 位成员 · 已加入媒体优先索引","1,284 members · media-first index enabled"],
+    "h.sharedMedia":["共享媒体 ","Shared media "],"lib.viewAll":["查看全部","View all"],
+    "h.files":["文件 ","Files "],"dl.center":["下载中心","Download Center"],
+    "f.caching62":["86.2 MB · 缓存中 62%","86.2 MB · caching 62%"],
+    "h.autocache":["自动缓存","Auto cache"],"s.cacheNewVideo":["缓存此会话新视频","Cache new videos in this chat"],
+    "ph.searchLib":["搜索已归档媒体","Search archived media"],
+    "l.all":["全部媒体","All media"],"l.video":["视频","Videos"],"l.image":["图片","Photos"],
+    "l.file":["文件","Files"],"l.link":["链接","Links"],
+    "l.sub":["所有手动下载与后台缓存的媒体都归档在这里 · 共 128 项","All manually downloaded and background-cached media lives here · 128 items"],
+    "l.filter":["筛选","Filter"],
+    "l.chAll":["全部","All"],"l.ch7d":["最近 7 天","Last 7 days"],"l.chFromChat":["来自会话","From chats"],"l.chFav":["已收藏","Starred"],
+    "l.album":["北欧风参考图集","Nordic Reference Set"],"l.n12":["12 张","12"],
+    "l.src.d1":["设计素材群","Design Group"],"l.src.d2":["影视资源频道","Movie Channel"],
+    "l.src.d4":["摄影交流","Photo Club"],"l.src.d5":["产品讨论组","Product Talks"],"l.src.d6":["文件传输助手","File Transfers"],
+    "ph.searchDl":["搜索下载任务","Search tasks"],
+    "dl.all":["全部任务","All tasks"],"dl.manualCat":["手动下载","Manual"],"dl.autoCat":["自动缓存","Auto cache"],
+    "dl.unified":["统一队列","Unified queue"],
+    "dl.inOrder":["按顺序执行","Run in order"],"dl.cacheYield":["缓存让位手动","Cache yields to manual"],
+    "dl.sub":["手动下载与后台缓存合并为同一队列 · 按优先级顺序执行","Manual downloads and background cache share one priority queue"],
+    "dl.pauseAll":["全部暂停","Pause all"],"dl.retryAll":["全部重试","Retry all"],
+    "dl.stAll":["全部 7","All 7"],"dl.stRun":["进行中 3","Running 3"],"dl.stWait":["排队 1","Queued 1"],
+    "dl.stErr":["失败 1","Failed 1"],"dl.stDone":["已完成 2","Done 2"],
+    "dl.manual":["手动","Manual"],"dl.cache":["缓存","Cache"],
+    "dl.run62":["下载中 · 62%","Downloading · 62%"],"dl.run28":["下载中 · 28%","Downloading · 28%"],"dl.run45":["下载中 · 45%","Downloading · 45%"],
+    "dl.queued":["排队中","Queued"],"dl.errConn":["失败 · 连接中断","Failed · connection lost"],
+    "dl.doneArch":["已完成 · 已归档资源库","Done · archived to Library"],
+    "dl.waitPrev":["等待前置任务完成","Waiting for earlier tasks"],
+    "dl.dl810":["已下载 810 MB / 1.0 GB","810 MB / 1.0 GB downloaded"],
+    "dl.fromPh":["126 / 280 MB · 5.1 MB/s · 来自 摄影交流","126 / 280 MB · 5.1 MB/s · from Photography Club"],
+    "dl.fromMovie":["1.2 GB · 来自 影视资源频道","1.2 GB · from Movie & TV Channel"],
+    "dl.fromPh2":["86 MB · 来自 摄影交流","86 MB · from Photography Club"],
+    "a.center":["管理后台","Admin"],"a.sub":["账号、外观、隐私与运行诊断","Accounts, appearance, privacy and diagnostics"],
+    "a.accounts":["账号管理","Accounts"],"a.appearance":["外观","Appearance"],
+    "a.privacy":["隐私与安全","Privacy & Security"],"a.diag":["运行诊断","Diagnostics"],
+    "a.mainAcc":["主账号 · @feigram","Main · @feigram"],"a.backupAcc":["备份账号 · @archive","Backup · @archive"],
+    "a.nativeOnline":["原生 MTProto · 在线","Native MTProto · online"],
+    "a.ok":["正常","OK"],"a.ok42":["正常 · 42ms","OK · 42ms"],"a.running":["运行中","Running"],
+    "a.addAcc":["添加 Telegram 账号","Add Telegram account"],
+    "a.darkTheme":["深色主题","Dark theme"],"a.accentLbl":["强调色","Accent"],
+    "a.compact":["紧凑模式","Compact mode"],"a.mediaPreview":["显示媒体预览","Show media previews"],
+    "a.notifPreview":["通知显示消息预览","Message preview in notifications"],
+    "a.chatPreview":["聊天中显示媒体预览","Media previews in chats"],"a.appLock":["本地应用锁","Local app lock"],
+    "a.mtproto":["MTProto 连接","MTProto connection"],"a.engine":["下载引擎","Download engine"],"a.cacheUse":["缓存占用","Cache usage"],
+    "a.redetect":["重新检测","Re-run checks"],
+    "v.title":["媒体查看器","Media Viewer"],"v.media":["媒体","Media"],
+    "v.sub":["设计素材共享群 · 今天 12:42","Design Assets Group · Today 12:42"],
+    "v.from":["来自「设计素材共享群」","From Design Assets Group"],
+    "v.type":["类型","Type"],"v.size":["大小","Size"],"v.res":["分辨率","Resolution"],
+    "v.archived":["归档时间","Archived"],"v.cacheStatus":["缓存状态","Cache status"],
+    "v.mp4":["视频 · MP4","Video · MP4"],"v.cachedLocal":["已缓存到本地","Cached to local disk"],
+    "v.dlLocal":["下载到本地","Download to local"],"v.favAdd":["加入收藏","Add to favorites"],
+    "toast.device":["设备预览：","Device preview: "],"toast.accent":["已切换为","Switched to "],
+    "toast.cached":["已加入后台缓存队列","Added to background cache queue"],
+    "toast.filter":["已筛选：","Filtered: "],"toast.dlLocal":["已开始下载到本地","Download to local started"]
+  };
+  var qs=null;
+  try{ qs=new URLSearchParams(location.search).get("lang"); }catch(e){}
+  var lang=(qs==="en"||qs==="zh")?qs:
+    (function(){try{var v=localStorage.getItem("feigram.preview.lang");if(v==="en"||v==="zh")return v}catch(e){}
+    return (navigator.language||"zh").toLowerCase().indexOf("zh")===0?"zh":"en"})();
+  function idx(){return lang==="zh"?0:1}
+  function t(k){var v=D[k];return v?v[idx()]:""}
+  function apply(){
+    document.documentElement.lang=lang==="zh"?"zh-CN":"en";
+    document.title=t("doc.title");
+    document.querySelectorAll("[data-i18n]").forEach(function(el){var v=D[el.getAttribute("data-i18n")];if(v)el.innerHTML=v[idx()]});
+    document.querySelectorAll("[data-i18n-ph]").forEach(function(el){var v=D[el.getAttribute("data-i18n-ph")];if(v)el.setAttribute("placeholder",v[idx()])});
+    document.querySelectorAll("[data-i18n-title]").forEach(function(el){var v=D[el.getAttribute("data-i18n-title")];if(v)el.setAttribute("title",v[idx()])});
+    document.querySelectorAll("#langSwitch button").forEach(function(b){b.classList.toggle("on",b.dataset.lang===lang)});
+    if(window.__lastChat&&window.__chatInfo){var info=window.__chatInfo[window.__lastChat];
+      if(info){document.querySelector("#chatTitle").textContent=info.title[lang];document.querySelector("#chatSub").textContent=info.sub[lang]}}
+  }
+  document.querySelectorAll("#langSwitch button").forEach(function(b){b.addEventListener("click",function(){
+    lang=b.dataset.lang;
+    try{localStorage.setItem("feigram.preview.lang",lang)}catch(e){}
+    apply();
+  })});
+  window.addEventListener("message",function(ev){
+    if(ev&&ev.data&&ev.data.type==="feigram-preview-lang"&&(ev.data.lang==="zh"||ev.data.lang==="en")){
+      lang=ev.data.lang;
+      try{localStorage.setItem("feigram.preview.lang",lang)}catch(e){}
+      apply();
+    }
+  });
+  apply();
+  return {get lang(){return lang},t:t,apply:apply};
+})();
+</script>
 <script>
 (function(){
   const $=function(s,r){return (r||document).querySelector(s)};
@@ -784,12 +922,12 @@ svg{display:block}
   $$('[data-goto]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.goto)));
 
   /* ---- 设备预览切换（容器宽度驱动布局） ---- */
-  const deviceLabels={auto:"自适应（跟随窗口）",desktop:"桌面 PC",tablet:"平板",mobile:"手机"};
+  const deviceLabels={auto:{zh:"自适应（跟随窗口）",en:"Auto (follows window)"},desktop:{zh:"桌面 PC",en:"Desktop PC"},tablet:{zh:"平板",en:"Tablet"},mobile:{zh:"手机",en:"Mobile"}};
   $$('#deviceSwitch button').forEach(b=>b.addEventListener('click',()=>{
     const d=b.dataset.device;
     $('.stage-wrap').dataset.device=d;
     $$('#deviceSwitch button').forEach(x=>x.classList.toggle('on',x===b));
-    toast('设备预览：'+deviceLabels[d]);
+    toast(PI.t('toast.device')+deviceLabels[d][PI.lang]);
   }));
 
   /* ---- 主题切换 ---- */
@@ -806,23 +944,23 @@ svg{display:block}
   $$('#accentSwitch button').forEach(b=>b.addEventListener('click',()=>{
     root.dataset.accent=b.dataset.accent;
     $$('#accentSwitch button').forEach(x=>x.classList.toggle('on',x===b));
-    toast('已切换为'+(b.dataset.accent==='tg'?'Telegram 蓝':'归档青绿'));
+    toast(PI.t('toast.accent')+(b.dataset.accent==='tg'?PI.t('demo.tg'):PI.t('demo.teal')));
   }));
 
   /* ---- 会话切换 ---- */
-  const chatInfo={
-    '设计素材群':{title:'设计素材共享群',sub:'1,284 位成员 · 48 人在线',av:'设',cls:'a1'},
-    '影视资源频道':{title:'影视资源频道',sub:'频道 · 8.6 万订阅者',av:'影',cls:'a3'},
-    'Saved Messages':{title:'收藏夹',sub:'仅你可见 · 云端同步',av:'bookmark',cls:'a5'},
-    '摄影交流':{title:'摄影交流小组',sub:'326 位成员 · 22 人在线',av:'摄',cls:'a4'},
-    '产品讨论':{title:'产品讨论组',sub:'18 位成员',av:'产',cls:'a2'},
-    '文件传输':{title:'文件传输助手',sub:'私人聊天',av:'文',cls:'a7'}
+  const chatInfo=window.__chatInfo={
+    '设计素材群':{title:{zh:'设计素材共享群',en:'Design Assets Group'},sub:{zh:'1,284 位成员 · 48 人在线',en:'1,284 members · 48 online'},av:'设',cls:'a1'},
+    '影视资源频道':{title:{zh:'影视资源频道',en:'Movie & TV Channel'},sub:{zh:'频道 · 8.6 万订阅者',en:'Channel · 86K subscribers'},av:'影',cls:'a3'},
+    'Saved Messages':{title:{zh:'收藏夹',en:'Saved'},sub:{zh:'仅你可见 · 云端同步',en:'Only you · synced to cloud'},av:'bookmark',cls:'a5'},
+    '摄影交流':{title:{zh:'摄影交流小组',en:'Photography Club'},sub:{zh:'326 位成员 · 22 人在线',en:'326 members · 22 online'},av:'摄',cls:'a4'},
+    '产品讨论':{title:{zh:'产品讨论组',en:'Product Talks'},sub:{zh:'18 位成员',en:'18 members'},av:'产',cls:'a2'},
+    '文件传输':{title:{zh:'文件传输助手',en:'File Transfers'},sub:{zh:'私人聊天',en:'Private chat'},av:'文',cls:'a7'}
   };
   $$('#chatList .chat-item').forEach(item=>item.addEventListener('click',()=>{
     $$('#chatList .chat-item').forEach(x=>x.classList.remove('on'));
     item.classList.add('on');
     const key=item.dataset.chat,info=chatInfo[key];
-    $('#chatTitle').textContent=info.title;$('#chatSub').textContent=info.sub;
+    window.__lastChat=key;$('#chatTitle').textContent=info.title[PI.lang];$('#chatSub').textContent=info.sub[PI.lang];
     const who=$('#chatWho .av');who.className='av '+info.cls;
     who.innerHTML=info.av==='bookmark'?'<svg style="width:20px;height:20px"><use href="#i-bookmark"/></svg>':info.av;
     $('#view-chats').classList.add('chat-open');
@@ -836,7 +974,7 @@ svg{display:block}
   $('#composer').addEventListener('submit',function(e){
     e.preventDefault();const v=$('#draft').value.trim();if(!v)return;
     const div=document.createElement('div');div.className='msg out';
-    div.innerHTML='<div class="txt"></div><div class="meta">刚刚<svg><use href="#i-ticks"/></svg></div>';
+    div.innerHTML='<div class="txt"></div><div class="meta">'+PI.t('t.justnow')+'<svg><use href="#i-ticks"/></svg></div>';
     $('.txt',div).textContent=v;
     $('#msgs').appendChild(div);$('#draft').value='';$('#msgs').scrollTop=$('#msgs').scrollHeight;
   });
@@ -844,13 +982,13 @@ svg{display:block}
 
   /* ---- 缓存媒体按钮 ---- */
   $$('[data-action="cache"]').forEach(b=>b.addEventListener('click',()=>{
-    b.classList.add('done');b.innerHTML='<svg><use href="#i-check"/></svg>';toast('已加入后台缓存队列');
+    b.classList.add('done');b.innerHTML='<svg><use href="#i-check"/></svg>';toast(PI.t('toast.cached'));
   }));
 
   /* ---- 资源库分类 / 标签 ---- */
   $$('[data-lib]').forEach(b=>b.addEventListener('click',()=>{
     $$('[data-lib]').forEach(x=>x.classList.remove('on'));b.classList.add('on');
-    toast('已筛选：'+b.textContent.trim().replace(/\d+$/,'').trim());
+    toast(PI.t('toast.filter')+b.textContent.trim().replace(/\d+$/,'').trim());
   }));
   $$('.tag-cloud button').forEach(b=>b.addEventListener('click',()=>{
     b.parentNode.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
@@ -878,14 +1016,14 @@ svg{display:block}
 
   /* ---- 媒体查看器 ---- */
   function openViewer(title){
-    $('#viewerTitle').textContent=title||'媒体查看器';
-    $('#infoTitle').textContent=title||'媒体';
+    $('#viewerTitle').textContent=title||PI.t('v.title');
+    $('#infoTitle').textContent=title||PI.t('v.media');
     $('#viewer').hidden=false;
   }
   $$('[data-viewer]').forEach(c=>c.addEventListener('click',()=>openViewer(c.dataset.viewer)));
   function closeViewer(){$('#viewer').hidden=true}
   $('#viewerClose').addEventListener('click',closeViewer);
-  $$('.viewer-top .icon-btn[title="下载"]').forEach(b=>b.addEventListener('click',()=>toast('已开始下载到本地')));
+  $$('.viewer-top .icon-btn[title="下载"]').forEach(b=>b.addEventListener('click',()=>toast(PI.t('toast.dlLocal'))));
 
   /* ---- 开关 ---- */
   $$('[data-switch]').forEach(s=>s.addEventListener('click',()=>{

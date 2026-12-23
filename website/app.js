@@ -207,6 +207,25 @@
     var toggle = document.getElementById("langToggle");
     if (toggle) toggle.textContent = lang === "zh" ? "EN" : "中文";
     try { localStorage.setItem("feigram.site.lang", lang); } catch (e) {}
+    syncPreviewLang(lang);
+  }
+
+  // 2.6.73：界面预览双语联动——iframe 未加载完时带 ?lang= 参数加载，
+  // 已加载则 postMessage 实时切换（不重载、不丢原型状态）；
+  // 「新窗口打开」链接同步带上 ?lang= 参数。
+  var previewLoaded = false;
+  var previewFrame = document.querySelector(".browser iframe");
+  if (previewFrame) previewFrame.addEventListener("load", function () { previewLoaded = true; });
+  function syncPreviewLang(lang) {
+    if (previewFrame && !previewLoaded) {
+      previewFrame.setAttribute("src", "./preview.html?lang=" + lang);
+    } else if (previewFrame && previewFrame.contentWindow) {
+      try { previewFrame.contentWindow.postMessage({ type: "feigram-preview-lang", lang: lang }, "*"); } catch (e) {}
+    }
+    var links = document.querySelectorAll('a[href="./preview.html"], a[href^="./preview.html?"]');
+    for (var i = 0; i < links.length; i++) {
+      links[i].setAttribute("href", "./preview.html?lang=" + lang);
+    }
   }
 
   function applyTheme(theme) {
