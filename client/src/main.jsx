@@ -37,6 +37,7 @@ import {
   LocateFixed
 } from "lucide-react";
 import { api, appLogin, getToken, setToken as saveToken } from "./api";
+import { t, getLang, setLang, useLangSync } from "./i18n";
 import { cachedChats, cachedMessages, cachedChatDetails, saveChats, saveMessages, saveChatDetails } from "./chatCache";
 import { QueuedImage } from "./mediaQueue.jsx";
 import { prefetchThumbnailBlob, releaseThumbnailLease, useCachedThumbnail } from "./thumbnailCache";
@@ -100,9 +101,9 @@ function chatDayLabel(value) {
   const key = chatDayKey(value);
   const todayKey = chatDayKey(now);
   const yesterdayKey = chatDayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
-  if (key === todayKey) return "今天";
-  if (key === yesterdayKey) return "昨天";
-  if (now - date < 7 * 86400e3) return ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][date.getDay()];
+  if (key === todayKey) return t("今天");
+  if (key === yesterdayKey) return t("昨天");
+  if (now - date < 7 * 86400e3) return [t("周日"), t("周一"), t("周二"), t("周三"), t("周四"), t("周五"), t("周六")][date.getDay()];
   return FMT_MD.format(date);
 }
 
@@ -167,14 +168,14 @@ function mergeDownloads(items) {
    规则：按中文冒号切分，保留**含中文**的前缀段；首个纯英文段起全部丢弃（原始文本保留在
    title 里供悬停排查）。整条都是英文技术链时按关键词映射成中文结论。 */
 const ERROR_KEYWORD_MAP = [
-  [/transient failure|将自动重试|自动续传/i, "网络波动，稍后自动重试"],
-  [/connection dead|waitsession|engine (was |forcibly )?closed|context canceled/i, "连接已中断，稍后自动重试"],
-  [/connection refused|reset by peer|broken pipe|closed network connection/i, "网络连接被重置，稍后自动重试"],
-  [/timeout|timed out|deadline exceeded/i, "网络超时，稍后自动重试"],
-  [/no such host|dial tcp|no route to host|network is unreachable/i, "无法连接 Telegram 服务器"],
-  [/retry limit/i, "连接重试次数用尽，稍后自动重试"],
-  [/file_reference|FILE_REFERENCE/i, "媒体引用已过期，将自动刷新后重试"],
-  [/flood/i, "触发 Telegram 限流，按提示等待后自动重试"]
+  [/transient failure|将自动重试|自动续传/i, t("网络波动，稍后自动重试")],
+  [/connection dead|waitsession|engine (was |forcibly )?closed|context canceled/i, t("连接已中断，稍后自动重试")],
+  [/connection refused|reset by peer|broken pipe|closed network connection/i, t("网络连接被重置，稍后自动重试")],
+  [/timeout|timed out|deadline exceeded/i, t("网络超时，稍后自动重试")],
+  [/no such host|dial tcp|no route to host|network is unreachable/i, t("无法连接 Telegram 服务器")],
+  [/retry limit/i, t("连接重试次数用尽，稍后自动重试")],
+  [/file_reference|FILE_REFERENCE/i, t("媒体引用已过期，将自动刷新后重试")],
+  [/flood/i, t("触发 Telegram 限流，按提示等待后自动重试")]
 ];
 
 function friendlyTaskError(raw, status = "") {
@@ -201,7 +202,7 @@ function friendlyTaskError(raw, status = "") {
   // （2026-09-26 实测：下载 1.0GB/1.6GB 断流终态失败，卡片却显示「稍后自动重试」，
   // 用户无从判断要不要手动处理）。终态一律改写为明确的恢复路径。
   if (status === "error" && /稍后自动重试/.test(label)) {
-    label = label.replace(/\s*稍后自动重试\s*$/, "。已停止自动重试，点「开始」可从断点续传");
+    label = label.replace(/\s*稍后自动重试\s*$/, t("。已停止自动重试，点「开始」可从断点续传"));
   }
   return label;
 }
@@ -398,22 +399,22 @@ function ExternalLinkDialog({ url, onClose, onNotify }) {
         document.execCommand("copy");
         helper.remove();
       }
-      onNotify("链接已复制到剪贴板");
+      onNotify(t("链接已复制到剪贴板"));
       onClose();
     } catch {
-      onNotify("复制失败，请手动选择链接文本复制");
+      onNotify(t("复制失败，请手动选择链接文本复制"));
     }
   };
   return (
-    <div className="lightbox external-link-dialog" role="dialog" aria-modal="true" aria-label="外部链接" onClick={onClose}>
+    <div className="lightbox external-link-dialog" role="dialog" aria-modal="true" aria-label={t("外部链接")} onClick={onClose}>
       <div className="external-link-card" onClick={(event) => event.stopPropagation()}>
         <span className="external-link-badge"><ExternalLink size={18} /></span>
-        <h3>外部链接</h3>
-        <p>该链接指向应用之外的网页，为避免被系统拦截，Feigram 不会自动跳转浏览器。</p>
+        <h3>{t("外部链接")}</h3>
+        <p>{t("该链接指向应用之外的网页，为避免被系统拦截，Feigram 不会自动跳转浏览器。")}</p>
         <code className="external-link-url">{url}</code>
         <div className="external-link-actions">
-          <button type="button" className="external-link-btn" onClick={onClose}>取消</button>
-          <button type="button" className="external-link-btn primary" onClick={copyLink}><Copy size={15} />复制链接</button>
+          <button type="button" className="external-link-btn" onClick={onClose}>{t("取消")}</button>
+          <button type="button" className="external-link-btn primary" onClick={copyLink}><Copy size={15} />{t("复制链接")}</button>
         </div>
       </div>
     </div>
@@ -432,8 +433,8 @@ function Lightbox({ src, label = "", onClose }) {
   }, [onClose]);
   useEffect(() => { setLoaded(false); }, [src]);
   return (
-    <div className="lightbox" role="dialog" aria-modal="true" aria-label={label || "图片查看"} onClick={onClose}>
-      <button type="button" className="lightbox-close" onClick={onClose} title="关闭 (Esc)"><X size={18} /></button>
+    <div className="lightbox" role="dialog" aria-modal="true" aria-label={label || t("图片查看")} onClick={onClose}>
+      <button type="button" className="lightbox-close" onClick={onClose} title={t("关闭 (Esc)")}><X size={18} /></button>
       {!loaded && <span className="lightbox-spinner" aria-hidden="true"><span className="button-spinner" /></span>}
       <img src={src} alt={label || ""} onClick={(event) => event.stopPropagation()} onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />
     </div>
@@ -452,7 +453,7 @@ function ImageMediaPreview({ accountId, chatId, messageId, href, label = "", com
       type="button"
       className={cx("media-preview image-preview", compact && "compact-media")}
       onClick={(event) => { event.stopPropagation(); onView?.({ src: href, label }); }}
-      title={label || "查看图片"}
+      title={label || t("查看图片")}
     >
       {cachedUrl ? <img src={cachedUrl} alt="" decoding="async" /> : <QueuedImage
         src={thumbFailed ? mediaUrl(accountId, chatId, messageId, true) : thumbnailMediaUrl(accountId, chatId, messageId)}
@@ -484,9 +485,9 @@ function MessageMedia({ accountId, chatId, message, compact = false, onCache, ta
   const previewUrl = mediaUrl(accountId, chatId, message.id, true);
   const thumbUrl = thumbnailMediaUrl(accountId, chatId, message.id);
   const downloadUrl = mediaUrl(accountId, chatId, message.id);
-  const label = media.fileName || media.mimeType || "下载媒体";
+  const label = media.fileName || media.mimeType || t("下载媒体");
   const cacheStatus = task?.status || localStatus;
-  const cacheLabel = cacheStatus === "completed" ? "已缓存" : cacheStatus === "downloading" ? "下载中" : cacheStatus === "queued" ? "排队中" : cacheStatus === "cancelled" ? "继续缓存" : "缓存";
+  const cacheLabel = cacheStatus === "completed" ? t("已缓存") : cacheStatus === "downloading" ? t("下载中") : cacheStatus === "queued" ? t("排队中") : cacheStatus === "cancelled" ? t("继续缓存") : t("缓存");
   if (media.kind === "image") {
     return (
       <ImageMediaPreview accountId={accountId} chatId={chatId} messageId={message.id} href={previewUrl} label={label} compact={compact} onView={onViewImage} />
@@ -513,18 +514,18 @@ function MessageMedia({ accountId, chatId, message, compact = false, onCache, ta
                 setLocalStatus("");
               }
             }}
-            title={cacheStatus === "completed" ? "已缓存到下载目录" : "缓存视频到下载列表"}
+            title={cacheStatus === "completed" ? t("已缓存到下载目录") : t("缓存视频到下载列表")}
           >
             <Download size={14} />{cacheLabel}
           </button>
           {!active && !failed && playerMode !== "local" ? <button className="video-load-button" type="button" onClick={() => setActive(true)}>
             <QueuedImage src={thumbUrl} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} onLoad={() => prefetchThumbnailBlob(accountId, chatId, message.id, thumbUrl)} />
-            <span><Play size={18} />点击播放视频</span>
+            <span><Play size={18} />{t("点击播放视频")}</span>
             {!!media.duration && <b>{formatDuration(media.duration)}</b>}
           </button> : null}
           {active && !failed && playerMode !== "local" ? <FeigramVideo src={previewUrl} onError={() => setFailed(true)} /> : null}
-          {playerMode === "local" ? <a className="video-load-button local-player-link" href={downloadUrl}>下载后用本地播放器打开</a> : null}
-          {failed ? <div className="video-fallback">当前视频编码无法直接在线播放，请先缓存后下载到本地播放。</div> : null}
+          {playerMode === "local" ? <a className="video-load-button local-player-link" href={downloadUrl}>{t("下载后用本地播放器打开")}</a> : null}
+          {failed ? <div className="video-fallback">{t("当前视频编码无法直接在线播放，请先缓存后下载到本地播放。")}</div> : null}
         </div>
       </div>
     );
@@ -553,7 +554,7 @@ function buildMessageItems(messages) {
 /* 2.6.60（借鉴 Telegram Web A 的 Teact 记忆化）：React.memo 包裹消息气泡 +
    全部回调经 useCallback 稳定 + 下载任务经 ref 读取。此前输入框每敲一个字、
    下载进度每 3 秒轮询一次都会让整条消息流（数百个气泡 + 链接正则解析）全量重渲染。 */
-const MessageBubble = React.memo(function MessageBubble({ item, accountId, chatId, showSender, showMedia, playerMode, onOpenLink, onInlineButton, onCacheMedia, onViewImage, getTask, highlighted = false, dataMids = "" }) {
+const MessageBubble = React.memo(function MessageBubble({ item, accountId, chatId, showSender, showMedia, playerMode, onOpenLink, onInlineButton, onCacheMedia, onViewImage, getTask, highlighted = false, dataMids = "", lang = "" }) {
   const messages = item.type === "group" ? item.messages : [item.message];
   const first = messages[0];
   const caption = messages.find((message) => message.text) || first;
@@ -573,7 +574,7 @@ const MessageBubble = React.memo(function MessageBubble({ item, accountId, chatI
         {!!caption.buttons?.length && <div className="inline-buttons">
           {caption.buttons.map((row, rowIndex) => <div className="inline-button-row" key={`${caption.id}-row-${rowIndex}`}>
             {row.map((button, buttonIndex) => <button type="button" key={`${button.text}-${buttonIndex}`} onClick={() => onInlineButton(caption, button)} disabled={button.type === "unsupported"}>
-              {button.text || "按钮"}
+              {button.text || t("按钮")}
             </button>)}
           </div>)}
         </div>}
@@ -618,7 +619,7 @@ function AuthGate({ onReady }) {
     }
   }
 
-  if (mode === "checking") return <main className="auth-page"><div className="auth-panel">加载中</div></main>;
+  if (mode === "checking") return <main className="auth-page"><div className="auth-panel">{t("加载中")}</div></main>;
 
   return (
     <main className="auth-page">
@@ -627,13 +628,13 @@ function AuthGate({ onReady }) {
           <div className="brand-mark"><MessageSquare size={24} /></div>
           <div>
             <h1>Feigram</h1>
-            <p>{mode === "bootstrap" ? "创建第一个管理员" : "公开版登录"}</p>
+            <p>{mode === "bootstrap" ? t("创建第一个管理员") : t("公开版登录")}</p>
           </div>
         </div>
-        <label><span>飞牛账户</span><input autoFocus autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required /></label>
-        <label><span>密码</span><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} autoComplete="current-password" required /></label>
+        <label><span>{t("飞牛账户")}</span><input autoFocus autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required /></label>
+        <label><span>{t("密码")}</span><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} autoComplete="current-password" required /></label>
         {error && <p className="error">{error}</p>}
-        <button className="primary" disabled={busy}><Shield size={18} />{busy ? "处理中" : mode === "bootstrap" ? "创建管理员" : "登录"}</button>
+        <button className="primary" disabled={busy}><Shield size={18} />{busy ? t("处理中") : mode === "bootstrap" ? t("创建管理员") : t("登录")}</button>
       </form>
     </main>
   );
@@ -653,15 +654,15 @@ function AccountLogin({ socket, onDone, legalNotice }) {
   function call(event, payload) {
     return new Promise((resolve, reject) => {
       if (!socket?.connected) {
-        reject(new Error("实时连接未建立，请刷新页面后重试"));
+        reject(new Error(t("实时连接未建立，请刷新页面后重试")));
         return;
       }
       socket.timeout(20000).emit(event, payload, (err, reply) => {
         if (err) {
-          reject(new Error("请求超时，请检查 Telegram API 配置、网络或稍后重试"));
+          reject(new Error(t("请求超时，请检查 Telegram API 配置、网络或稍后重试")));
           return;
         }
-        reply?.ok ? resolve(reply.data) : reject(new Error(reply?.error || "操作失败"));
+        reply?.ok ? resolve(reply.data) : reject(new Error(reply?.error || t("操作失败")));
       });
     });
   }
@@ -714,26 +715,26 @@ function AccountLogin({ socket, onDone, legalNotice }) {
     }
   }
 
-  if (!open) return <button className="secondary action-button" onClick={() => setOpen(true)} title="添加 Telegram 账号"><Plus size={18} />添加 Telegram 账号</button>;
+  if (!open) return <button className="secondary action-button" onClick={() => setOpen(true)} title={t("添加 Telegram 账号")}><Plus size={18} />{t("添加 Telegram 账号")}</button>;
 
   return (
     <div className="modal-backdrop">
       <div className="modal">
-        <button className="close" onClick={() => setOpen(false)} title="关闭"><X size={18} /></button>
-        <h2>登录 Telegram</h2>
+        <button className="close" onClick={() => setOpen(false)} title={t("关闭")}><X size={18} /></button>
+        <h2>{t("登录 Telegram")}</h2>
         {legalNotice ? <p className="legal-notice">{legalNotice}</p> : null}
         {step === "phone" && <form onSubmit={start} className="stack">
-          <label><span>账号名称</span><input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="我的账号" /></label>
-          <label><span>手机号</span><input autoComplete="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="+86..." required /></label>
-          <button className="primary" disabled={busy}><Send size={18} />{busy ? "发送中" : "发送验证码"}</button>
+          <label><span>{t("账号名称")}</span><input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={t("我的账号")} /></label>
+          <label><span>{t("手机号")}</span><input autoComplete="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="+86..." required /></label>
+          <button className="primary" disabled={busy}><Send size={18} />{busy ? t("发送中") : t("发送验证码")}</button>
         </form>}
         {step === "code" && <form onSubmit={submitCode} className="stack">
-          <label><span>验证码</span><input autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} required /></label>
-          <button className="primary" disabled={busy}><Send size={18} />{busy ? "验证中" : "完成登录"}</button>
+          <label><span>{t("验证码")}</span><input autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} required /></label>
+          <button className="primary" disabled={busy}><Send size={18} />{busy ? t("验证中") : t("完成登录")}</button>
         </form>}
         {step === "password" && <form onSubmit={submitPassword} className="stack">
-          <label><span>两步验证密码</span><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></label>
-          <button className="primary" disabled={busy}><Shield size={18} />{busy ? "验证中" : "验证密码"}</button>
+          <label><span>{t("两步验证密码")}</span><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></label>
+          <button className="primary" disabled={busy}><Shield size={18} />{busy ? t("验证中") : t("验证密码")}</button>
         </form>}
         {error && <p className="error">{error}</p>}
       </div>
@@ -745,10 +746,10 @@ function AccountLogin({ socket, onDone, legalNotice }) {
 // 也对应 Go 侧 /api/state 的 proxy.source）。UI 文案放前端，服务端只回结构化取值。
 function proxySourceLabel(source) {
   const value = String(source || "");
-  if (value === "settings") return "应用内设置";
-  if (value === "invalid") return "配置无效";
-  if (value.startsWith("env:")) return `环境变量 ${value.slice(4)}`;
-  return "未启用（直连）";
+  if (value === "settings") return t("应用内设置");
+  if (value === "invalid") return t("配置无效");
+  if (value.startsWith("env:")) return t("环境变量 {p0}", { p0: value.slice(4) });
+  return t("未启用（直连）");
 }
 
 /* V3.0：设置中心页面化——1:1 对齐设计稿管理视图（账号管理 / 外观 / 隐私与安全 / 运行诊断 四卡）。
@@ -769,10 +770,10 @@ function AdminPage({ canAdmin, accounts, accountId, onSwitchAccount, onLogoutAcc
 
   const diagDownloaderOk = Boolean(downloaderState?.ok || diagnostics?.downloader?.ok);
   const diagEngine = diagDownloaderOk
-    ? `运行中${downloaderState?.version ? ` v${downloaderState.version}` : ""}`
-    : downloaderState?.error || "未连接";
+    ? t("运行中{p0}", { p0: downloaderState?.version ? ` v${downloaderState.version}` : "" })
+    : downloaderState?.error || t("未连接");
   const diagCache = diagnostics?.cache?.bytes ? formatBytes(diagnostics.cache.bytes) : "—";
-  const diagTasks = diagnostics ? `${diagnostics.cache?.downloadTasks || 0} 手动 / ${diagnostics.cache?.silentCacheTasks || 0} 缓存` : "—";
+  const diagTasks = diagnostics ? t("{p0} 手动 / {p1} 缓存", { p0: diagnostics.cache?.downloadTasks || 0, p1: diagnostics.cache?.silentCacheTasks || 0 }) : "—";
 
   const Toggle = ({ on, onChange, label }) => (
     <span
@@ -797,76 +798,82 @@ function AdminPage({ canAdmin, accounts, accountId, onSwitchAccount, onLogoutAcc
     <div className="admin-view">
       <header className="dl-head">
         <div className="dl-head-t">
-          <h2>管理后台</h2>
-          <p>账号、外观、隐私与运行诊断</p>
+          <h2>{t("管理后台")}</h2>
+          <p>{t("账号、外观、隐私与运行诊断")}</p>
         </div>
         <div className="dl-head-actions">
-          <button type="button" className={cx("dl-ghost-btn", unreadAnnouncement && "dl-ghost-btn--notice")} onClick={onOpenAnnouncements} title="通知与公告"><Bell size={14} />公告{unreadAnnouncement ? " · 有新公告" : ""}</button>
-          <button type="button" className="dl-ghost-btn" onClick={onOpenAdvanced} title="服务端与高级设置"><Settings size={14} />高级设置</button>
+          <button type="button" className={cx("dl-ghost-btn", unreadAnnouncement && "dl-ghost-btn--notice")} onClick={onOpenAnnouncements} title={t("通知与公告")}><Bell size={14} />{t("公告")}{unreadAnnouncement ? t(" · 有新公告") : ""}</button>
+          <button type="button" className="dl-ghost-btn" onClick={onOpenAdvanced} title={t("服务端与高级设置")}><Settings size={14} />{t("高级设置")}</button>
         </div>
       </header>
       <div className="admin-grid-v3">
         <section className="acard">
-          <h3><Users size={17} />账号管理</h3>
+          <h3><Users size={17} />{t("账号管理")}</h3>
           {accounts.map((account) => (
             <div className="acc-row" key={account.id}>
               <Avatar accountId={account.id} label={account.displayName || account.label} size={36} />
               <div className="c">
                 <b>{account.displayName || account.label}</b>
-                <small>{account.username ? `@${account.username}` : account.phoneNumber || "Telegram 账号"}</small>
+                <small>{account.username ? `@${account.username}` : account.phoneNumber || t("Telegram 账号")}</small>
               </div>
               {account.id === accountId
-                ? <span className="acard-badge">当前</span>
-                : <button type="button" className="acard-btn" onClick={() => onSwitchAccount(account.id)}>切换</button>}
-              <button type="button" className="acard-btn acard-btn--danger" onClick={() => onLogoutAccount(account.id)} title="退出该账号"><LogOut size={14} /></button>
+                ? <span className="acard-badge">{t("当前")}</span>
+                : <button type="button" className="acard-btn" onClick={() => onSwitchAccount(account.id)}>{t("切换")}</button>}
+              <button type="button" className="acard-btn acard-btn--danger" onClick={() => onLogoutAccount(account.id)} title={t("退出该账号")}><LogOut size={14} /></button>
             </div>
           ))}
-          {!accounts.length && <p className="acard-empty">暂无 Telegram 账号</p>}
-          <button type="button" className="acard-btn acard-btn--block" onClick={onOpenAdvanced}><Plus size={15} />添加 Telegram 账号</button>
+          {!accounts.length && <p className="acard-empty">{t("暂无 Telegram 账号")}</p>}
+          <button type="button" className="acard-btn acard-btn--block" onClick={onOpenAdvanced}><Plus size={15} />{t("添加 Telegram 账号")}</button>
         </section>
         <section className="acard">
-          <h3><Palette size={17} />外观</h3>
-          <label>深色主题<Toggle on={theme === "dark"} onChange={onToggleTheme} label="切换深色主题" /></label>
-          <label>强调色方案<Seg
+          <h3><Palette size={17} />{t("外观")}</h3>
+          <label>{t("界面语言")}<Seg
+            value={getLang()}
+            onChange={(value) => setLang(value)}
+            label={t("切换界面语言")}
+            options={[{ value: "zh", label: "中文" }, { value: "en", label: "English" }]}
+          /></label>
+          <label>{t("深色主题")}<Toggle on={theme === "dark"} onChange={onToggleTheme} label={t("切换深色主题")} /></label>
+          <label>{t("强调色方案")}<Seg
             value={scheme}
             onChange={onSchemeChange}
-            label="切换视觉方案"
-            options={[{ value: "A", label: "A 蓝" }, { value: "B", label: "B 青绿" }]}
+            label={t("切换视觉方案")}
+            options={[{ value: "A", label: t("A 蓝") }, { value: "B", label: t("B 青绿") }]}
           /></label>
-          <label>显示媒体预览<Toggle on={appSettings.privacyMediaPreview} onChange={() => onUpdateSetting({ privacyMediaPreview: !appSettings.privacyMediaPreview })} label="显示媒体预览" /></label>
-          <label>视频在线播放<Seg
+          <label>{t("显示媒体预览")}<Toggle on={appSettings.privacyMediaPreview} onChange={() => onUpdateSetting({ privacyMediaPreview: !appSettings.privacyMediaPreview })} label={t("显示媒体预览")} /></label>
+          <label>{t("视频在线播放")}<Seg
             value={appSettings.playerMode}
             onChange={(value) => onUpdateSetting({ playerMode: value })}
-            label="视频在线播放模式"
-            options={[{ value: "browser", label: "浏览器" }, { value: "local", label: "本地" }]}
+            label={t("视频在线播放模式")}
+            options={[{ value: "browser", label: t("浏览器") }, { value: "local", label: t("本地") }]}
           /></label>
         </section>
         <section className="acard">
-          <h3><Shield size={17} />隐私与安全</h3>
-          <label>接收新消息通知<Toggle on={appSettings.notificationEnabled} onChange={() => onUpdateSetting({ notificationEnabled: !appSettings.notificationEnabled })} label="接收新消息通知" /></label>
-          <label>通知显示消息预览<Toggle on={appSettings.notificationPreview} onChange={() => onUpdateSetting({ notificationPreview: !appSettings.notificationPreview })} label="通知显示消息预览" /></label>
-          <label>聊天中显示媒体预览<Toggle on={appSettings.privacyMediaPreview} onChange={() => onUpdateSetting({ privacyMediaPreview: !appSettings.privacyMediaPreview })} label="聊天中显示媒体预览" /></label>
-          <label>群聊显示发言人<Toggle on={appSettings.messageShowSender} onChange={() => onUpdateSetting({ messageShowSender: !appSettings.messageShowSender })} label="群聊消息显示发言人" /></label>
-          <label>同步聊天文件夹<Toggle on={appSettings.foldersEnabled} onChange={() => onUpdateSetting({ foldersEnabled: !appSettings.foldersEnabled })} label="同步 Telegram 聊天文件夹" /></label>
-          <label>显示归档会话<Toggle on={appSettings.foldersShowArchived} onChange={() => onUpdateSetting({ foldersShowArchived: !appSettings.foldersShowArchived })} label="会话列表显示归档会话" /></label>
-          <label>自动选中首个会话<Toggle on={appSettings.foldersAutoSelectFirst} onChange={() => onUpdateSetting({ foldersAutoSelectFirst: !appSettings.foldersAutoSelectFirst })} label="打开账号后自动选择第一个会话" /></label>
-          <label>关闭窗口前确认提示<Toggle on={appSettings.windowCloseConfirm} onChange={() => onUpdateSetting({ windowCloseConfirm: !appSettings.windowCloseConfirm })} label="关闭窗口前显示确认提示" /></label>
-          <small className="setting-hint">fnOS 桌面应用为网页窗口，系统未提供「最小化到托盘」接口；开启后在 fnOS 宿主内点击窗口关闭按钮会先弹出确认，防止误关。后台下载与消息同步始终不受窗口关闭影响。</small>
+          <h3><Shield size={17} />{t("隐私与安全")}</h3>
+          <label>{t("接收新消息通知")}<Toggle on={appSettings.notificationEnabled} onChange={() => onUpdateSetting({ notificationEnabled: !appSettings.notificationEnabled })} label={t("接收新消息通知")} /></label>
+          <label>{t("通知显示消息预览")}<Toggle on={appSettings.notificationPreview} onChange={() => onUpdateSetting({ notificationPreview: !appSettings.notificationPreview })} label={t("通知显示消息预览")} /></label>
+          <label>{t("聊天中显示媒体预览")}<Toggle on={appSettings.privacyMediaPreview} onChange={() => onUpdateSetting({ privacyMediaPreview: !appSettings.privacyMediaPreview })} label={t("聊天中显示媒体预览")} /></label>
+          <label>{t("群聊显示发言人")}<Toggle on={appSettings.messageShowSender} onChange={() => onUpdateSetting({ messageShowSender: !appSettings.messageShowSender })} label={t("群聊消息显示发言人")} /></label>
+          <label>{t("同步聊天文件夹")}<Toggle on={appSettings.foldersEnabled} onChange={() => onUpdateSetting({ foldersEnabled: !appSettings.foldersEnabled })} label={t("同步 Telegram 聊天文件夹")} /></label>
+          <label>{t("显示归档会话")}<Toggle on={appSettings.foldersShowArchived} onChange={() => onUpdateSetting({ foldersShowArchived: !appSettings.foldersShowArchived })} label={t("会话列表显示归档会话")} /></label>
+          <label>{t("自动选中首个会话")}<Toggle on={appSettings.foldersAutoSelectFirst} onChange={() => onUpdateSetting({ foldersAutoSelectFirst: !appSettings.foldersAutoSelectFirst })} label={t("打开账号后自动选择第一个会话")} /></label>
+          <label>{t("关闭窗口前确认提示")}<Toggle on={appSettings.windowCloseConfirm} onChange={() => onUpdateSetting({ windowCloseConfirm: !appSettings.windowCloseConfirm })} label={t("关闭窗口前显示确认提示")} /></label>
+          <small className="setting-hint">{t("fnOS 桌面应用为网页窗口，系统未提供「最小化到托盘」接口；开启后在 fnOS 宿主内点击窗口关闭按钮会先弹出确认，防止误关。后台下载与消息同步始终不受窗口关闭影响。")}</small>
           {notificationPermission === "default" && <div className="acard-perm">
-            <button type="button" className="acard-btn acard-btn--block" onClick={onRequestNotificationPermission}><Bell size={15} />申请桌面通知权限</button>
-            <small>开启后，收到新消息时会弹系统通知。</small>
+            <button type="button" className="acard-btn acard-btn--block" onClick={onRequestNotificationPermission}><Bell size={15} />{t("申请桌面通知权限")}</button>
+            <small>{t("开启后，收到新消息时会弹系统通知。")}</small>
           </div>}
-          {notificationPermission === "denied" && <p className="acard-empty">桌面通知权限已被浏览器拒绝；请在浏览器站点设置中允许「通知」后刷新页面。</p>}
+          {notificationPermission === "denied" && <p className="acard-empty">{t("桌面通知权限已被浏览器拒绝；请在浏览器站点设置中允许「通知」后刷新页面。")}</p>}
         </section>
         <section className="acard">
-          <h3><Gauge size={17} />运行诊断</h3>
+          <h3><Gauge size={17} />{t("运行诊断")}</h3>
           {canAdmin ? <>
-            <label>Go 下载服务<span className={diagDownloaderOk ? "acard-ok" : "acard-bad"}>{diagEngine}</span></label>
-            <label>缓存占用<span>{diagCache}</span></label>
-            <label>下载任务<span>{diagTasks}</span></label>
-            <label>运行时间<span>{diagnostics ? `${Math.floor((diagnostics.app?.uptime || 0) / 60)} 分钟` : "—"}</span></label>
-            <button type="button" className="acard-btn acard-btn--block" onClick={loadDiag} disabled={diagBusy}><RefreshCw size={15} />{diagBusy ? "检测中…" : "重新检测"}</button>
-          </> : <p className="acard-empty">运行诊断需要管理员权限</p>}
+            <label>{t("Go 下载服务")}<span className={diagDownloaderOk ? "acard-ok" : "acard-bad"}>{diagEngine}</span></label>
+            <label>{t("缓存占用")}<span>{diagCache}</span></label>
+            <label>{t("下载任务")}<span>{diagTasks}</span></label>
+            <label>{t("运行时间")}<span>{diagnostics ? t("{p0} 分钟", { p0: Math.floor((diagnostics.app?.uptime || 0) / 60) }) : "—"}</span></label>
+            <button type="button" className="acard-btn acard-btn--block" onClick={loadDiag} disabled={diagBusy}><RefreshCw size={15} />{diagBusy ? t("检测中…") : t("重新检测")}</button>
+          </> : <p className="acard-empty">{t("运行诊断需要管理员权限")}</p>}
         </section>
       </div>
     </div>
@@ -955,8 +962,8 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
         downloaderSidecarUrl: nextSettings.downloaderSidecarUrl || "http://127.0.0.1:3090",
         proxyUrl: nextSettings.proxyUrl || ""
       });
-      setApiIdPlaceholder(nextSettings.telegramApiIdSet ? "已保存，留空则不修改" : "请输入 Telegram API ID");
-      setHashPlaceholder(nextSettings.telegramApiHashSet ? "已保存，留空则不修改" : "请输入 Telegram API Hash");
+      setApiIdPlaceholder(nextSettings.telegramApiIdSet ? t("已保存，留空则不修改") : t("请输入 Telegram API ID"));
+      setHashPlaceholder(nextSettings.telegramApiHashSet ? t("已保存，留空则不修改") : t("请输入 Telegram API Hash"));
       setNativeAccounts(await api("/api/admin/native-accounts").catch(() => []));
       // Go 侧 /api/state 里的 proxy 字段是「代理是否真的生效」的权威来源，用于回显生效状态。
       setDownloaderState(await api("/api/admin/downloader").catch(() => null));
@@ -994,7 +1001,7 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
       if (!payload.telegramApiId) delete payload.telegramApiId;
       if (!payload.telegramApiHash) delete payload.telegramApiHash;
       await api("/api/settings", { method: "PUT", body: JSON.stringify(payload) });
-      setSaved("已保存");
+      setSaved(t("已保存"));
       onSettingsChanged?.();
       refresh();
     } catch (err) {
@@ -1014,8 +1021,8 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
 
   // R4.5 · 清空日志：截断指定目标的日志文件，二次确认在前端完成，截断后刷新诊断。
   async function clearLogs(target) {
-    const label = target === "downloader" ? "Go 下载服务日志" : "Node 服务日志";
-    if (!window.confirm(`确定清空${label}？该操作不可撤销，仅截断日志文件，不影响运行中的进程。`)) return;
+    const label = target === "downloader" ? t("Go 下载服务日志") : t("Node 服务日志");
+    if (!window.confirm(t("确定清空{p0}？该操作不可撤销，仅截断日志文件，不影响运行中的进程。", { p0: label }))) return;
     setClearingLog(target);
     try {
       await api("/api/admin/diagnostics/logs/clear", { method: "POST", body: JSON.stringify({ target }) });
@@ -1041,7 +1048,7 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
 
   async function reloginNativeAccount(item) {
     setError("");
-    const phone = prompt("输入用于 Go 原生 MTProto 登录的手机号", item.phone || "");
+    const phone = prompt(t("输入用于 Go 原生 MTProto 登录的手机号"), item.phone || "");
     if (!phone) return;
     try {
       const started = await api(`/api/admin/native-accounts/${item.accountId}/login/start`, {
@@ -1054,7 +1061,7 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
         setDownloaderState(await api("/api/admin/downloader").catch(() => downloaderState));
         return;
       }
-      const code = prompt("输入 Telegram 验证码");
+      const code = prompt(t("输入 Telegram 验证码"));
       if (!code) return;
       const coded = await api(`/api/admin/native-accounts/${item.accountId}/login/code`, {
         method: "POST",
@@ -1062,7 +1069,7 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
       });
       let result = coded;
       if (coded.passwordRequired) {
-        const password = prompt("该账号启用了两步验证，请输入 Telegram 云密码");
+        const password = prompt(t("该账号启用了两步验证，请输入 Telegram 云密码"));
         if (!password) return;
         result = await api(`/api/admin/native-accounts/${item.accountId}/login/password`, {
           method: "POST",
@@ -1087,7 +1094,7 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
       setDownloaderState(await api("/api/admin/downloader").catch(() => downloaderState));
       await onAccountsChanged?.();
     } catch (err) {
-      setError(`迁移失败：${err.message}`);
+      setError(t("迁移失败：{p0}", { p0: err.message }));
       if (err.needsRelogin) {
         await reloginNativeAccount({
           accountId: account.id,
@@ -1106,7 +1113,7 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
       setNativeAccounts((items) => items.filter((entry) => entry.accountId !== item.accountId));
       setDownloaderState(await api("/api/admin/downloader").catch(() => downloaderState));
     } catch (err) {
-      setError(`清理失败：${err.message}`);
+      setError(t("清理失败：{p0}", { p0: err.message }));
     }
   }
 
@@ -1155,7 +1162,7 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
           setDownloaderState(await api("/api/admin/downloader").catch(() => downloaderState));
         }
       } catch (err) {
-        if (!cancelled) setNativeQr((current) => current ? { ...current, status: "waiting-scan", error: "Telegram 连接波动，正在自动重试" } : current);
+        if (!cancelled) setNativeQr((current) => current ? { ...current, status: "waiting-scan", error: t("Telegram 连接波动，正在自动重试") } : current);
       } finally {
         if (!cancelled) timer = window.setTimeout(poll, 4000);
       }
@@ -1204,53 +1211,53 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
 
   return (
     <div className="modal-backdrop">
-      <div className="modal admin-modal" role="dialog" aria-modal="true" aria-label={canAdmin ? "管理员后台" : "账号后台"}>
-        <button className="close" onClick={onClose} title="关闭"><X size={18} /></button>
-        <h2>{canAdmin ? "管理员后台" : "账号后台"}</h2>
+      <div className="modal admin-modal" role="dialog" aria-modal="true" aria-label={canAdmin ? t("管理员后台") : t("账号后台")}>
+        <button className="close" onClick={onClose} title={t("关闭")}><X size={18} /></button>
+        <h2>{canAdmin ? t("管理员后台") : t("账号后台")}</h2>
         <div className="tabs">
-          <button className={cx(tab === "accounts" && "active")} onClick={() => setTab("accounts")}>账号管理</button>
-          {canAdmin && <button className={cx(tab === "server" && "active")} onClick={() => setTab("server")}>服务端设置</button>}
-          {canAdmin && <button className={cx(tab === "diagnostics" && "active")} onClick={() => { setTab("diagnostics"); loadDiagnostics(); }}>运行诊断</button>}
+          <button className={cx(tab === "accounts" && "active")} onClick={() => setTab("accounts")}>{t("账号管理")}</button>
+          {canAdmin && <button className={cx(tab === "server" && "active")} onClick={() => setTab("server")}>{t("服务端设置")}</button>}
+          {canAdmin && <button className={cx(tab === "diagnostics" && "active")} onClick={() => { setTab("diagnostics"); loadDiagnostics(); }}>{t("运行诊断")}</button>}
         </div>
         <div className="admin-body">
           {error && <p className="error">{error}</p>}
         {nativeQr && <div className="qr-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setNativeQr(null)}>
-          <div className="qr-login-panel" role="dialog" aria-modal="true" aria-label="Telegram App 扫码登录 Go">
-            <button className="close mini-close" type="button" onClick={() => setNativeQr(null)} title="关闭"><X size={18} /></button>
-            <h3>Telegram App 扫码登录 Go</h3>
-            <p>{nativeQr.title || "Telegram 账号"} · {nativeQr.done ? "已授权" : nativeQr.status === "error" ? "登录异常" : "请用 Telegram 手机客户端扫描二维码"}</p>
+          <div className="qr-login-panel" role="dialog" aria-modal="true" aria-label={t("Telegram App 扫码登录 Go")}>
+            <button className="close mini-close" type="button" onClick={() => setNativeQr(null)} title={t("关闭")}><X size={18} /></button>
+            <h3>{t("Telegram App 扫码登录 Go")}</h3>
+            <p>{nativeQr.title || t("Telegram 账号")} · {nativeQr.done ? t("已授权") : nativeQr.status === "error" ? t("登录异常") : t("请用 Telegram 手机客户端扫描二维码")}</p>
             {nativeQr.qrImage && !nativeQr.done && <img src={nativeQr.qrImage} alt="Telegram QR login" />}
-            {nativeQr.done && <p className="success">Go 原生 MTProto session 已生成，请关闭弹窗后连续执行两次健康检查。</p>}
+            {nativeQr.done && <p className="success">{t("Go 原生 MTProto session 已生成，请关闭弹窗后连续执行两次健康检查。")}</p>}
             {nativeQr.error && <p className="error">{nativeQr.error}</p>}
-            {nativeQr.expires && !nativeQr.done && <small>二维码有效期：{formatTime(nativeQr.expires)}，过期会自动刷新。</small>}
+            {nativeQr.expires && !nativeQr.done && <small>{t("二维码有效期：")}{formatTime(nativeQr.expires)}{t("，过期会自动刷新。")}</small>}
             {/* R4.23：验证码兜底入口收进扫码面板，账号行只保留一个「重新登录」按钮。 */}
-            {!nativeQr.done && <button className="icon-button" type="button" onClick={fallbackToCodeLogin}>扫不了码？改用验证码登录</button>}
+            {!nativeQr.done && <button className="icon-button" type="button" onClick={fallbackToCodeLogin}>{t("扫不了码？改用验证码登录")}</button>}
           </div>
         </div>}
         {tab === "accounts" && <div className="account-admin">
           {canAdmin && <>
-            <h3>飞牛账号管理</h3>
+            <h3>{t("飞牛账号管理")}</h3>
             <form className="admin-grid" onSubmit={createUser}>
-              <input placeholder="飞牛账户" autoComplete="off" value={newUser.username} onChange={(e) => setNewUser({ ...newUser, username: e.target.value })} required />
-              <input placeholder="显示名" value={newUser.displayName} onChange={(e) => setNewUser({ ...newUser, displayName: e.target.value })} />
-              <input placeholder="初始密码" type="password" autoComplete="new-password" value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} minLength={8} required />
+              <input placeholder={t("飞牛账户")} autoComplete="off" value={newUser.username} onChange={(e) => setNewUser({ ...newUser, username: e.target.value })} required />
+              <input placeholder={t("显示名")} value={newUser.displayName} onChange={(e) => setNewUser({ ...newUser, displayName: e.target.value })} />
+              <input placeholder={t("初始密码")} type="password" autoComplete="new-password" value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} minLength={8} required />
               <select value={newUser.role} onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}><option value="user">user</option><option value="admin">admin</option></select>
-              <button className="primary"><Plus size={16} />创建</button>
+              <button className="primary"><Plus size={16} />{t("创建")}</button>
             </form>
             <div className="user-list compact-section">
               {users.map((user) => <div className="user-row" key={user.id}>
                 <strong>{user.displayName}</strong>
                 <span>{user.username}</span>
                 <span>{user.role}</span>
-                <button className="icon-button" onClick={() => updateUser(user, { disabled: !user.disabled })}>{user.disabled ? "启用" : "禁用"}</button>
+                <button className="icon-button" onClick={() => updateUser(user, { disabled: !user.disabled })}>{user.disabled ? t("启用") : t("禁用")}</button>
                 <button className="icon-button" onClick={() => {
-                  const password = prompt("输入新密码，至少 8 位");
+                  const password = prompt(t("输入新密码，至少 8 位"));
                   if (password) updateUser(user, { password });
-                }}>重置密码</button>
+                }}>{t("重置密码")}</button>
               </div>)}
             </div>
           </>}
-          <h3>Telegram 账号管理</h3>
+          <h3>{t("Telegram 账号管理")}</h3>
           <div className="account-admin-head">
             {socket && <AccountLogin socket={socket} legalNotice={settings.telegramLegalNotice} onDone={() => onAccountsChanged?.()} />}
           </div>
@@ -1261,127 +1268,127 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
                 <Avatar accountId={account.id} label={account.displayName || account.label} size={38} />
                 <div>
                   <strong>{account.displayName || account.label}</strong>
-                  <span>{account.username ? `@${account.username}` : account.phoneNumber || "Telegram 账号"}</span>
+                  <span>{account.username ? `@${account.username}` : account.phoneNumber || t("Telegram 账号")}</span>
                   {canAdmin && <small className={cx("native-status", native?.ready && "ready")}>
-                    Go：{native?.ready ? "原生 session 健康" : native?.error || native?.status || "等待扫码迁移"}
+                    Go：{native?.ready ? t("原生 session 健康") : native?.error || native?.status || t("等待扫码迁移")}
                   </small>}
                   {canAdmin && native?.sessionSet && <small className={cx("native-status", native.consecutiveFailures > 0 && "native-status--warn")}>
                     {native.consecutiveFailures > 0
-                      ? `连续失败 ${native.consecutiveFailures} 次${native.lastSuccessAt ? ` · 最近成功 ${formatTime(native.lastSuccessAt)}` : " · 尚无成功记录"}`
-                      : native.lastSuccessAt ? `最近成功 ${formatTime(native.lastSuccessAt)}` : ""}
+                      ? t("连续失败 {p0} 次{p1}", { p0: native.consecutiveFailures, p1: native.lastSuccessAt ? t(" · 最近成功 {p0}", { p0: formatTime(native.lastSuccessAt) }) : t(" · 尚无成功记录") })
+                      : native.lastSuccessAt ? t("最近成功 {p0}", { p0: formatTime(native.lastSuccessAt) }) : ""}
                   </small>}
                 </div>
                 {/* R4.23：按钮简化——「当前」只是状态不是动作；健康检查自动化后去掉手动入口；
                     扫码 + 验证码两种登录方式合并进「重新登录」一个入口（扫码面板内可切验证码兜底）。 */}
                 {account.id === accountId
-                  ? <span className="native-status ready">当前</span>
-                  : <button className="icon-button" onClick={() => onAccountChange(account.id)}>切换</button>}
-                {canAdmin && account.needsMigration && <button className="icon-button primary-button" type="button" onClick={() => migrateAccountToGo(account)}>迁移到 Go</button>}
-                {canAdmin && account.authMode === "native" && <span className="native-status ready">已迁移 Go</span>}
+                  ? <span className="native-status ready">{t("当前")}</span>
+                  : <button className="icon-button" onClick={() => onAccountChange(account.id)}>{t("切换")}</button>}
+                {canAdmin && account.needsMigration && <button className="icon-button primary-button" type="button" onClick={() => migrateAccountToGo(account)}>{t("迁移到 Go")}</button>}
+                {canAdmin && account.authMode === "native" && <span className="native-status ready">{t("已迁移 Go")}</span>}
                 {/* R4.46：「重新登录」紧挨「退出」之前（用户实测反馈），中间不再隔着迁移徽标。 */}
-                {canAdmin && <button className="icon-button" type="button" onClick={() => startNativeQrLogin(native || { accountId: account.id, displayName: account.displayName || account.label, phone: account.phoneNumber })}>重新登录</button>}
-                <button className="icon-button danger-button" onClick={() => onAccountLogout(account.id)}><LogOut size={16} />退出</button>
+                {canAdmin && <button className="icon-button" type="button" onClick={() => startNativeQrLogin(native || { accountId: account.id, displayName: account.displayName || account.label, phone: account.phoneNumber })}>{t("重新登录")}</button>}
+                <button className="icon-button danger-button" onClick={() => onAccountLogout(account.id)}><LogOut size={16} />{t("退出")}</button>
               </div>;
             })}
-            {!accounts.length && <div className="empty">暂无 Telegram 账号</div>}
+            {!accounts.length && <div className="empty">{t("暂无 Telegram 账号")}</div>}
           </div>
         </div>}
         {canAdmin && tab === "server" && <form className="stack" onSubmit={saveSettings}>
           <section className="admin-card">
-            <h3>服务端设置</h3>
-            <label><span>公开访问地址</span><input value={settings.publicBaseUrl} onChange={(e) => setSettings({ ...settings, publicBaseUrl: e.target.value })} placeholder="https://feigram.example.com" required /></label>
+            <h3>{t("服务端设置")}</h3>
+            <label><span>{t("公开访问地址")}</span><input value={settings.publicBaseUrl} onChange={(e) => setSettings({ ...settings, publicBaseUrl: e.target.value })} placeholder="https://feigram.example.com" required /></label>
             <label><span>Telegram API ID</span><input type="password" inputMode="numeric" autoComplete="off" value={settings.telegramApiId} onChange={(e) => setSettings({ ...settings, telegramApiId: e.target.value })} placeholder={apiIdPlaceholder} /></label>
             <label><span>Telegram API Hash</span><input type="password" autoComplete="off" value={settings.telegramApiHash} onChange={(e) => setSettings({ ...settings, telegramApiHash: e.target.value })} placeholder={hashPlaceholder} /></label>
             {settings.telegramLegalNotice ? <p className="legal-notice">{settings.telegramLegalNotice}</p> : null}
           </section>
           <section className="admin-card">
-            <h3>缓存下载设置</h3>
-            <label><span>基础缓存下载位置</span><input value={settings.cacheBaseDir} onChange={(e) => setSettings({ ...settings, cacheBaseDir: e.target.value })} placeholder="/data/downloads" required /></label>
-            <label><span>图片缓存位置</span><input value={settings.imageCacheDir} onChange={(e) => setSettings({ ...settings, imageCacheDir: e.target.value })} placeholder="留空则使用 基础缓存/images" /></label>
-            <label><span>视频缓存位置</span><input value={settings.videoCacheDir} onChange={(e) => setSettings({ ...settings, videoCacheDir: e.target.value })} placeholder="留空则使用 基础缓存/videos" /></label>
-            <label><span>文件缓存位置</span><input value={settings.fileCacheDir} onChange={(e) => setSettings({ ...settings, fileCacheDir: e.target.value })} placeholder="留空则使用 基础缓存/files" /></label>
-            <label><span>聊天缓存自动清除天数</span><input type="number" min="1" max="3650" value={settings.cacheRetentionDays} onChange={(e) => setSettings({ ...settings, cacheRetentionDays: e.target.value })} required /></label>
+            <h3>{t("缓存下载设置")}</h3>
+            <label><span>{t("基础缓存下载位置")}</span><input value={settings.cacheBaseDir} onChange={(e) => setSettings({ ...settings, cacheBaseDir: e.target.value })} placeholder="/data/downloads" required /></label>
+            <label><span>{t("图片缓存位置")}</span><input value={settings.imageCacheDir} onChange={(e) => setSettings({ ...settings, imageCacheDir: e.target.value })} placeholder={t("留空则使用 基础缓存/images")} /></label>
+            <label><span>{t("视频缓存位置")}</span><input value={settings.videoCacheDir} onChange={(e) => setSettings({ ...settings, videoCacheDir: e.target.value })} placeholder={t("留空则使用 基础缓存/videos")} /></label>
+            <label><span>{t("文件缓存位置")}</span><input value={settings.fileCacheDir} onChange={(e) => setSettings({ ...settings, fileCacheDir: e.target.value })} placeholder={t("留空则使用 基础缓存/files")} /></label>
+            <label><span>{t("聊天缓存自动清除天数")}</span><input type="number" min="1" max="3650" value={settings.cacheRetentionDays} onChange={(e) => setSettings({ ...settings, cacheRetentionDays: e.target.value })} required /></label>
           </section>
           <section className="admin-card">
-            <h3>播放器设置</h3>
-            <label><span>视频在线播放模式</span><select value={settings.playerMode} onChange={(e) => setSettings({ ...settings, playerMode: e.target.value })}>
-              <option value="browser">原始视频在线播放（推荐）</option>
-              <option value="local">本地播放器（下载后打开）</option>
+            <h3>{t("播放器设置")}</h3>
+            <label><span>{t("视频在线播放模式")}</span><select value={settings.playerMode} onChange={(e) => setSettings({ ...settings, playerMode: e.target.value })}>
+              <option value="browser">{t("原始视频在线播放（推荐）")}</option>
+              <option value="local">{t("本地播放器（下载后打开）")}</option>
             </select></label>
-            <p className="hint">推荐优先使用原始视频在线播放；遇到浏览器不支持的编码时，可切换为本地播放器模式。</p>
+            <p className="hint">{t("推荐优先使用原始视频在线播放；遇到浏览器不支持的编码时，可切换为本地播放器模式。")}</p>
           </section>
           <section className="admin-card">
-            <h3>网络代理</h3>
-            <label><span>代理地址</span><input value={settings.proxyUrl} onChange={(e) => setSettings({ ...settings, proxyUrl: e.target.value })} placeholder="http://127.0.0.1:20171（v2rayA 默认；留空则直连）" /></label>
-            <p className="hint">Telegram 登录、会话与媒体下载都由 Go 侧出网，这里配置的代理会同时作用于 MTProto 连接与文件下载。支持 socks5 / socks5h / http / https，可带账号密码。留空时回落到环境变量（FEIGRAM_PROXY_URL、ALL_PROXY、HTTPS_PROXY 等），仍然留空则直连。</p>
-            <p className="hint">如果这台设备已经通过路由器/系统代理全局科学上网，可直接填本机代理端口，Go 会经由它连接 Telegram。注意协议要与端口配对：v2rayA 默认 HTTP 是 20171、SOCKS5 是 20170（填成 socks5://…:20171 这种「协议错位」会连不上）；Clash 系默认 socks5://127.0.0.1:7890。若填了代理但账号健康检查仍失败，通常是该代理端口不通或协议配错，可用「运行诊断」页的代理状态核对。</p>
+            <h3>{t("网络代理")}</h3>
+            <label><span>{t("代理地址")}</span><input value={settings.proxyUrl} onChange={(e) => setSettings({ ...settings, proxyUrl: e.target.value })} placeholder={t("http://127.0.0.1:20171（v2rayA 默认；留空则直连）")} /></label>
+            <p className="hint">{t("Telegram 登录、会话与媒体下载都由 Go 侧出网，这里配置的代理会同时作用于 MTProto 连接与文件下载。支持 socks5 / socks5h / http / https，可带账号密码。留空时回落到环境变量（FEIGRAM_PROXY_URL、ALL_PROXY、HTTPS_PROXY 等），仍然留空则直连。")}</p>
+            <p className="hint">{t("如果这台设备已经通过路由器/系统代理全局科学上网，可直接填本机代理端口，Go 会经由它连接 Telegram。注意协议要与端口配对：v2rayA 默认 HTTP 是 20171、SOCKS5 是 20170（填成 socks5://…:20171 这种「协议错位」会连不上）；Clash 系默认 socks5://127.0.0.1:7890。若填了代理但账号健康检查仍失败，通常是该代理端口不通或协议配错，可用「运行诊断」页的代理状态核对。")}</p>
             {downloaderState?.proxy ? <p className={cx("proxy-status", downloaderState.proxy.source === "invalid" && "is-error")}>
-              <span>当前生效：<b>{proxySourceLabel(downloaderState.proxy.source)}</b></span>
+              <span>{t("当前生效：")}<b>{proxySourceLabel(downloaderState.proxy.source)}</b></span>
               {downloaderState.proxy.address ? <span className="proxy-address">{downloaderState.proxy.address}</span> : null}
               {downloaderState.proxy.error ? <span className="proxy-error">{downloaderState.proxy.error}</span> : null}
-            </p> : <p className="hint">Go 下载服务尚未就绪，暂时读不到代理的生效状态。</p>}
+            </p> : <p className="hint">{t("Go 下载服务尚未就绪，暂时读不到代理的生效状态。")}</p>}
           </section>
           <section className="admin-card">
-            <h3>下载服务</h3>
-            <label><span>Go 下载服务地址</span><input value={settings.downloaderSidecarUrl} onChange={(e) => setSettings({ ...settings, downloaderSidecarUrl: e.target.value })} placeholder="http://127.0.0.1:3090" /></label>
-            <p className="hint">Go 下载服务已接管大文件队列、断点续传、限速、并发和文件落盘；全部媒体经 Go 原生 MTProto 传输，账号未就绪时任务自动等待恢复后续传。</p>
+            <h3>{t("下载服务")}</h3>
+            <label><span>{t("Go 下载服务地址")}</span><input value={settings.downloaderSidecarUrl} onChange={(e) => setSettings({ ...settings, downloaderSidecarUrl: e.target.value })} placeholder="http://127.0.0.1:3090" /></label>
+            <p className="hint">{t("Go 下载服务已接管大文件队列、断点续传、限速、并发和文件落盘；全部媒体经 Go 原生 MTProto 传输，账号未就绪时任务自动等待恢复后续传。")}</p>
             {saved && <p className="success">{saved}</p>}
-            <button className="primary"><Settings size={18} />保存服务端设置</button>
+            <button className="primary"><Settings size={18} />{t("保存服务端设置")}</button>
           </section>
         </form>}
         {canAdmin && tab === "diagnostics" && <div className="diagnostics-panel">
           <div className="diagnostics-actions">
-            <button className="icon-button" type="button" onClick={loadDiagnostics}><RefreshCw size={16} />刷新运行诊断</button>
-            <button className="icon-button" type="button" onClick={() => runCacheSpeedTest(false)} disabled={cacheSpeedTesting}><Play size={16} />{cacheSpeedTesting ? "测速中" : "缓存速度"}</button>
-            <button className="icon-button" type="button" onClick={() => runCacheSpeedTest(true)} disabled={cacheSpeedTesting}><Play size={16} />抽样测速</button>
-            <button className="icon-button" type="button" onClick={checkUpdates}><Download size={16} />检查更新</button>
+            <button className="icon-button" type="button" onClick={loadDiagnostics}><RefreshCw size={16} />{t("刷新运行诊断")}</button>
+            <button className="icon-button" type="button" onClick={() => runCacheSpeedTest(false)} disabled={cacheSpeedTesting}><Play size={16} />{cacheSpeedTesting ? t("测速中") : t("缓存速度")}</button>
+            <button className="icon-button" type="button" onClick={() => runCacheSpeedTest(true)} disabled={cacheSpeedTesting}><Play size={16} />{t("抽样测速")}</button>
+            <button className="icon-button" type="button" onClick={checkUpdates}><Download size={16} />{t("检查更新")}</button>
           </div>
           {diagnostics ? <div className="diagnostics-grid">
-            <span><b>版本</b>{diagnostics.app?.version}</span>
-            <span><b>运行时间</b>{Math.floor((diagnostics.app?.uptime || 0) / 60)} 分钟</span>
-            <span><b>缓存大小</b>{formatBytes(diagnostics.cache?.bytes)}</span>
-            <span><b>后台缓存</b>{diagnostics.cache?.silentCacheTasks || 0}</span>
-          </div> : <div className="empty">点击刷新诊断查看系统状态</div>}
+            <span><b>{t("版本")}</b>{diagnostics.app?.version}</span>
+            <span><b>{t("运行时间")}</b>{Math.floor((diagnostics.app?.uptime || 0) / 60)}{t(" 分钟")}</span>
+            <span><b>{t("缓存大小")}</b>{formatBytes(diagnostics.cache?.bytes)}</span>
+            <span><b>{t("后台缓存")}</b>{diagnostics.cache?.silentCacheTasks || 0}</span>
+          </div> : <div className="empty">{t("点击刷新诊断查看系统状态")}</div>}
           {diagnostics && <div className="diagnostics-paths">
-            <p><strong>数据目录</strong>{diagnostics.paths?.dataDir}</p>
-            <p><strong>缓存目录</strong>{diagnostics.paths?.cacheBase}</p>
-            <p><strong>日志文件</strong>{diagnostics.paths?.logFile || "未设置"}</p>
-            <p><strong>Go 下载日志</strong>{diagnostics.paths?.downloaderLogFile || "未设置"}</p>
+            <p><strong>{t("数据目录")}</strong>{diagnostics.paths?.dataDir}</p>
+            <p><strong>{t("缓存目录")}</strong>{diagnostics.paths?.cacheBase}</p>
+            <p><strong>{t("日志文件")}</strong>{diagnostics.paths?.logFile || t("未设置")}</p>
+            <p><strong>{t("Go 下载日志")}</strong>{diagnostics.paths?.downloaderLogFile || t("未设置")}</p>
           </div>}
           {downloaderState && <div className="cache-speed-card">
             <div className="cache-speed-head">
-              <strong>Go 下载服务</strong>
-              <span>{downloaderState.ok ? "运行中" : "未连接"}</span>
+              <strong>{t("Go 下载服务")}</strong>
+              <span>{downloaderState.ok ? t("运行中") : t("未连接")}</span>
             </div>
             <div className="diagnostics-grid compact">
               <span><b>PID</b>{downloaderState.pid || "-"}</span>
-              <span><b>运行时间</b>{downloaderState.uptime ? `${Math.floor(downloaderState.uptime / 60)} 分钟` : "-"}</span>
-              <span><b>任务数</b>{downloaderState.tasks?.length || downloaderState.taskCount || 0}</span>
-              <span><b>并发</b>{downloaderState.config?.concurrency || "-"}</span>
-              <span><b>限速</b>{downloaderState.config?.rateLimitBps ? `${formatBytes(downloaderState.config.rateLimitBps)}/s` : "不限速"}</span>
-              <span><b>模式</b>{downloaderState.config?.mode === "fast" ? "高速（并行）" : "稳妥（串行）"}</span>
+              <span><b>{t("运行时间")}</b>{downloaderState.uptime ? t("{p0} 分钟", { p0: Math.floor(downloaderState.uptime / 60) }) : "-"}</span>
+              <span><b>{t("任务数")}</b>{downloaderState.tasks?.length || downloaderState.taskCount || 0}</span>
+              <span><b>{t("并发")}</b>{downloaderState.config?.concurrency || "-"}</span>
+              <span><b>{t("限速")}</b>{downloaderState.config?.rateLimitBps ? `${formatBytes(downloaderState.config.rateLimitBps)}/s` : t("不限速")}</span>
+              <span><b>{t("模式")}</b>{downloaderState.config?.mode === "fast" ? t("高速（并行）") : t("稳妥（串行）")}</span>
               {/* R4.25：调度可见化。坑位数与有效在跑数不一致时说明存在僵尸占位
                   （2.6.2 「运行中 1/1 却全部排队中」的矛盾正是这样出现的）。 */}
-              <span><b>调度</b>{`${downloaderState.running ?? 0} 在跑 / ${downloaderState.runningSlots ?? 0} 坑位`}</span>
+              <span><b>{t("调度")}</b>{t("{p0} 在跑 / {p1} 坑位", { p0: downloaderState.running ?? 0, p1: downloaderState.runningSlots ?? 0 })}</span>
               {/* R4.23：移除「媒体源」条目——单一 Go 原生 MTProto 后恒定不变，不再展示。 */}
             </div>
             {typeof downloaderState.runningSlots === "number" && downloaderState.runningSlots > Number(downloaderState.running || 0) && (
-              <p className="error">{`检测到 ${downloaderState.runningSlots - Number(downloaderState.running || 0)} 个僵尸调度坑位（任务状态已非下载中，但旧执行协程未退出）。调度循环会自动清理；若持续出现请查看 Go 下载日志中的「清理幻影 running 占坑」。`}</p>
+              <p className="error">{t("检测到 {p0} 个僵尸调度坑位（任务状态已非下载中，但旧执行协程未退出）。调度循环会自动清理；若持续出现请查看 Go 下载日志中的「清理幻影 running 占坑」。", { p0: downloaderState.runningSlots - Number(downloaderState.running || 0) })}</p>
             )}
             <div className="silent-cache-controls downloader-config-controls">
-              <label className="check-row"><input type="checkbox" checked={downloaderState.config?.enabled !== false} onChange={(e) => saveDownloaderConfig({ enabled: e.target.checked })} /><span>{downloaderState.config?.enabled !== false ? "Go 队列已启用" : "Go 队列已暂停"}</span></label>
-              <label><span>Go 并发</span><select value={String(downloaderState.config?.concurrency || 1)} onChange={(e) => saveDownloaderConfig({ concurrency: Number(e.target.value) })}>
+              <label className="check-row"><input type="checkbox" checked={downloaderState.config?.enabled !== false} onChange={(e) => saveDownloaderConfig({ enabled: e.target.checked })} /><span>{downloaderState.config?.enabled !== false ? t("Go 队列已启用") : t("Go 队列已暂停")}</span></label>
+              <label><span>{t("Go 并发")}</span><select value={String(downloaderState.config?.concurrency || 1)} onChange={(e) => saveDownloaderConfig({ concurrency: Number(e.target.value) })}>
                 {[1, 2, 3, 4, 5, 10].map((value) => <option value={String(value)} key={value}>{value}</option>)}
               </select></label>
-              <label><span>Go 限速</span><select value={String(downloaderState.config?.rateLimitBps || 0)} onChange={(e) => saveDownloaderConfig({ rateLimitBps: Number(e.target.value) })}>
-                <option value="0">不限速</option>
+              <label><span>{t("Go 限速")}</span><select value={String(downloaderState.config?.rateLimitBps || 0)} onChange={(e) => saveDownloaderConfig({ rateLimitBps: Number(e.target.value) })}>
+                <option value="0">{t("不限速")}</option>
                 <option value={String(1024 * 1024)}>1 MB/s</option>
                 <option value={String(5 * 1024 * 1024)}>5 MB/s</option>
                 <option value={String(10 * 1024 * 1024)}>10 MB/s</option>
               </select></label>
-              <label><span>Go 模式</span><select value={downloaderState.config?.mode || "conservative"} onChange={(e) => saveDownloaderConfig({ mode: e.target.value })}>
-                <option value="conservative">稳妥模式（单任务串行，最稳）</option>
-                <option value="fast">高速模式（多任务并行下载）</option>
+              <label><span>{t("Go 模式")}</span><select value={downloaderState.config?.mode || "conservative"} onChange={(e) => saveDownloaderConfig({ mode: e.target.value })}>
+                <option value="conservative">{t("稳妥模式（单任务串行，最稳）")}</option>
+                <option value="fast">{t("高速模式（多任务并行下载）")}</option>
               </select></label>
               {/* R4.23：移除「媒体源传输层」下拉——单一 Go 原生 MTProto 后无意义，
                   旧入口还会把任务建到已自环的 http-bridge 上（2.6.0 后台缓存全挂的帮凶）。 */}
@@ -1390,19 +1397,19 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
             {/* R4.29：媒体 DC 分级探测结果——一眼看出代理放行了哪些 DC、没放行哪些。 */}
             {Object.entries(downloaderState.mediaProbes || {}).map(([key, probe]) => (
               <div className="diagnostics-paths" key={`probe-${key}`}>
-                <p><strong>媒体 DC 探测（{key}）</strong>{probe.summary || "-"}</p>
+                <p><strong>{t("媒体 DC 探测（")}{key}）</strong>{probe.summary || "-"}</p>
                 <p>
                   {Array.isArray(probe.results) && probe.results.length
                     ? probe.results.map((r) => (
                       <span key={r.dc} style={{ marginRight: 12 }}>
-                        {`DC${r.dc} ${r.ok ? "✓" : "✗"}${r.durationMs != null ? ` ${r.durationMs}ms` : ""}${r.ok && r.mtpOk === true ? " · MT握手✓" : r.ok && r.mtpOk === false ? " · MT握手✗(未真正转发)" : ""}`}
+                        {t("DC{p0} {p1}{p2}{p3}", { p0: r.dc, p1: r.ok ? "✓" : "✗", p2: r.durationMs != null ? ` ${r.durationMs}ms` : "", p3: r.ok && r.mtpOk === true ? t(" · MT握手✓") : r.ok && r.mtpOk === false ? t(" · MT握手✗(未真正转发)") : "" })}
                       </span>
                     ))
-                    : "暂无明细"}
+                    : t("暂无明细")}
                 </p>
               </div>
             ))}
-            <p className="hint">{downloaderState.strategy || "Go sidecar 已就绪，等待 Telegram 下载桥接。"}</p>
+            <p className="hint">{downloaderState.strategy || t("Go sidecar 已就绪，等待 Telegram 下载桥接。")}</p>
             {downloaderState.error && <p className="error">{downloaderState.error}</p>}
           </div>}
           {(nativeAccounts.length > 0) && (() => {
@@ -1412,79 +1419,79 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
               <div className="native-account-row" key={`${item.userId}:${item.accountId}`}>
                 <div>
                   <strong>{item.displayName || item.phone || item.accountId}</strong>
-                  <p>{item.ready ? "Go MTProto session 健康" : item.error || "等待 Go 重新登录生成原生 session"}</p>
+                  <p>{item.ready ? t("Go MTProto session 健康") : item.error || t("等待 Go 重新登录生成原生 session")}</p>
                   <small>
-                    {item.consecutiveFailures > 0 ? `连续失败 ${item.consecutiveFailures} 次${item.lastSuccessAt ? `（最近成功 ${formatTime(item.lastSuccessAt)}）` : ""}` : item.lastSuccessAt ? `最近成功 ${formatTime(item.lastSuccessAt)}` : ""}
-                    {orphan ? " · 残留记录（无对应应用内账号）" : ""}
+                    {item.consecutiveFailures > 0 ? t("连续失败 {p0} 次{p1}", { p0: item.consecutiveFailures, p1: item.lastSuccessAt ? t("（最近成功 {p0}）", { p0: formatTime(item.lastSuccessAt) }) : "" }) : item.lastSuccessAt ? t("最近成功 {p0}", { p0: formatTime(item.lastSuccessAt) }) : ""}
+                    {orphan ? t(" · 残留记录（无对应应用内账号）") : ""}
                   </small>
                 </div>
-                <span className={item.ready ? "status-ok" : "status-bad"}>{item.sessionSet ? item.status : "未迁移"}</span>
+                <span className={item.ready ? "status-ok" : "status-bad"}>{item.sessionSet ? item.status : t("未迁移")}</span>
                 {orphan
-                  ? <button className="icon-button danger-button" type="button" onClick={() => deleteOrphanNative(item)}>清理</button>
-                  : <button className="icon-button" type="button" onClick={() => checkNativeAccount(item.accountId)}>健康检查</button>}
+                  ? <button className="icon-button danger-button" type="button" onClick={() => deleteOrphanNative(item)}>{t("清理")}</button>
+                  : <button className="icon-button" type="button" onClick={() => checkNativeAccount(item.accountId)}>{t("健康检查")}</button>}
               </div>
             );
             return <>
               {linked.length > 0 && <div className="cache-speed-card">
                 <div className="cache-speed-head">
-                  <strong>Go 原生账号</strong>
-                  <span>{linked.filter((item) => item.ready).length} / {linked.length} 可用</span>
+                  <strong>{t("Go 原生账号")}</strong>
+                  <span>{linked.filter((item) => item.ready).length} / {linked.length}{t(" 可用")}</span>
                 </div>
                 <div className="native-account-list">
                   {linked.map((item) => renderRow(item))}
                 </div>
-                {linked.length > 1 && <p className="hint">列表中同手机号出现多条记录时，可对不需要的账号点「退出登录」清理（登出会同时删除其 Go 会话记录）。</p>}
+                {linked.length > 1 && <p className="hint">{t("列表中同手机号出现多条记录时，可对不需要的账号点「退出登录」清理（登出会同时删除其 Go 会话记录）。")}</p>}
               </div>}
               {orphans.length > 0 && <div className="cache-speed-card">
                 <div className="cache-speed-head">
-                  <strong>残留记录</strong>
-                  <span>{orphans.length} 条可清理</span>
+                  <strong>{t("残留记录")}</strong>
+                  <span>{orphans.length}{t(" 条可清理")}</span>
                 </div>
                 <div className="native-account-list">
                   {orphans.map((item) => renderRow(item, true))}
                 </div>
-                <p className="hint">这些记录没有对应的应用内账号，多半来自中途放弃的登录流程，不影响使用；点「清理」可从 Go 会话库中删除。</p>
+                <p className="hint">{t("这些记录没有对应的应用内账号，多半来自中途放弃的登录流程，不影响使用；点「清理」可从 Go 会话库中删除。")}</p>
               </div>}
             </>;
           })()}
           {cacheSpeedTest && <div className="cache-speed-card">
             <div className="cache-speed-head">
-              <strong>缓存速度诊断</strong>
-              <span>{cacheSpeedTest.ok ? "完成" : "异常"}</span>
+              <strong>{t("缓存速度诊断")}</strong>
+              <span>{cacheSpeedTest.ok ? t("完成") : t("异常")}</span>
             </div>
             <div className="diagnostics-grid compact">
-              <span><b>实测速度</b>{formatBytes(cacheSpeedTest.result?.speedBps || 0)}/s</span>
-              <span><b>诊断方式</b>{cacheSpeedTest.mode === "aggregate" ? "运行聚合" : "抽样读取"}</span>
-              <span><b>读取样本</b>{formatBytes(cacheSpeedTest.result?.bytesRead || 0)}</span>
-              <span><b>耗时</b>{cacheSpeedTest.result?.durationMs ? `${cacheSpeedTest.result.durationMs} ms` : "-"}</span>
-              <span><b>降级次数</b>{cacheSpeedTest.result?.fallbackCount || 0}</span>
-              <span><b>缓存模式</b>{cacheSpeedTest.cacheMode === "fast" ? "高速（并行）" : "稳妥（串行）"}</span>
+              <span><b>{t("实测速度")}</b>{formatBytes(cacheSpeedTest.result?.speedBps || 0)}/s</span>
+              <span><b>{t("诊断方式")}</b>{cacheSpeedTest.mode === "aggregate" ? t("运行聚合") : t("抽样读取")}</span>
+              <span><b>{t("读取样本")}</b>{formatBytes(cacheSpeedTest.result?.bytesRead || 0)}</span>
+              <span><b>{t("耗时")}</b>{cacheSpeedTest.result?.durationMs ? `${cacheSpeedTest.result.durationMs} ms` : "-"}</span>
+              <span><b>{t("降级次数")}</b>{cacheSpeedTest.result?.fallbackCount || 0}</span>
+              <span><b>{t("缓存模式")}</b>{cacheSpeedTest.cacheMode === "fast" ? t("高速（并行）") : t("稳妥（串行）")}</span>
             </div>
             {cacheSpeedTest.task && <div className="diagnostics-paths">
-              <p><strong>测试文件</strong>{cacheSpeedTest.task.fileName || "Telegram 视频"}</p>
-              <p><strong>任务状态</strong>{cacheSpeedTest.task.status}，已缓存 {formatBytes(cacheSpeedTest.task.downloaded)} / {formatBytes(cacheSpeedTest.task.size)}</p>
+              <p><strong>{t("测试文件")}</strong>{cacheSpeedTest.task.fileName || t("Telegram 视频")}</p>
+              <p><strong>{t("任务状态")}</strong>{cacheSpeedTest.task.status}{t("，已缓存 ")}{formatBytes(cacheSpeedTest.task.downloaded)} / {formatBytes(cacheSpeedTest.task.size)}</p>
               <p><strong>Telegram DC</strong>{cacheSpeedTest.task.dcId || "-"}</p>
-              <p><strong>测试 offset</strong>{formatBytes(cacheSpeedTest.task.testOffset || 0)}</p>
+              <p><strong>{t("测试 offset")}</strong>{formatBytes(cacheSpeedTest.task.testOffset || 0)}</p>
             </div>}
             {cacheSpeedTest.error && <p className="error">{cacheSpeedTest.error}</p>}
             {cacheSpeedTest.note && <p className="hint">{cacheSpeedTest.note}</p>}
-            <p className="hint">诊断速度来自 Go 队列的真实运行任务；如果运行数为 0，速度也会归零，避免排队任务残留速度造成误判。</p>
+            <p className="hint">{t("诊断速度来自 Go 队列的真实运行任务；如果运行数为 0，速度也会归零，避免排队任务残留速度造成误判。")}</p>
           </div>}
           {updateInfo && <div className="update-card">
-            <strong>{updateInfo.updateAvailable ? "发现新版本" : "当前版本已是最新或暂未发现发布版"}</strong>
-            <span>当前：{updateInfo.current || "-"} / 最新：{updateInfo.latest || "-"}</span>
+            <strong>{updateInfo.updateAvailable ? t("发现新版本") : t("当前版本已是最新或暂未发现发布版")}</strong>
+            <span>{t("当前：")}{updateInfo.current || "-"}{t(" / 最新：")}{updateInfo.latest || "-"}</span>
             {updateInfo.error && <small>{updateInfo.error}</small>}
-            <a href={updateInfo.url} target="_blank" rel="noreferrer">打开发布页</a>
+            <a href={updateInfo.url} target="_blank" rel="noreferrer">{t("打开发布页")}</a>
           </div>}
           {diagnostics?.logTail && <LogViewer
-            title="Node 服务日志（最近 200 行，含历史运行记录）"
+            title={t("Node 服务日志（最近 200 行，含历史运行记录）")}
             entries={diagnostics?.nodeLogEntries}
             rawTail={diagnostics?.logTail}
             onClear={() => clearLogs("node")}
             clearBusy={clearingLog === "node"}
           />}
           {diagnostics?.downloaderLogTail && <LogViewer
-            title="Go 下载服务日志（最近 200 行，含历史运行记录）"
+            title={t("Go 下载服务日志（最近 200 行，含历史运行记录）")}
             entries={diagnostics?.downloaderLogEntries}
             rawTail={diagnostics?.downloaderLogTail}
             onClear={() => clearLogs("downloader")}
@@ -1511,6 +1518,10 @@ function LogViewer({ title, entries, rawTail, onClear, clearBusy }) {
   const [levelFilter, setLevelFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [follow, setFollow] = useState(true);
+  // 2.6.74：一键复制当前过滤结果（clipboard API + execCommand 降级）
+  const [copyBusy, setCopyBusy] = useState(false);
+  const [copyDone, setCopyDone] = useState(false);
+  const copyTimerRef = useRef(null);
   const linesRef = useRef(null);
   const source = entries && entries.length
     ? entries
@@ -1545,36 +1556,66 @@ function LogViewer({ title, entries, rawTail, onClear, clearBusy }) {
     URL.revokeObjectURL(url);
   }
 
+  // 一键复制当前过滤结果：剪贴板 API 优先，非安全上下文降级 textarea + execCommand。
+  async function copyLogs() {
+    if (!filtered.length || copyBusy) return;
+    const text = filtered.map((e) => `[${e.level.toUpperCase()}] ${e.text}`).join("\n");
+    setCopyBusy(true);
+    let ok = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        ok = document.execCommand("copy");
+        ta.remove();
+      }
+    } catch { ok = false; }
+    setCopyBusy(false);
+    setCopyDone(ok);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopyDone(false), 2000);
+  }
+
   return (
     <div className="log-viewer">
       <div className="log-viewer-head">
         <strong>{title}</strong>
         <span className="log-counts">
-          <span className="lc-error">{counts.error || 0} 错误</span>
-          <span className="lc-warn">{counts.warn || 0} 警告</span>
-          <span className="lc-info">{counts.info || 0} 信息</span>
+          <span className="lc-error">{counts.error || 0}{t(" 错误")}</span>
+          <span className="lc-warn">{counts.warn || 0}{t(" 警告")}</span>
+          <span className="lc-info">{counts.info || 0}{t(" 信息")}</span>
         </span>
-        <button className="icon-button" type="button" disabled={!filtered.length} onClick={exportLogs} title="导出当前过滤结果为 .txt">导出日志</button>
-        {onClear && <button className="icon-button danger-button" type="button" disabled={clearBusy} onClick={onClear}>清空日志</button>}
+        <button className="icon-button" type="button" disabled={!filtered.length || copyBusy} onClick={copyLogs} title={t("复制当前过滤结果到剪贴板")}>
+          <Copy size={13} />{copyDone ? t("已复制") : t("复制日志")}
+        </button>
+        <button className="icon-button" type="button" disabled={!filtered.length} onClick={exportLogs} title={t("导出当前过滤结果为 .txt")}>{t("导出日志")}</button>
+        {onClear && <button className="icon-button danger-button" type="button" disabled={clearBusy} onClick={onClear}>{t("清空日志")}</button>}
       </div>
       <div className="log-toolbar">
         <div className="log-level-filter">
           {["all", "error", "warn", "info"].map((lv) => (
             <button key={lv} className={cx("log-level-btn", levelFilter === lv && "active")} type="button" onClick={() => setLevelFilter(lv)}>
-              {lv === "all" ? "全部" : lv === "error" ? "错误" : lv === "warn" ? "警告" : "信息"}
+              {lv === "all" ? t("全部") : lv === "error" ? t("错误") : lv === "warn" ? t("警告") : t("信息")}
             </button>
           ))}
         </div>
-        <input className="log-search" placeholder="搜索日志内容…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input className="log-search" placeholder={t("搜索日志内容…")} value={search} onChange={(e) => setSearch(e.target.value)} />
         <label className="log-follow-toggle">
           <input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} />
-          <span>跟随最新</span>
+          <span>{t("跟随最新")}</span>
         </label>
       </div>
       <div className="log-lines" ref={linesRef}>
         {filtered.length ? filtered.map((e, i) => (
           <div className={`log-line ${e.level}`} key={i}>{e.text}</div>
-        )) : <div className="empty">没有匹配的日志</div>}
+        )) : <div className="empty">{t("没有匹配的日志")}</div>}
       </div>
     </div>
   );
@@ -1584,23 +1625,23 @@ function InfoModal({ announcements, about, open, onClose }) {
   if (!open) return null;
   return (
     <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <div className="modal announcement-modal" role="dialog" aria-modal="true" aria-label="公告与关于">
-        <button className="close" onClick={onClose} title="关闭"><X size={18} /></button>
-        <h2>公告</h2>
+      <div className="modal announcement-modal" role="dialog" aria-modal="true" aria-label={t("公告与关于")}>
+        <button className="close" onClick={onClose} title={t("关闭")}><X size={18} /></button>
+        <h2>{t("公告")}</h2>
         <div className="announcement-list">
           {announcements.map((item) => <article className="announcement-item" key={item.id}>
             <strong>{item.title}</strong>
             <span>{item.version ? `v${item.version} · ` : ""}{formatTime(item.createdAt)}</span>
             <p>{item.body}</p>
           </article>)}
-          {!announcements.length && <div className="empty">暂无公告</div>}
+          {!announcements.length && <div className="empty">{t("暂无公告")}</div>}
           <article className="announcement-item about-item">
-            <strong>{about?.title || "关于 Feigram"}</strong>
-            <p>{about?.body || "Feigram 是第三方开发的非官方 Telegram 客户端。"}</p>
-            {about?.releaseUrl && <a href={about.releaseUrl} target="_blank" rel="noreferrer">发布仓库</a>}
-            {about?.privacyPolicyUrl && <a href={about.privacyPolicyUrl} target="_blank" rel="noreferrer">隐私政策</a>}
-            {about?.termsUrl && <a href={about.termsUrl} target="_blank" rel="noreferrer">服务条款</a>}
-            {about?.supportEmail && <a href={`mailto:${about.supportEmail}`}>支持邮箱</a>}
+            <strong>{about?.title || t("关于 Feigram")}</strong>
+            <p>{about?.body || t("Feigram 是第三方开发的非官方 Telegram 客户端。")}</p>
+            {about?.releaseUrl && <a href={about.releaseUrl} target="_blank" rel="noreferrer">{t("发布仓库")}</a>}
+            {about?.privacyPolicyUrl && <a href={about.privacyPolicyUrl} target="_blank" rel="noreferrer">{t("隐私政策")}</a>}
+            {about?.termsUrl && <a href={about.termsUrl} target="_blank" rel="noreferrer">{t("服务条款")}</a>}
+            {about?.supportEmail && <a href={`mailto:${about.supportEmail}`}>{t("支持邮箱")}</a>}
           </article>
         </div>
       </div>
@@ -1653,30 +1694,30 @@ function CachePanel({ silentCacheState = {}, silentCaches = [], onRefresh, onCon
   return (
     <div className="silent-cache-panel">
       <div className="silent-cache-head">
-        <strong>后台缓存</strong>
-        <button className="icon-button" type="button" onClick={onRefresh}><RefreshCw size={14} />刷新</button>
+        <strong>{t("后台缓存")}</strong>
+        <button className="icon-button" type="button" onClick={onRefresh}><RefreshCw size={14} />{t("刷新")}</button>
       </div>
       {/* R4.46：引擎说明——下载统一走 Go 原生 MTProto（gotd 官方下载内核），
           此处只控制「后台缓存」这类自动任务的调度策略，与手动下载共用同一引擎。 */}
-      <p className="silent-cache-engine">下载引擎：Go 原生 MTProto（gotd 官方下载内核）· 支持断点续传与限流自动等待</p>
+      <p className="silent-cache-engine">{t("下载引擎：Go 原生 MTProto（gotd 官方下载内核）· 支持断点续传与限流自动等待")}</p>
       {/* R4.49：调度控件（开关/速率/并发/模式）与诊断页「Go 下载服务」下发同一份 Go 配置，
           属重复入口——统一收敛到运行诊断页，此处只保留状态展示与任务列表。 */}
-      <p className="silent-cache-hint">调度设置（开关 / 限速 / 并发 / 模式）已统一移至「运行诊断 → Go 下载服务」。</p>
+      <p className="silent-cache-hint">{t("调度设置（开关 / 限速 / 并发 / 模式）已统一移至「运行诊断 → Go 下载服务」。")}</p>
       <div className="cache-runtime-summary">
-        <span><b>运行中</b>{silentCacheState.running || 0} / {silentCacheState.effectiveConcurrency || 1}{conservative ? "（保守模式）" : ""}</span>
+        <span><b>{t("运行中")}</b>{silentCacheState.running || 0} / {silentCacheState.effectiveConcurrency || 1}{conservative ? t("（保守模式）") : ""}</span>
         {/* R4.23：移除「传输层 HTTP 回退」统计——单一 Go 原生 MTProto 后恒定，且「回退」一词易误导。 */}
-        <span><b>任务数</b>{activeCaches.length}</span>
+        <span><b>{t("任务数")}</b>{activeCaches.length}</span>
       </div>
       {error && <p className="error">{error}</p>}
       {activeCaches.length > 0 && <div className="silent-cache-bulk">
-        <button type="button" className="icon-button" onClick={() => setSelectedIds(activeCaches.map((task) => task.id))}>全选当前</button>
-        <button type="button" className="icon-button" onClick={() => setSelectedIds([])} disabled={!selectedIds.length}>清空选择</button>
-        <button type="button" className="icon-button danger-button" onClick={cancelSelected} disabled={!selectedIds.length}>取消选中{selectedIds.length ? ` (${selectedIds.length})` : ""}</button>
+        <button type="button" className="icon-button" onClick={() => setSelectedIds(activeCaches.map((task) => task.id))}>{t("全选当前")}</button>
+        <button type="button" className="icon-button" onClick={() => setSelectedIds([])} disabled={!selectedIds.length}>{t("清空选择")}</button>
+        <button type="button" className="icon-button danger-button" onClick={cancelSelected} disabled={!selectedIds.length}>{t("取消选中")}{selectedIds.length ? ` (${selectedIds.length})` : ""}</button>
       </div>}
       <div className="silent-cache-list">
         {activeCaches.map((task) => {
           const progress = task.size ? Math.min(100, Math.round((Number(task.downloaded || 0) / Number(task.size)) * 100)) : 0;
-          const statusText = task.status === "running" || task.status === "downloading" ? "下载中" : task.status === "queued" ? "排队中" : task.status === "paused" ? "已暂停" : task.status === "completed" ? "已完成" : task.status === "cancelled" ? "已取消" : "失败";
+          const statusText = task.status === "running" || task.status === "downloading" ? t("下载中") : task.status === "queued" ? t("排队中") : task.status === "paused" ? t("已暂停") : task.status === "completed" ? t("已完成") : task.status === "cancelled" ? t("已取消") : t("失败");
           return (
             <div
               className="silent-cache-row"
@@ -1693,12 +1734,12 @@ function CachePanel({ silentCacheState = {}, silentCaches = [], onRefresh, onCon
             >
               <div className="silent-cache-title">
                 <input className="silent-cache-check" type="checkbox" checked={selectedSet.has(task.id)} onChange={(event) => toggleSelection(task.id, event.target.checked)} onClick={(event) => event.stopPropagation()} />
-                <strong title={task.fileName}>{task.fileName || "Telegram 视频"}</strong>
+                <strong title={task.fileName}>{task.fileName || t("Telegram 视频")}</strong>
                 <span>{statusText}</span>
                 {(task.status === "error" || task.status === "paused") && onStart && (
-                  <button type="button" title="开始，从断点续传" onClick={() => onStart?.(task)}><Play size={12} /></button>
+                  <button type="button" title={t("开始，从断点续传")} onClick={() => onStart?.(task)}><Play size={12} /></button>
                 )}
-                {task.status !== "completed" && task.status !== "cancelled" && <button type="button" title="取消缓存" onClick={() => onCancel?.(task)}><X size={12} /></button>}
+                {task.status !== "completed" && task.status !== "cancelled" && <button type="button" title={t("取消缓存")} onClick={() => onCancel?.(task)}><X size={12} /></button>}
               </div>
               <div className="silent-cache-meta">
                 <span>{formatBytes(task.downloaded)} / {formatBytes(task.size)}</span>
@@ -1710,7 +1751,7 @@ function CachePanel({ silentCacheState = {}, silentCaches = [], onRefresh, onCon
             </div>
           );
         })}
-        {!activeCaches.length && <div className="empty">暂无进行中的缓存任务——已完成的视频请在「资源库」查看</div>}
+        {!activeCaches.length && <div className="empty">{t("暂无进行中的缓存任务——已完成的视频请在「资源库」查看")}</div>}
       </div>
     </div>
   );
@@ -1735,13 +1776,13 @@ function DownloadCenter({ open, downloads, onStart, onCancel, onClear, onDelete,
   if (!open) return null;
 
   const statusText = {
-    queued: "排队中",
-    downloading: "下载中",
-    running: "下载中",
-    completed: "已完成",
-    cancelled: "已暂停",
-    paused: "已暂停",
-    error: "失败"
+    queued: t("排队中"),
+    downloading: t("下载中"),
+    running: t("下载中"),
+    completed: t("已完成"),
+    cancelled: t("已暂停"),
+    paused: t("已暂停"),
+    error: t("失败")
   };
   const statusKind = (status) => (status === "running" || status === "downloading" ? "downloading" : status === "paused" ? "cancelled" : status);
   const progressFor = (item) => item.size ? Math.min(100, Math.round((Number(item.downloaded || 0) / Number(item.size)) * 100)) : 0;
@@ -1756,16 +1797,16 @@ function DownloadCenter({ open, downloads, onStart, onCancel, onClear, onDelete,
     ...silentCaches.filter((item) => item.status !== "completed").map((item) => ({ ...item, src: "cache" }))
   ];
   const srcNav = [
-    { key: "all", label: "全部任务", count: unified.length },
-    { key: "manual", label: "手动下载", count: unified.filter((item) => item.src === "manual").length },
-    { key: "cache", label: "自动缓存", count: unified.filter((item) => item.src === "cache").length }
+    { key: "all", label: t("全部任务"), count: unified.length },
+    { key: "manual", label: t("手动下载"), count: unified.filter((item) => item.src === "manual").length },
+    { key: "cache", label: t("自动缓存"), count: unified.filter((item) => item.src === "cache").length }
   ];
   const bySrc = srcFilter === "all" ? unified : unified.filter((item) => item.src === srcFilter);
   const chips = [
-    { key: "all", label: "全部", count: bySrc.length },
-    { key: "downloading", label: "进行中", count: bySrc.filter((item) => statusKind(item.status) === "downloading").length },
-    { key: "queued", label: "排队", count: bySrc.filter((item) => statusKind(item.status) === "queued").length },
-    { key: "error", label: "失败", count: bySrc.filter((item) => statusKind(item.status) === "error").length }
+    { key: "all", label: t("全部"), count: bySrc.length },
+    { key: "downloading", label: t("进行中"), count: bySrc.filter((item) => statusKind(item.status) === "downloading").length },
+    { key: "queued", label: t("排队"), count: bySrc.filter((item) => statusKind(item.status) === "queued").length },
+    { key: "error", label: t("失败"), count: bySrc.filter((item) => statusKind(item.status) === "error").length }
   ];
   const byQuery = query.trim() ? bySrc.filter((item) => (item.fileName || "").toLowerCase().includes(query.trim().toLowerCase())) : bySrc;
   const visible = statusFilter === "all" ? byQuery : byQuery.filter((item) => statusKind(item.status) === statusFilter);
@@ -1795,32 +1836,32 @@ function DownloadCenter({ open, downloads, onStart, onCancel, onClear, onDelete,
   return (
     <div className="dl-page">
       <aside className="dl-side">
-        <label className="dl-search"><Search size={15} /><input placeholder="搜索下载任务" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-        <nav className="dl-side-nav" aria-label="任务来源筛选">
+        <label className="dl-search"><Search size={15} /><input placeholder={t("搜索下载任务")} value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+        <nav className="dl-side-nav" aria-label={t("任务来源筛选")}>
           {srcNav.map((nav) => <button key={nav.key} type="button" className={cx(srcFilter === nav.key && "active")} onClick={() => setSrcFilter(nav.key)}>
             {nav.key === "manual" ? <CloudDownload size={16} /> : nav.key === "cache" ? <RefreshCw size={16} /> : <Download size={16} />}
             <span>{nav.label}</span>
             <b>{nav.count}</b>
           </button>)}
         </nav>
-        <div className="dl-side-note"><b>统一队列</b><span>按优先级顺序执行 · 缓存让位手动</span>{hiddenActive > 0 && <span className="dl-side-hidden">静默缓存 {hiddenActive} 项（完成后入资源库）</span>}</div>
+        <div className="dl-side-note"><b>{t("统一队列")}</b><span>{t("按优先级顺序执行 · 缓存让位手动")}</span>{hiddenActive > 0 && <span className="dl-side-hidden">{t("静默缓存 ")}{hiddenActive}{t(" 项（完成后入资源库）")}</span>}</div>
         {activeCacheRows.length > 0 && (
           <div className="dl-side-ops">
-            <button type="button" onClick={() => setSelectedCacheIds(activeCacheRows.map((task) => task.id))}>全选缓存</button>
-            <span>缓存运行 {silentCacheState.running || 0} / {silentCacheState.effectiveConcurrency || 1}</span>
-            <button type="button" className="dl-side-ops-refresh" onClick={onRefreshSilentCaches} title="刷新缓存任务" aria-label="刷新缓存任务"><RefreshCw size={13} /></button>
+            <button type="button" onClick={() => setSelectedCacheIds(activeCacheRows.map((task) => task.id))}>{t("全选缓存")}</button>
+            <span>{t("缓存运行 ")}{silentCacheState.running || 0} / {silentCacheState.effectiveConcurrency || 1}</span>
+            <button type="button" className="dl-side-ops-refresh" onClick={onRefreshSilentCaches} title={t("刷新缓存任务")} aria-label={t("刷新缓存任务")}><RefreshCw size={13} /></button>
           </div>
         )}
       </aside>
       <section className="dl-main">
         <header className="dl-head">
           <div className="dl-head-t">
-            <h2>下载中心</h2>
-            <p>手动下载与后台缓存合并为同一队列 · 按优先级顺序执行</p>
+            <h2>{t("下载中心")}</h2>
+            <p>{t("手动下载与后台缓存合并为同一队列 · 按优先级顺序执行")}</p>
           </div>
           <div className="dl-head-actions">
-            <button type="button" className="dl-ghost-btn" onClick={pauseAllManual} title="暂停全部进行中的手动下载"><Pause size={14} />全部暂停</button>
-            <button type="button" className="dl-ghost-btn dl-ghost-btn--pri" onClick={retryAllManual} title="重试全部失败/已暂停的手动下载"><RefreshCw size={14} />全部重试</button>
+            <button type="button" className="dl-ghost-btn" onClick={pauseAllManual} title={t("暂停全部进行中的手动下载")}><Pause size={14} />{t("全部暂停")}</button>
+            <button type="button" className="dl-ghost-btn dl-ghost-btn--pri" onClick={retryAllManual} title={t("重试全部失败/已暂停的手动下载")}><RefreshCw size={14} />{t("全部重试")}</button>
           </div>
         </header>
         <div className="fn-chips download-tabs">
@@ -1834,8 +1875,8 @@ function DownloadCenter({ open, downloads, onStart, onCancel, onClear, onDelete,
           {srcNav.map((nav) => <button key={nav.key} className={cx("fn-chip", srcFilter === nav.key && "active")} onClick={() => setSrcFilter(nav.key)}>{nav.label} {nav.count}</button>)}
         </div>
         {(bulkError || selectedCacheIds.length > 0) && <div className="dl-bulk-bar">
-          <button type="button" className="icon-button" onClick={() => setSelectedCacheIds([])} disabled={!selectedCacheIds.length}>清空选择</button>
-          <button type="button" className="icon-button danger-button" onClick={cancelSelectedCache} disabled={!selectedCacheIds.length}>取消选中缓存{selectedCacheIds.length ? ` (${selectedCacheIds.length})` : ""}</button>
+          <button type="button" className="icon-button" onClick={() => setSelectedCacheIds([])} disabled={!selectedCacheIds.length}>{t("清空选择")}</button>
+          <button type="button" className="icon-button danger-button" onClick={cancelSelectedCache} disabled={!selectedCacheIds.length}>{t("取消选中缓存")}{selectedCacheIds.length ? ` (${selectedCacheIds.length})` : ""}</button>
         </div>}
         {bulkError && <p className="download-error">{bulkError}</p>}
         <div className="dl-rows">
@@ -1847,8 +1888,8 @@ function DownloadCenter({ open, downloads, onStart, onCancel, onClear, onDelete,
             const kind = item.kind || "video";
             const state = statusText[item.status] || item.status;
             const stateLabel = item.status === "downloading" || item.status === "running"
-              ? `下载中 · ${progress}%`
-              : item.status === "error" ? `失败 · ${friendlyTaskError(item.error, item.status)}` : state;
+              ? t("下载中 · {p0}%", { p0: progress })
+              : item.status === "error" ? t("失败 · {p0}", { p0: friendlyTaskError(item.error, item.status) }) : state;
             const stateCls = statusKind(item.status) === "downloading" ? "run" : statusKind(item.status) === "completed" ? "done" : statusKind(item.status) === "error" ? "err" : "wait";
             return (
               <article
@@ -1877,7 +1918,7 @@ function DownloadCenter({ open, downloads, onStart, onCancel, onClear, onDelete,
                   <input
                     className="dl-cache-check"
                     type="checkbox"
-                    aria-label="选中缓存任务"
+                    aria-label={t("选中缓存任务")}
                     checked={selectedSet.has(item.id)}
                     onChange={(event) => setSelectedCacheIds((ids) => {
                       const set = new Set(ids);
@@ -1894,8 +1935,8 @@ function DownloadCenter({ open, downloads, onStart, onCancel, onClear, onDelete,
                 </span>
                 <div className="dl-row-body">
                   <div className="dl-row-top">
-                    <strong title={item.fileName || "Telegram 媒体"}>{item.fileName || "Telegram 媒体"}</strong>
-                    <span className={cx("dl-src", isCache && "dl-src--cache")}>{isCache ? "缓存" : "手动"}</span>
+                    <strong title={item.fileName || t("Telegram 媒体")}>{item.fileName || t("Telegram 媒体")}</strong>
+                    <span className={cx("dl-src", isCache && "dl-src--cache")}>{isCache ? t("缓存") : t("手动")}</span>
                     <span className={cx("dl-state", `dl-state--${stateCls}`)}>{stateLabel}</span>
                   </div>
                   <div className="dl-row-bar"><i style={{ width: `${progress}%` }} /></div>
@@ -1904,18 +1945,18 @@ function DownloadCenter({ open, downloads, onStart, onCancel, onClear, onDelete,
                   {formatBytes(item.downloaded)} / {formatBytes(item.size)}{item.status === "downloading" || item.status === "running" ? ` · ${formatBytes(item.speedBps)}/s` : ""}
                 </div>
                 <div className="dl-row-acts" onClick={(event) => event.stopPropagation()}>
-                  {canPlay && <button className="dl-act" title="播放" onClick={() => onPlay(item)}><Play size={14} /></button>}
-                  {isCache && (item.status === "paused" || item.status === "error") && <button className="dl-act" title="续传" onClick={() => onStartSilentCache?.(item)}><Play size={14} /></button>}
-                  {!isCache && item.status !== "downloading" && item.status !== "completed" && <button className="dl-act" title="开始" onClick={() => onStart(item)}><Play size={14} /></button>}
-                  {isCache && active && <button className="dl-act" title="取消缓存" onClick={() => onCancelSilentCache?.(item)}><X size={14} /></button>}
-                  {!isCache && item.status === "downloading" && <button className="dl-act" title="取消" onClick={() => onCancel(item)}><X size={14} /></button>}
-                  {!isCache && <button className="dl-act" title="清除记录" onClick={() => onClear(item)}><X size={14} /></button>}
-                  {!isCache && <button className="dl-act dl-act--danger" title="删除缓存文件" onClick={() => onDelete(item)}><Trash2 size={14} /></button>}
+                  {canPlay && <button className="dl-act" title={t("播放")} onClick={() => onPlay(item)}><Play size={14} /></button>}
+                  {isCache && (item.status === "paused" || item.status === "error") && <button className="dl-act" title={t("续传")} onClick={() => onStartSilentCache?.(item)}><Play size={14} /></button>}
+                  {!isCache && item.status !== "downloading" && item.status !== "completed" && <button className="dl-act" title={t("开始")} onClick={() => onStart(item)}><Play size={14} /></button>}
+                  {isCache && active && <button className="dl-act" title={t("取消缓存")} onClick={() => onCancelSilentCache?.(item)}><X size={14} /></button>}
+                  {!isCache && item.status === "downloading" && <button className="dl-act" title={t("取消")} onClick={() => onCancel(item)}><X size={14} /></button>}
+                  {!isCache && <button className="dl-act" title={t("清除记录")} onClick={() => onClear(item)}><X size={14} /></button>}
+                  {!isCache && <button className="dl-act dl-act--danger" title={t("删除缓存文件")} onClick={() => onDelete(item)}><Trash2 size={14} /></button>}
                 </div>
               </article>
             );
           })}
-          {!visible.length && <div className="empty">暂无进行中的任务——已完成的下载会自动转入资源库。</div>}
+          {!visible.length && <div className="empty">{t("暂无进行中的任务——已完成的下载会自动转入资源库。")}</div>}
         </div>
       </section>
     </div>
@@ -1929,14 +1970,14 @@ function PlaybackModal({ item, playerMode, onClose }) {
   const download = mediaUrl(item.accountId, item.peerId, item.messageId);
   return (
     <div className="modal-backdrop playback-backdrop">
-      <div className="modal playback-modal" role="dialog" aria-modal="true" aria-label="视频播放">
-        <button className="close" onClick={onClose} title="关闭"><X size={18} /></button>
-        <h2>{item.fileName || "视频播放"}</h2>
+      <div className="modal playback-modal" role="dialog" aria-modal="true" aria-label={t("视频播放")}>
+        <button className="close" onClick={onClose} title={t("关闭")}><X size={18} /></button>
+        <h2>{item.fileName || t("视频播放")}</h2>
         <div className="playback-stage">
           {playerMode === "local"
-            ? <a className="video-load-button local-player-link" href={download}>下载后用本地播放器打开</a>
+            ? <a className="video-load-button local-player-link" href={download}>{t("下载后用本地播放器打开")}</a>
             : <FeigramVideo src={src} onError={() => setFailed(true)} />}
-          {failed ? <div className="video-fallback">当前视频编码无法直接在线播放，请切换本地播放器模式或下载到本地播放。</div> : null}
+          {failed ? <div className="video-fallback">{t("当前视频编码无法直接在线播放，请切换本地播放器模式或下载到本地播放。")}</div> : null}
         </div>
       </div>
     </div>
@@ -1954,7 +1995,7 @@ function ChatInfoPanel({ open, accountId, chat, details, loading, autoCacheKinds
   const fileRows = resources.filter((file) => file.kind === "file" || file.kind === "video").slice(0, 5);
   const isCached = (file) => Boolean(cachedKeys?.has(`${chat.id}:${file.id}`));
   const membersLabel = info.participantsCount
-    ? `${info.participantsCount.toLocaleString("zh-CN")} 位${info.type === "channel" ? "订阅者" : "成员"}`
+    ? t("{p0} 位{p1}", { p0: info.participantsCount.toLocaleString("zh-CN"), p1: info.type === "channel" ? t("订阅者") : t("成员") })
     : info.username ? `@${info.username}` : info.type;
   return (
     <aside className="chat-info-panel info-v3">
@@ -1962,12 +2003,12 @@ function ChatInfoPanel({ open, accountId, chat, details, loading, autoCacheKinds
         <div className="info-head">
           <Avatar accountId={accountId} peerId={chat.id} label={info.title || chat.title} size={84} />
           <h3>{info.title || chat.title}</h3>
-          <p>{membersLabel}{info.type === "channel" || info.type === "group" ? " · 已加入媒体索引" : ""}</p>
-          <button className="icon-button info-close" onClick={onClose} title="关闭"><X size={16} /></button>
+          <p>{membersLabel}{info.type === "channel" || info.type === "group" ? t(" · 已加入媒体索引") : ""}</p>
+          <button className="icon-button info-close" onClick={onClose} title={t("关闭")}><X size={16} /></button>
         </div>
-        {loading ? <div className="empty">加载中</div> : <>
+        {loading ? <div className="empty">{t("加载中")}</div> : <>
           <section className="info-sec">
-            <div className="info-sec-head"><h4>共享媒体</h4><button type="button" onClick={() => onViewChange?.("library")}>查看全部</button></div>
+            <div className="info-sec-head"><h4>{t("共享媒体")}</h4><button type="button" onClick={() => onViewChange?.("library")}>{t("查看全部")}</button></div>
             <div className="info-media-grid">
               {mediaTiles.map((file) => <button className="info-media-tile" type="button" key={`${file.id}-${file.fileName}`} onClick={() => onOpenMedia?.(file)} title={file.fileName}>
                 {file.kind === "image"
@@ -1979,23 +2020,23 @@ function ChatInfoPanel({ open, accountId, chat, details, loading, autoCacheKinds
                   </>}
                 {isCached(file) && <i className="info-tile-cached"><Check size={11} /></i>}
               </button>)}
-              {!mediaTiles.length && <div className="empty">暂无共享媒体</div>}
+              {!mediaTiles.length && <div className="empty">{t("暂无共享媒体")}</div>}
             </div>
           </section>
           <section className="info-sec">
-            <div className="info-sec-head"><h4>文件</h4><button type="button" onClick={() => onViewChange?.("downloads")}>下载中心</button></div>
+            <div className="info-sec-head"><h4>{t("文件")}</h4><button type="button" onClick={() => onViewChange?.("downloads")}>{t("下载中心")}</button></div>
             {fileRows.map((file) => <button className="info-file-row" type="button" key={`${file.id}-${file.fileName}`} onClick={() => onOpenMedia?.(file)}>
               <span className={cx("info-file-ic", file.kind === "image" && "is-image")}>{file.kind === "image" ? <Image size={16} /> : file.kind === "video" ? <Play size={16} /> : <FileText size={16} />}</span>
               <span className="info-file-copy">
-                <b>{file.fileName || `消息 ${file.id}`}</b>
-                <small>{isCached(file) ? "已缓存 · " : ""}{formatBytes(file.size)}</small>
+                <b>{file.fileName || t("消息 {p0}", { p0: file.id })}</b>
+                <small>{isCached(file) ? t("已缓存 · ") : ""}{formatBytes(file.size)}</small>
               </span>
             </button>)}
-            {!fileRows.length && <div className="empty">暂无文件</div>}
+            {!fileRows.length && <div className="empty">{t("暂无文件")}</div>}
           </section>
           <section className="info-sec">
-            <div className="info-sec-head"><h4>自动缓存</h4></div>
-            {[["video", "缓存此会话新视频"], ["image", "缓存此会话新图片"], ["file", "缓存此会话新文件"]].map(([kind, kindLabel]) => (
+            <div className="info-sec-head"><h4>{t("自动缓存")}</h4></div>
+            {[["video", t("缓存此会话新视频")], ["image", t("缓存此会话新图片")], ["file", t("缓存此会话新文件")]].map(([kind, kindLabel]) => (
               <label className="info-autocache" key={kind}>
                 <span>{kindLabel}</span>
                 <input
@@ -2007,7 +2048,7 @@ function ChatInfoPanel({ open, accountId, chat, details, loading, autoCacheKinds
                 <i className="info-switch" aria-hidden="true" />
               </label>
             ))}
-            <small className="info-autocache-hint">开启后，本会话新收到的对应类型媒体自动进入后台缓存；视频还支持向历史消息深度补扫。</small>
+            <small className="info-autocache-hint">{t("开启后，本会话新收到的对应类型媒体自动进入后台缓存；视频还支持向历史消息深度补扫。")}</small>
             {autoCacheResult && <p className="info-cache-result">{autoCacheResult}</p>}
           </section>
         </>}
@@ -2033,33 +2074,33 @@ function LibraryPage({ accountId, downloads = [], silentCaches = [], onPlay, onL
   const [query, setQuery] = useState("");
   const cached = libraryItems(downloads, silentCaches);
   const kinds = [
-    { key: "all", label: "全部媒体" },
-    { key: "video", label: "视频" },
-    { key: "image", label: "图片" },
-    { key: "file", label: "文件" }
+    { key: "all", label: t("全部媒体") },
+    { key: "video", label: t("视频") },
+    { key: "image", label: t("图片") },
+    { key: "file", label: t("文件") }
   ];
   const countFor = (key) => key === "all" ? cached.length : cached.filter((task) => (task.kind || "video") === key).length;
   const byKind = filter === "all" ? cached : cached.filter((task) => (task.kind || "video") === filter);
   const visible = query.trim() ? byKind.filter((task) => (task.fileName || "").toLowerCase().includes(query.trim().toLowerCase())) : byKind;
-  const kindLabel = (kind) => kind === "video" ? "视频" : kind === "image" ? "图片" : "文件";
+  const kindLabel = (kind) => kind === "video" ? t("视频") : kind === "image" ? t("图片") : t("文件");
   return (
     <div className="dl-page lib-page">
       <aside className="dl-side">
-        <label className="dl-search"><Search size={15} /><input placeholder="搜索已归档媒体" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-        <nav className="dl-side-nav" aria-label="媒体类型筛选">
+        <label className="dl-search"><Search size={15} /><input placeholder={t("搜索已归档媒体")} value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+        <nav className="dl-side-nav" aria-label={t("媒体类型筛选")}>
           {kinds.map((kind) => <button key={kind.key} type="button" className={cx(filter === kind.key && "active")} onClick={() => setFilter(kind.key)}>
             {kind.key === "video" ? <Play size={16} /> : kind.key === "image" ? <Image size={16} /> : kind.key === "file" ? <FileText size={16} /> : <Library size={16} />}
             <span>{kind.label}</span>
             <b>{countFor(kind.key)}</b>
           </button>)}
         </nav>
-        <div className="dl-side-note"><b>自动归档</b><span>下载或缓存完成的媒体会自动收录到这里</span></div>
+        <div className="dl-side-note"><b>{t("自动归档")}</b><span>{t("下载或缓存完成的媒体会自动收录到这里")}</span></div>
       </aside>
       <section className="dl-main">
         <header className="dl-head">
           <div className="dl-head-t">
-            <h2>资源库</h2>
-            <p>下载与缓存完成的媒体自动归档在这里 · 共 {cached.length} 项</p>
+            <h2>{t("资源库")}</h2>
+            <p>{t("下载与缓存完成的媒体自动归档在这里 · 共 ")}{cached.length}{t(" 项")}</p>
           </div>
         </header>
         <div className="fn-chips lib-chips">
@@ -2069,11 +2110,11 @@ function LibraryPage({ accountId, downloads = [], silentCaches = [], onPlay, onL
           {visible.map((task) => {
             const kind = task.kind || "video";
             const state = task.status === "completed"
-              ? { label: "已缓存", cls: "done" }
-              : task.status === "error" ? { label: "失败", cls: "err" } : { label: "缓存中", cls: "run" };
+              ? { label: t("已缓存"), cls: "done" }
+              : task.status === "error" ? { label: t("失败"), cls: "err" } : { label: t("缓存中"), cls: "run" };
             const canThumb = kind !== "file" && task.accountId && task.peerId && task.messageId;
             return (
-              <button className="lib-tile" key={task.id} onClick={() => onPlay(task)} title={task.fileName || `消息 ${task.messageId}`}>
+              <button className="lib-tile" key={task.id} onClick={() => onPlay(task)} title={task.fileName || t("消息 {p0}", { p0: task.messageId })}>
                 <span className={cx("lib-thumb", `lib-thumb--${kind}`)} aria-hidden="true">
                   {canThumb && <LibTileThumb accountId={task.accountId} peerId={task.peerId} messageId={task.messageId} />}
                   {!canThumb && (kind === "image" ? <Image size={22} className="lib-thumb-ic" /> : kind === "file" ? <FileText size={22} className="lib-thumb-ic" /> : <Play size={22} className="lib-thumb-ic" />)}
@@ -2082,7 +2123,7 @@ function LibraryPage({ accountId, downloads = [], silentCaches = [], onPlay, onL
                 </span>
                 <span className="lib-tile-meta">
                   <span className="lib-tile-line">
-                    <strong>{task.fileName || `消息 ${task.messageId}`}</strong>
+                    <strong>{task.fileName || t("消息 {p0}", { p0: task.messageId })}</strong>
                     <b className={cx("lib-state", `lib-state--${state.cls}`)}>{state.label}</b>
                   </span>
                   <small>{kindLabel(kind)} · {formatBytes(task.size)} · {formatTime(task.updatedAt || task.createdAt)}</small>
@@ -2094,8 +2135,8 @@ function LibraryPage({ accountId, downloads = [], silentCaches = [], onPlay, onL
                     className="lib-tile-locate"
                     role="button"
                     tabIndex={0}
-                    title="跳转来源会话并定位该消息"
-                    aria-label="跳转来源会话并定位该消息"
+                    title={t("跳转来源会话并定位该消息")}
+                    aria-label={t("跳转来源会话并定位该消息")}
                     onClick={(event) => { event.stopPropagation(); onLocate(task); }}
                     onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); onLocate(task); } }}
                   >
@@ -2107,11 +2148,11 @@ function LibraryPage({ accountId, downloads = [], silentCaches = [], onPlay, onL
           })}
           {!visible.length && <div className="fn-card fn-empty" style={{ gridColumn: "1 / -1" }}>
             <Library size={28} />
-            <h3>{filter === "all" ? "资源库为空" : "该分类下暂无资源"}</h3>
-            <span>下载或缓存完成的媒体会自动收录到这里</span>
+            <h3>{filter === "all" ? t("资源库为空") : t("该分类下暂无资源")}</h3>
+            <span>{t("下载或缓存完成的媒体会自动收录到这里")}</span>
           </div>}
         </div>
-        {!accountId && <p className="lib-hint">尚未选择 Telegram 账号，部分媒体可能无法打开。</p>}
+        {!accountId && <p className="lib-hint">{t("尚未选择 Telegram 账号，部分媒体可能无法打开。")}</p>}
       </section>
     </div>
   );
@@ -2169,11 +2210,11 @@ function Composer({ onSubmit }) {
               submit(event);
             }
           }}
-          placeholder="输入消息"
+          placeholder={t("输入消息")}
           rows={1}
         />
         <div className="emoji-wrap" ref={emojiWrapRef}>
-          <button type="button" className={cx("emoji-btn", emojiOpen && "active")} title="表情" onClick={() => setEmojiOpen((value) => !value)}><Smile size={19} /></button>
+          <button type="button" className={cx("emoji-btn", emojiOpen && "active")} title={t("表情")} onClick={() => setEmojiOpen((value) => !value)}><Smile size={19} /></button>
           {emojiOpen && <div className="emoji-pop" role="menu">
             {["😀", "😂", "🥰", "😊", "😎", "🤔", "👍", "🙏", "🔥", "🎉", "❤️", "✅", "⭐", "🚀", "💯", "🤝", "😅", "😴"].map((emoji) => (
               <button key={emoji} type="button" onClick={() => { setDraft((value) => value + emoji); fieldRef.current?.focus(); }}>{emoji}</button>
@@ -2181,7 +2222,7 @@ function Composer({ onSubmit }) {
           </div>}
         </div>
       </div>
-      <button className="primary" title="发送"><Send size={18} /></button>
+      <button className="primary" title={t("发送")}><Send size={18} /></button>
     </form>
   );
 }
@@ -2191,9 +2232,9 @@ function ChatSearch({ onSearch, onClear }) {
   return (
     <form className="search" onSubmit={(event) => { event.preventDefault(); onSearch?.(query); }}>
       <Search size={17} />
-      <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索私聊、群组、频道" />
-      {query && <button type="button" title="清除搜索" onClick={() => { setQuery(""); onClear?.(); }}><X size={16} /></button>}
-      <button title="搜索"><RefreshCw size={16} /></button>
+      <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("搜索私聊、群组、频道")} />
+      {query && <button type="button" title={t("清除搜索")} onClick={() => { setQuery(""); onClear?.(); }}><X size={16} /></button>}
+      <button title={t("搜索")}><RefreshCw size={16} /></button>
     </form>
   );
 }
@@ -2210,6 +2251,7 @@ function normalizeAutoCacheEntry(value) {
 }
 
 function App() {
+  useLangSync(); // 2.6.74：语言切换时强制整页重渲染（t() 在渲染期读最新 lang）
   const [token, setTokenState] = useState(getToken());
   const [me, setMe] = useState(null);
   const [theme, setTheme] = useState(resolveInitialTheme);
@@ -2416,7 +2458,7 @@ function App() {
     if (next !== "A" && next !== "B") return;
     localStorage.setItem("feigrame.scheme", next);
     setScheme(next);
-    notify(`已切换到 ${next === "B" ? "B 青绿沉静" : "A 飞牛蓝精炼"}方案`);
+    notify(t("已切换到 {p0}方案", { p0: next === "B" ? t("B 青绿沉静") : t("A 飞牛蓝精炼") }));
   }
 
   function toggleScheme() {
@@ -2460,7 +2502,7 @@ function App() {
       const chat = activeChatRef.current;
       const stick = isNearBottom(messagesRef.current);
       if (notifications && appSettingsRef.current.notificationEnabled && !message.outgoing && message.text && (document.hidden || document.hasFocus?.() === false)) {
-        new Notification("Feigram 新消息", { body: appSettingsRef.current.notificationPreview ? message.text.slice(0, 120) : "收到一条新消息" });
+        new Notification(t("Feigram 新消息"), { body: appSettingsRef.current.notificationPreview ? message.text.slice(0, 120) : t("收到一条新消息") });
       }
       shouldScrollBottomRef.current = stick;
       setMessages((current) => {
@@ -2588,7 +2630,7 @@ function App() {
             if (isNearBottom(messagesRef.current)) shouldScrollBottomRef.current = true;
             if (document.hidden || document.hasFocus?.() === false) {
               const firstNew = added.find((item) => item.text && !item.outgoing);
-              if (firstNew) new Notification("Feigram 新消息", { body: appSettingsRef.current.notificationPreview ? firstNew.text.slice(0, 120) : "收到一条新消息" });
+              if (firstNew) new Notification(t("Feigram 新消息"), { body: appSettingsRef.current.notificationPreview ? firstNew.text.slice(0, 120) : t("收到一条新消息") });
             }
             autoCacheNewMessages(accId, chat.id, added);
           }
@@ -2690,11 +2732,11 @@ function App() {
         const message = String(err.message || "");
         // 当前账号未就绪（failed/needs-relogin）时不要把整个会话页顶成报错卡：
         // 自动切到第一个就绪账号（accountId 变化会触发 effect 重新加载）。
-        if (message.includes("尚未就绪")) {
+        if (message.includes(t("尚未就绪"))) {
           const fallback = accounts.find((account) => account.id !== accountId && (account.connected || account.goReady));
           if (fallback) {
             setAccountId(fallback.id);
-            showToast(`当前账号未就绪，已自动切换到 ${fallback.displayName || fallback.phone || fallback.id}`);
+            showToast(t("当前账号未就绪，已自动切换到 {p0}", { p0: fallback.displayName || fallback.phone || fallback.id }));
             return;
           }
         }
@@ -2702,7 +2744,7 @@ function App() {
         const cachedList = await cachedChats(accountId);
         if (cachedList?.length) {
           setChats(cachedList);
-          notify(`网络异常，已显示本地缓存的会话列表：${message}`);
+          notify(t("网络异常，已显示本地缓存的会话列表：{p0}", { p0: message }));
           return;
         }
         setError(message);
@@ -2768,12 +2810,12 @@ function App() {
       saveMessages(accountId, chat.id, list, false);
       if (targetMessageId && !list.some((message) => Number(message.id) === targetMessageId)) {
         pendingScrollRef.current = null;
-        notify("你要访问的内容已被删除");
+        notify(t("你要访问的内容已被删除"));
       }
     } catch (err) {
       if (activeChatKeyRef.current !== chatCacheKey) return;
       // R4.53：缓存已渲染时网络失败只轻提示，不把整个会话页顶成报错卡。
-      if (renderedFromCache) notify(`刷新失败，正在显示本地缓存：${err.message}`);
+      if (renderedFromCache) notify(t("刷新失败，正在显示本地缓存：{p0}", { p0: err.message }));
       else setError(err.message);
     } finally {
       if (activeChatKeyRef.current === chatCacheKey) setBusy(false);
@@ -2832,7 +2874,7 @@ function App() {
       saveChatDetails(accountId, activeChat.id, info);
     } catch (err) {
       if (activeChatKeyRef.current !== infoChatKey) return;
-      notify(renderedFromCache ? `刷新失败，正在显示本地缓存：${err.message}` : err.message);
+      notify(renderedFromCache ? t("刷新失败，正在显示本地缓存：{p0}", { p0: err.message }) : err.message);
     } finally {
       if (activeChatKeyRef.current === infoChatKey) setChatDetailsLoading(false);
     }
@@ -2876,7 +2918,7 @@ function App() {
 
   function openLibraryItem(task) {
     if (!task?.accountId || !task?.peerId) {
-      notify("该缓存任务缺少来源账号信息，无法打开");
+      notify(t("该缓存任务缺少来源账号信息，无法打开"));
       return;
     }
     const item = {
@@ -2892,7 +2934,7 @@ function App() {
     }
     if (item.kind === "image") {
       // 2.6.66：资源库图片改内置查看器，不再 window.open 跳浏览器。
-      openLightbox({ src: mediaUrl(task.accountId, task.peerId, task.messageId, true), label: task.fileName || "图片" });
+      openLightbox({ src: mediaUrl(task.accountId, task.peerId, task.messageId, true), label: task.fileName || t("图片") });
       return;
     }
     // 文件：同源 <a download> 直接触发浏览器下载（不弹新窗口，fnOS 不拦截）。
@@ -2910,7 +2952,7 @@ function App() {
     if (file.kind === "video") {
       setPlayback(item);
     } else if (file.kind === "image") {
-      openLightbox({ src: mediaUrl(accountId, activeChat.id, file.id, true), label: file.name || "图片" });
+      openLightbox({ src: mediaUrl(accountId, activeChat.id, file.id, true), label: file.name || t("图片") });
     } else {
       triggerDownload(mediaUrl(accountId, activeChat.id, file.id), file.name);
     }
@@ -2920,26 +2962,26 @@ function App() {
   // R4.67：扫描改深度翻页（最多 15 页 ≈ 3000 条），文案带翻页深度；
   // 达单次上限或未扫到尽头时提示「重新勾选可继续向更早补齐」。
   function describeAutoCacheResult(result) {
-    const depth = `扫描 ${result.pages ?? "?"} 页共 ${result.scanned ?? "?"} 条消息${result.reachedEnd ? "（已到历史尽头）" : ""}`;
+    const depth = t("扫描 {p0} 页共 {p1} 条消息{p2}", { p0: result.pages ?? "?", p1: result.scanned ?? "?", p2: result.reachedEnd ? t("（已到历史尽头）") : "" });
     let text;
     if (result.queued > 0) {
       const extra = [];
-      if (result.duplicates) extra.push(`${result.duplicates} 个已在队列`);
-      if (result.cancelled) extra.push(`${result.cancelled} 个已取消、不再自动提交`);
-      if (result.failed) extra.push(`${result.failed} 个失败`);
-      if (result.capped) extra.push("已达单次上限 100，重新勾选可继续向更早的视频补齐");
-      else if (!result.reachedEnd) extra.push("重新勾选可继续向更早的视频补齐");
-      text = `已提交 ${result.queued} 个后台视频缓存任务（${depth}${extra.length ? `，${extra.join("，")}` : ""}）`;
+      if (result.duplicates) extra.push(t("{p0} 个已在队列", { p0: result.duplicates }));
+      if (result.cancelled) extra.push(t("{p0} 个已取消、不再自动提交", { p0: result.cancelled }));
+      if (result.failed) extra.push(t("{p0} 个失败", { p0: result.failed }));
+      if (result.capped) extra.push(t("已达单次上限 100，重新勾选可继续向更早的视频补齐"));
+      else if (!result.reachedEnd) extra.push(t("重新勾选可继续向更早的视频补齐"));
+      text = t("已提交 {p0} 个后台视频缓存任务（{p1}{p2}）", { p0: result.queued, p1: depth, p2: extra.length ? `，${extra.join("，")}` : "" });
     } else {
       const reason = result.failed
-        ? `${result.failed} 个入队失败`
+        ? t("{p0} 个入队失败", { p0: result.failed })
         : result.cancelled
-          ? `${result.cancelled} 个已取消、不再自动提交`
+          ? t("{p0} 个已取消、不再自动提交", { p0: result.cancelled })
           : result.duplicates
-            ? `${result.duplicates} 个已在队列，无需重复提交`
-            : "扫描范围内没有大于 100MB 的未提交视频";
-      const tail = !result.reachedEnd ? "；重新勾选可继续向更早的视频补齐" : "";
-      text = `${depth}，未新增缓存任务：${reason}${tail}`;
+            ? t("{p0} 个已在队列，无需重复提交", { p0: result.duplicates })
+            : t("扫描范围内没有大于 100MB 的未提交视频");
+      const tail = !result.reachedEnd ? t("；重新勾选可继续向更早的视频补齐") : "";
+      text = t("{p0}，未新增缓存任务：{p1}{p2}", { p0: depth, p1: reason, p2: tail });
     }
     return text;
   }
@@ -2990,25 +3032,25 @@ function App() {
           setAutoCacheResult(text);
           notify(text);
         } else if (state.status === "error") {
-          const text = `提交失败：${state.error || "未知错误"}（可取消勾选后重新勾选重试）`;
+          const text = t("提交失败：{p0}（可取消勾选后重新勾选重试）", { p0: state.error || t("未知错误") });
           stopAutoCachePolling();
           setAutoCacheResult(text);
           notify(text);
           rollbackCheckbox();
         } else if (state.status === "none") {
-          const text = "后台扫描已中断（应用重启），请重新勾选提交";
+          const text = t("后台扫描已中断（应用重启），请重新勾选提交");
           stopAutoCachePolling();
           setAutoCacheResult(text);
           rollbackCheckbox();
         } else if (Date.now() > deadline) {
-          const text = "后台扫描耗时较长，仍在进行中；可稍后在缓存列表查看结果";
+          const text = t("后台扫描耗时较长，仍在进行中；可稍后在缓存列表查看结果");
           stopAutoCachePolling();
           setAutoCacheResult(text);
         }
       } catch {
         // 单次轮询失败（网络抖动）不终止轮询，直到兜底时限。
         if (Date.now() > deadline && autoCachePollKeyRef.current === key) {
-          const text = "后台扫描状态查询超时，可稍后在缓存列表查看结果";
+          const text = t("后台扫描状态查询超时，可稍后在缓存列表查看结果");
           stopAutoCachePolling();
           setAutoCacheResult(text);
         }
@@ -3084,7 +3126,7 @@ function App() {
         known.add(`${task.peerId}:${task.messageId}`);
       }
     }
-    const labels = { video: "视频", image: "图片", file: "文件" };
+    const labels = { video: t("视频"), image: t("图片"), file: t("文件") };
     const kindText = kinds.map((kind) => labels[kind] || kind).join("/");
     let before = 0;
     let pages = 0;
@@ -3123,10 +3165,10 @@ function App() {
       }
       if (queued >= SUBMIT_CAP) break;
     }
-    const parts = [`扫描 ${pages} 页共 ${scanned} 条消息${reachedEnd ? "（已到历史尽头）" : ""}`, `已提交 ${queued} 个${kindText}缓存任务`];
-    if (failed) parts.push(`${failed} 个失败`);
-    if (queued >= SUBMIT_CAP) parts.push("已达单次上限 100，重新开关可继续补齐");
-    else if (!reachedEnd) parts.push("重新开关可继续向更早补齐");
+    const parts = [t("扫描 {p0} 页共 {p1} 条消息{p2}", { p0: pages, p1: scanned, p2: reachedEnd ? t("（已到历史尽头）") : "" }), t("已提交 {p0} 个{p1}缓存任务", { p0: queued, p1: kindText })];
+    if (failed) parts.push(t("{p0} 个失败", { p0: failed }));
+    if (queued >= SUBMIT_CAP) parts.push(t("已达单次上限 100，重新开关可继续补齐"));
+    else if (!reachedEnd) parts.push(t("重新开关可继续向更早补齐"));
     return parts.join("，");
   }
 
@@ -3167,9 +3209,9 @@ function App() {
         if (socket?.connected) {
           return await new Promise((resolve) => {
             socket.timeout(15000).emit("cache-large-videos:start", { account: accId, peer: chatId }, (err, reply) => {
-              if (err) resolve({ ok: false, error: err?.message || "连接超时" });
+              if (err) resolve({ ok: false, error: err?.message || t("连接超时") });
               else if (reply?.ok) resolve({ ok: true });
-              else resolve({ ok: false, error: reply?.error || "受理失败" });
+              else resolve({ ok: false, error: reply?.error || t("受理失败") });
             });
           });
         }
@@ -3181,7 +3223,7 @@ function App() {
         }
       })();
       if (!submit.ok) throw new Error(submit.error);
-      setAutoCacheResult("已开始后台扫描本群视频（深度翻页，较久，结果出来后显示在这里）…");
+      setAutoCacheResult(t("已开始后台扫描本群视频（深度翻页，较久，结果出来后显示在这里）…"));
       startAutoCachePolling(accId, chatId);
       } else {
         const kinds = ["image", "file"].filter((k) => (next[key]?.[k] || k === kind));
@@ -3190,7 +3232,7 @@ function App() {
         notify(text);
       }
     } catch (err) {
-      setAutoCacheResult(`提交失败：${err.message}`);
+      setAutoCacheResult(t("提交失败：{p0}", { p0: err.message }));
       notify(err.message);
       // 回滚仅当前 kind，不影响该会话已开启的其他类型。
       const rolled = { ...autoCacheChatsRef.current };
@@ -3237,7 +3279,7 @@ function App() {
         setHasOlder(false);
         // R4.53：已到历史尽头，缓存里记录 reachedEnd，下次秒开时不再显示「加载更早消息」。
         saveMessages(accountId, activeChat.id, messages, true);
-        notify("没有更早的消息了");
+        notify(t("没有更早的消息了"));
         return;
       }
       setMessages((current) => {
@@ -3252,7 +3294,7 @@ function App() {
     } catch (err) {
       // R4.51：失败必须即时反馈（此前只写顶部 inline error，按钮还可能被误认为卡死）。
       setError(err.message);
-      notify(`加载更早消息失败：${err.message}`);
+      notify(t("加载更早消息失败：{p0}", { p0: err.message }));
     } finally {
       setLoadingOlder(false);
     }
@@ -3271,7 +3313,7 @@ function App() {
   )), []);
 
   async function logoutAccount(targetAccountId = accountId) {
-    if (!targetAccountId || !confirm("确定退出这个 Telegram 账号？")) return;
+    if (!targetAccountId || !confirm(t("确定退出这个 Telegram 账号？"))) return;
     setError("");
     try {
       await api(`/api/accounts/${encodeURIComponent(targetAccountId)}`, { method: "DELETE" });
@@ -3335,14 +3377,14 @@ function App() {
       });
       await navigateToChat(chat, messageId || chat.messageId);
     } catch (err) {
-      notify(`无法在应用内打开该链接：${err.message.replace(/^RPC_/, "")}`);
+      notify(t("无法在应用内打开该链接：{p0}", { p0: err.message.replace(/^RPC_/, "") }));
     }
   }, [navigateToChat, notify]);
 
   // 2.6.66：资源库/下载任务「定位来源会话」——跳到对应群聊并滚动定位到该媒体消息。
   const jumpToSource = useCallback(async (task) => {
     if (!task?.peerId || !accountIdRef.current) {
-      notify("该缓存任务缺少来源会话信息，无法定位");
+      notify(t("该缓存任务缺少来源会话信息，无法定位"));
       return;
     }
     const chats = chatsRef.current || [];
@@ -3362,9 +3404,9 @@ function App() {
         await navigateToChat(resolved, Number(task.messageId) || resolved.messageId || 0);
         return;
       }
-      notify("来源会话不在会话列表中，无法定位");
+      notify(t("来源会话不在会话列表中，无法定位"));
     } catch (err) {
-      notify(`无法定位来源会话：${err.message.replace(/^RPC_/, "")}`);
+      notify(t("无法定位来源会话：{p0}", { p0: err.message.replace(/^RPC_/, "") }));
     }
   }, [navigateToChat, notify]);
 
@@ -3404,7 +3446,7 @@ function App() {
     try {
       const result = await api(`/api/media/${accId}/${encodeURIComponent(chat.id)}/${message.id}/cache`, { method: "POST" });
       setDownloads((current) => mergeDownloads([result, ...current.filter((item) => item.id !== result.id)]));
-      notify(`${result.fileName || "视频"} 已加入下载中心的后台缓存队列`);
+      notify(t("{p0} 已加入下载中心的后台缓存队列", { p0: result.fileName || t("视频") }));
       return result;
     } catch (err) {
       notify(err.message);
@@ -3523,7 +3565,7 @@ function App() {
       // 缓存任务与下载任务同一 Go 任务库，复用 start（queueTask）接口断点续传。
       await api(`/api/downloads/${encodeURIComponent(task.id)}/start`, { method: "POST" });
       await loadSilentCaches();
-      notify("已开始，从断点续传");
+      notify(t("已开始，从断点续传"));
     } catch (err) {
       notify(err.message);
     }
@@ -3622,24 +3664,24 @@ function App() {
       {toast && <div className="toast-banner" role="status">{toast}</div>}
       {lightbox && <Lightbox src={lightbox.src} label={lightbox.label} onClose={closeLightbox} />}
       {externalLink && <ExternalLinkDialog url={externalLink} onClose={() => setExternalLink("")} onNotify={notify} />}
-      <nav className="fn-dock" aria-label="主导航">
+      <nav className="fn-dock" aria-label={t("主导航")}>
         <div className="fn-dock-brand" title="Feigram"><MessageSquare size={22} /></div>
         <div className="fn-dock-items">
-          <button className={cx("fn-dock-item", view === "chats" && "active")} onClick={() => switchView("chats")} title="会话" aria-label="会话"><MessageSquare size={20} /><span>会话</span></button>
-          <button className={cx("fn-dock-item", view === "library" && "active")} onClick={() => switchView("library")} title="资源库" aria-label="资源库"><Library size={20} /><span>资源库</span></button>
-          <button className={cx("fn-dock-item", view === "downloads" && "active")} onClick={() => switchView("downloads")} title="下载中心" aria-label="下载中心">
-            <Download size={20} /><span>下载</span>
+          <button className={cx("fn-dock-item", view === "chats" && "active")} onClick={() => switchView("chats")} title={t("会话")} aria-label={t("会话")}><MessageSquare size={20} /><span>{t("会话")}</span></button>
+          <button className={cx("fn-dock-item", view === "library" && "active")} onClick={() => switchView("library")} title={t("资源库")} aria-label={t("资源库")}><Library size={20} /><span>{t("资源库")}</span></button>
+          <button className={cx("fn-dock-item", view === "downloads" && "active")} onClick={() => switchView("downloads")} title={t("下载中心")} aria-label={t("下载中心")}>
+            <Download size={20} /><span>{t("下载")}</span>
             {activeDownloads > 0 && <b className="fn-dock-count">{activeDownloads}</b>}
           </button>
           <div className="fn-dock-sep" role="separator" aria-hidden="true" />
-          <button className={cx("fn-dock-item", view === "admin" && "active")} onClick={() => { setView("admin"); setAnnouncementOpen(false); }} title={me?.role === "admin" ? "管理后台" : "账号管理"} aria-label="管理">
-            <Users size={20} /><span>管理</span>
+          <button className={cx("fn-dock-item", view === "admin" && "active")} onClick={() => { setView("admin"); setAnnouncementOpen(false); }} title={me?.role === "admin" ? t("管理后台") : t("账号管理")} aria-label={t("管理")}>
+            <Users size={20} /><span>{t("管理")}</span>
             {unreadAnnouncement && <b className="fn-dock-count fn-dock-count--notice">1</b>}
           </button>
         </div>
         <div className="fn-dock-foot">
-          <button className="fn-dock-item" onClick={toggleTheme} title="切换主题" aria-label="切换主题">{theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}<span>主题</span></button>
-          <button className="fn-dock-item fn-dock-me" onClick={() => setView("admin")} title={me?.nickname || me?.username || "我的账号"} aria-label="我的账号">
+          <button className="fn-dock-item" onClick={toggleTheme} title={t("切换主题")} aria-label={t("切换主题")}>{theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}<span>{t("主题")}</span></button>
+          <button className="fn-dock-item fn-dock-me" onClick={() => setView("admin")} title={me?.nickname || me?.username || t("我的账号")} aria-label={t("我的账号")}>
             <span className="fn-dock-avatar">{(me?.nickname || me?.username || "F").slice(0, 1).toUpperCase()}</span>
           </button>
         </div>
@@ -3694,10 +3736,10 @@ function App() {
               setActiveChat(null);
               setChatStack([]);
               setMessages([]);
-            }} title="切换 Telegram 账号">
+            }} title={t("切换 Telegram 账号")}>
               {accounts.map((account) => <option key={account.id} value={account.id}>{account.displayName || account.label}</option>)}
             </select>}
-          </> : <button className="secondary action-button" onClick={() => { setAdminInitialTab("accounts"); setAnnouncementOpen(false); setAdminOpen(true); }}><Plus size={18} />添加 Telegram 账号</button>}
+          </> : <button className="secondary action-button" onClick={() => { setAdminInitialTab("accounts"); setAnnouncementOpen(false); setAdminOpen(true); }}><Plus size={18} />{t("添加 Telegram 账号")}</button>}
         </div>
         <div className="sidebar-main">
           {/* 2.6.58：对齐设计稿——文件夹由左侧竖轨改为搜索框下横向筛选 chips；
@@ -3705,9 +3747,9 @@ function App() {
           <div className="chat-pane">
             {/* 2.6.60：搜索框下沉为独立组件——输入过程不再触发 App 全量重渲染（回车才提交）。 */}
             <ChatSearch onSearch={(q) => { setQuery(q); loadChats(q); }} onClear={() => { setQuery(""); loadChats(""); }} />
-            {appSettings.foldersEnabled && <nav className="folder-tabs" aria-label="聊天文件夹筛选">
+            {appSettings.foldersEnabled && <nav className="folder-tabs" aria-label={t("聊天文件夹筛选")}>
               <button type="button" className={cx(activeFolder === "all" && "on")} onClick={() => setActiveFolder("all")}>
-                <MessageSquare size={13} />全部 <b>{chats.length}</b>
+                <MessageSquare size={13} />{t("全部 ")}<b>{chats.length}</b>
               </button>
               {folders.map((folder) => (
                 <button
@@ -3724,12 +3766,12 @@ function App() {
             </nav>}
             <div className="chat-list">
               {error && !activeChat && <div className="sidebar-error">
-                <strong>加载失败</strong>
+                <strong>{t("加载失败")}</strong>
                 <span>{error}</span>
                 <button type="button" onClick={() => {
                   refreshAccounts(true);
                   if (accountId) loadChats(query);
-                }}>重新加载</button>
+                }}>{t("重新加载")}</button>
               </div>}
               {(() => {
                 const isPinned = (chat) => Boolean(chat.pinned ?? chat.isPinned);
@@ -3744,13 +3786,13 @@ function App() {
                   {chat.unreadCount > 0 && <span className="badge">{chat.unreadCount}</span>}
                 </button>;
                 return <>
-                  {pinned.length > 0 && <div className="ctx-title">置顶会话</div>}
+                  {pinned.length > 0 && <div className="ctx-title">{t("置顶会话")}</div>}
                   {pinned.map(renderItem)}
-                  {(recent.length > 0 || pinned.length > 0) && <div className="ctx-title">最近会话</div>}
+                  {(recent.length > 0 || pinned.length > 0) && <div className="ctx-title">{t("最近会话")}</div>}
                   {recent.map(renderItem)}
                 </>;
               })()}
-              {!visibleChats.length && !error && <div className="empty">暂无会话</div>}
+              {!visibleChats.length && !error && <div className="empty">{t("暂无会话")}</div>}
             </div>
           </div>
         </div>
@@ -3758,18 +3800,18 @@ function App() {
       <section className="conversation">
         {activeChat ? <>
           <header className="conversation-head">
-            <button className={cx("icon-button", chatStack.length ? "nav-back-button" : "back-button")} onClick={chatStack.length ? returnToPreviousChat : () => setActiveChat(null)} title={chatStack.length ? "返回上层位置" : "返回会话列表"}><ArrowLeft size={18} /></button>
-            <button className="conversation-title-button" type="button" onClick={openChatInfo} title="查看群组信息">
+            <button className={cx("icon-button", chatStack.length ? "nav-back-button" : "back-button")} onClick={chatStack.length ? returnToPreviousChat : () => setActiveChat(null)} title={chatStack.length ? t("返回上层位置") : t("返回会话列表")}><ArrowLeft size={18} /></button>
+            <button className="conversation-title-button" type="button" onClick={openChatInfo} title={t("查看群组信息")}>
               <Avatar accountId={accountId} peerId={activeChat.id} label={activeChat.title} size={42} />
               <span><h2>{activeChat.title}</h2><p>{chatDetails?.participantsCount
-                ? `${chatDetails.participantsCount.toLocaleString("zh-CN")} 位${chatDetails.type === "channel" || activeChat.type === "channel" ? "订阅者" : "成员"}${chatDetails.onlineCount ? ` · ${chatDetails.onlineCount} 人在线` : ""}`
+                ? t("{p0} 位{p1}{p2}", { p0: chatDetails.participantsCount.toLocaleString("zh-CN"), p1: chatDetails.type === "channel" || activeChat.type === "channel" ? t("订阅者") : t("成员"), p2: chatDetails.onlineCount ? t(" · {p0} 人在线", { p0: chatDetails.onlineCount }) : "" })
                 : <>{activeChat.type}{activeChat.username ? ` @${activeChat.username}` : ""}</>}</p></span>
             </button>
-            <button className={cx("icon-button", chatInfoOpen && "active")} onClick={() => (chatInfoOpen ? setChatInfoOpen(false) : openChatInfo())} title="媒体与文件"><Info size={18} /></button>
+            <button className={cx("icon-button", chatInfoOpen && "active")} onClick={() => (chatInfoOpen ? setChatInfoOpen(false) : openChatInfo())} title={t("媒体与文件")}><Info size={18} /></button>
           </header>
           {error && <p className="error inline">{error}</p>}
           <div className="messages" ref={messagesRef}>
-            {hasOlder && <button className="history-button" onClick={loadOlderMessages} disabled={loadingOlder}>{loadingOlder ? "加载中" : "加载更早消息"}</button>}
+            {hasOlder && <button className="history-button" onClick={loadOlderMessages} disabled={loadingOlder}>{loadingOlder ? t("加载中") : t("加载更早消息")}</button>}
             {messageItems.map((item, index) => {
               const ids = item.type === "group" ? item.messages.map((message) => String(message.id)) : [String(item.message.id)];
               const firstDate = (item.type === "group" ? item.messages[0] : item.message)?.date;
@@ -3785,6 +3827,7 @@ function App() {
                 showSender={appSettings.messageShowSender}
                 showMedia={appSettings.privacyMediaPreview}
                 playerMode={appSettings.playerMode}
+                lang={getLang()}
                 onOpenLink={openTelegramLink}
                 onInlineButton={clickInlineButton}
                 onCacheMedia={cacheMedia}
@@ -3795,18 +3838,18 @@ function App() {
               />
               </Fragment>;
             })}
-            {busy && <div className="empty">加载中</div>}
+            {busy && <div className="empty">{t("加载中")}</div>}
           </div>
           {/* 2.6.60：输入区下沉为 Composer 组件（本地草稿 + 自动增高 + emoji 外点关闭）。 */}
           <Composer onSubmit={sendMessage} />
         </> : <div className="blank-state">
           <MessageSquare size={40} />
-          <h2>选择或添加一个 Telegram 账号</h2>
+          <h2>{t("选择或添加一个 Telegram 账号")}</h2>
           {error && <p className="error inline">{error}</p>}
           {error && <button className="secondary action-button" type="button" onClick={() => {
             refreshAccounts(true);
             if (accountId) loadChats(query);
-          }}><RefreshCw size={16} />重新加载</button>}
+          }}><RefreshCw size={16} />{t("重新加载")}</button>}
         </div>}
       </section>
         {/* 2.6.59：资料栏作为 app-shell 第三列（对齐设计稿推挤式展开），不再是 fixed 抽屉 */}
