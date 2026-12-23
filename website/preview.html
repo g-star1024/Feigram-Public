@@ -1,0 +1,902 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-accent="tg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Feigram 重构预览 V3.0 · Telegram 原生 × 媒体优先</title>
+<style>
+/* ============================================================
+   Feigram V3.0 设计令牌
+   视觉语言：Telegram 原生（蓝 #3390EC / 圆形头像 / 气泡 / 紧凑列表）
+   信息架构：媒体优先（会话 = 数据源，资源库 = 主角）
+   双主题 light/dark × 双强调色 tg(Telegram蓝) / teal(归档青绿)
+   ============================================================ */
+:root{
+  --r-xs:4px;--r-sm:6px;--r-md:10px;--r-lg:14px;--r-xl:20px;--r-full:999px;
+  --sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:20px;--sp-6:24px;--sp-8:32px;
+  --fs-11:11px;--fs-12:12px;--fs-13:13px;--fs-14:14px;--fs-15:15px;--fs-16:16px;--fs-18:18px;--fs-22:22px;
+  --dur:180ms;--ease:cubic-bezier(.2,.7,.3,1);
+  --font:"PingFang SC",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Microsoft YaHei",Inter,system-ui,sans-serif;
+  --z-pop:40;--z-mask:60;--z-viewer:70;--z-toast:90;
+}
+/* ---- 强调色 ---- */
+:root[data-accent="tg"]{
+  --brand:#3390EC;--brand-h:#2B7CD4;--brand-a:#E6F2FE;--on-brand:#fff;
+  --accent:#3390EC;--out:#EFFDDE;
+}
+:root[data-accent="teal"]{
+  --brand:#0E9B8A;--brand-h:#0A7C6E;--brand-a:#DCF5F1;--on-brand:#fff;
+  --accent:#0E9B8A;--out:#E4F6F1;
+}
+/* ---- 浅色主题 ---- */
+:root[data-theme="light"]{
+  color-scheme:light;
+  --bg:#F4F6F8;--rail:#17212B;--rail-t:#A8B6C4;--rail-on:#fff;
+  --surface:#fff;--side:#fff;--surface-2:#F1F3F5;--surface-3:#E7EBEF;
+  --border:#E3E8ED;--border-2:#D3DBE2;
+  --text:#1C2733;--text-2:#6B7A8B;--text-3:#93A1B0;--on-media:#EAF2F8;
+  --wallpaper:linear-gradient(135deg,#DDE9F3 0%,#E9F0F7 45%,#E4ECF4 100%);
+  --in-bubble:#fff;--in-bubble-bd:#E8EDF2;--out-bubble:var(--out);
+  --sh-sm:0 1px 2px rgba(20,40,70,.06),0 2px 8px rgba(20,40,70,.05);
+  --sh-md:0 6px 18px rgba(20,40,70,.10);--sh-lg:0 18px 50px rgba(15,30,55,.22);
+  --scrim:rgba(16,32,52,.44);
+  --succ:#1DAA61;--succ-a:#E6F7EE;--warn:#E0912A;--warn-a:#FDF1DE;--dang:#E5544B;--dang-a:#FDEAE9;
+}
+/* ---- 深色主题 ---- */
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0E1621;--rail:#0B1119;--rail-t:#7E8E9E;--rail-on:#fff;
+  --surface:#17212B;--side:#16212C;--surface-2:#1E2C39;--surface-3:#273745;
+  --border:#233342;--border-2:#304455;
+  --text:#E8EEF4;--text-2:#9FB0C0;--text-3:#6E8194;--on-media:#C7D6E2;
+  --wallpaper:linear-gradient(135deg,#101B27 0%,#152434 50%,#101D2B 100%);
+  --in-bubble:#1E2C39;--in-bubble-bd:#263746;--out-bubble:#254B3C;
+  --sh-sm:0 1px 2px rgba(0,0,0,.35);--sh-md:0 6px 18px rgba(0,0,0,.42);--sh-lg:0 18px 50px rgba(0,0,0,.6);
+  --scrim:rgba(3,8,14,.62);
+  --succ:#37C978;--succ-a:#123324;--warn:#F0B451;--warn-a:#3A2A12;--dang:#F26D63;--dang-a:#3E1D1C;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:var(--font);font-size:var(--fs-14);color:var(--text);background:#DCE3EA;padding:14px;display:flex;flex-direction:column;gap:12px;min-width:320px;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+svg{display:block}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:var(--surface-3);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ============ 演示控制条 ============ */
+.demo{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;box-shadow:var(--sh-sm);max-width:1560px;width:100%;margin:0 auto}
+.demo h1{font-size:var(--fs-14);font-weight:700;margin:0 auto 0 0;display:flex;align-items:center;gap:8px}
+.demo h1 b{font-size:var(--fs-11);font-weight:700;background:var(--brand-a);color:var(--brand);padding:3px 8px;border-radius:var(--r-full)}
+.demo .grp{display:flex;align-items:center;gap:2px;background:var(--surface-2);padding:3px;border-radius:var(--r-md)}
+.demo .grp>span{font-size:var(--fs-12);color:var(--text-3);padding:0 8px 0 6px}
+.demo .grp button{border-radius:var(--r-sm);padding:5px 10px;font-size:var(--fs-12);color:var(--text-2);white-space:nowrap}
+.demo .grp button.on{background:var(--surface);color:var(--brand);font-weight:700;box-shadow:var(--sh-sm)}
+.demo .note{font-size:var(--fs-11);color:var(--text-3)}
+
+/* ============ 应用外框 ============ */
+/* 设备预览容器：响应式基于容器宽度而非浏览器视口，支持主动切换 PC/平板/手机 */
+.stage-wrap{flex:1;min-height:0;width:100%;max-width:1560px;margin:0 auto;display:flex;overflow:auto}
+.device-frame{container-type:inline-size;container-name:app;flex:1;min-width:0;display:flex;transition:flex-basis var(--dur) var(--ease)}
+.stage-wrap[data-device="desktop"] .device-frame{flex:0 0 1360px}
+.stage-wrap[data-device="tablet"] .device-frame{flex:0 0 820px}
+.stage-wrap[data-device="mobile"] .device-frame{flex:0 0 400px}
+.app{flex:1;min-height:560px;width:100%;background:var(--bg);border:1px solid var(--border);border-radius:var(--r-xl);box-shadow:var(--sh-lg);display:grid;grid-template-columns:72px minmax(0,1fr);overflow:hidden;position:relative}
+
+/* ============ 最左导航轨（Telegram 深色 rail） ============ */
+.rail{background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 0;z-index:30}
+.rail .logo{width:42px;height:42px;border-radius:50%;background:linear-gradient(145deg,#52B8F5,#2A8BE6);display:flex;align-items:center;justify-content:center;margin-bottom:8px;box-shadow:0 6px 16px rgba(42,139,230,.4)}
+.rail .logo svg{width:24px;height:24px;color:#fff}
+.rail .rbtn{position:relative;width:48px;height:46px;border-radius:var(--r-md);color:var(--rail-t);display:flex;align-items:center;justify-content:center;transition:background var(--dur) var(--ease),color var(--dur) var(--ease)}
+.rail .rbtn svg{width:22px;height:22px}
+.rail .rbtn:hover{background:rgba(255,255,255,.07);color:#fff}
+.rail .rbtn.on{background:rgba(255,255,255,.13);color:var(--rail-on)}
+.rail .rbtn.on::before{content:"";position:absolute;left:-12px;height:24px;width:3px;background:#54A9EB;border-radius:var(--r-full)}
+.rail .rbtn .nb{position:absolute;top:5px;right:6px;min-width:17px;height:17px;padding:0 4px;background:#F0544C;color:#fff;font-size:10px;font-weight:700;border-radius:var(--r-full);display:flex;align-items:center;justify-content:center}
+.rail .rsep{width:26px;height:1px;background:rgba(255,255,255,.1);margin:6px 0}
+.rail .grow{flex:1}
+.rail .avatar-me{width:38px;height:38px;border-radius:50%;background:linear-gradient(145deg,#7E57C2,#4F8FE0);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:var(--fs-14)}
+
+/* ============ 工作区 ============ */
+.work{min-width:0;min-height:0;display:flex;position:relative}
+.view{flex:1;min-width:0;min-height:0;display:flex}
+.view[hidden]{display:none}
+
+/* 上下文栏 */
+.ctx{width:330px;flex:none;background:var(--side);border-right:1px solid var(--border);display:flex;flex-direction:column;min-height:0}
+.ctx-head{flex:none}
+.ctx-search{padding:12px 12px 10px}
+.ctx-search .box{display:flex;align-items:center;gap:8px;background:var(--surface-2);border-radius:var(--r-full);padding:0 12px;height:38px}
+.ctx-search .box svg{width:17px;height:17px;color:var(--text-3)}
+.ctx-search input{flex:1;min-width:0;border:0;background:transparent;outline:none;font-size:var(--fs-13)}
+.ctx-search .box button{width:20px;height:20px;border-radius:50%;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center}
+.ctx-search .box button svg{width:13px;height:13px;color:#fff}
+.folder-tabs{display:flex;gap:5px;padding:0 12px 10px;overflow:auto;scrollbar-width:none}
+.folder-tabs::-webkit-scrollbar{display:none}
+.folder-tabs button{display:flex;align-items:center;gap:5px;padding:5px 11px;border-radius:var(--r-full);background:var(--surface-2);color:var(--text-2);font-size:var(--fs-12);white-space:nowrap}
+.folder-tabs button.on{background:var(--brand-a);color:var(--brand);font-weight:700}
+.folder-tabs button b{font-size:var(--fs-11);opacity:.7}
+.ctx-scroll{overflow:auto;flex:1;min-height:0}
+.ctx-title{padding:6px 16px;font-size:var(--fs-11);font-weight:700;letter-spacing:.06em;color:var(--text-3);text-transform:uppercase}
+
+/* 会话列表 */
+.chat-item{display:flex;align-items:center;gap:11px;width:100%;padding:9px 12px;text-align:left;transition:background var(--dur)}
+.chat-item:hover{background:var(--surface-2)}
+.chat-item.on{background:var(--brand-a)}
+.av{width:46px;height:46px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;font-size:var(--fs-15);position:relative;overflow:hidden}
+.av.a1{background:linear-gradient(145deg,#FF9C6E,#F2657A)}.av.a2{background:linear-gradient(145deg,#57C6C0,#2E9EA8)}
+.av.a3{background:linear-gradient(145deg,#8E7CE0,#5C54C4)}.av.a4{background:linear-gradient(145deg,#F5B74B,#E88B2E)}
+.av.a5{background:linear-gradient(145deg,#5FB0F0,#2F7FD4)}.av.a6{background:linear-gradient(145deg,#E46FA0,#C2487E)}
+.av.a7{background:linear-gradient(145deg,#6FCF97,#2FA96B)}.av.a8{background:linear-gradient(145deg,#A0AAB8,#6E7C8C)}
+.av .pin{position:absolute;right:-2px;bottom:-2px;width:17px;height:17px;border-radius:50%;background:var(--brand);border:2px solid var(--side);display:flex;align-items:center;justify-content:center}
+.av .pin svg{width:9px;height:9px;color:#fff}
+.ci-copy{flex:1;min-width:0}
+.ci-top{display:flex;align-items:baseline;gap:6px}
+.ci-top strong{font-size:var(--fs-14);font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ci-top time{font-size:var(--fs-11);color:var(--text-3);flex:none}
+.ci-top time.unread{color:var(--brand);font-weight:700}
+.ci-bot{display:flex;align-items:center;gap:5px;margin-top:3px}
+.ci-bot .ticks{width:14px;height:14px;color:var(--brand);flex:none}
+.ci-bot small{flex:1;min-width:0;color:var(--text-2);font-size:var(--fs-12);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ci-bot .cnt{min-width:19px;height:19px;padding:0 5px;border-radius:var(--r-full);background:var(--brand);color:#fff;font-size:var(--fs-11);font-weight:700;display:flex;align-items:center;justify-content:center}
+.ci-bot .cnt.mute{background:var(--surface-3);color:var(--text-2)}
+
+/* 资源库分类列表 */
+.lib-cat{padding:6px 10px}
+.lib-cat button{display:flex;align-items:center;gap:11px;width:100%;padding:10px;border-radius:var(--r-md);text-align:left;color:var(--text-2);font-size:var(--fs-13)}
+.lib-cat button:hover{background:var(--surface-2)}
+.lib-cat button.on{background:var(--brand-a);color:var(--brand);font-weight:700}
+.lib-cat button svg{width:19px;height:19px;flex:none}
+.lib-cat button .n{margin-left:auto;font-size:var(--fs-11);color:var(--text-3);background:var(--surface-2);padding:2px 8px;border-radius:var(--r-full)}
+.lib-cat button.on .n{background:var(--surface);color:var(--brand)}
+.lib-cat .sub{padding:14px 10px 6px;font-size:var(--fs-11);font-weight:700;color:var(--text-3);letter-spacing:.05em}
+.tag-cloud{display:flex;flex-wrap:wrap;gap:6px;padding:4px 10px 16px}
+.tag-cloud button{padding:5px 10px;border-radius:var(--r-full);background:var(--surface-2);font-size:var(--fs-12)}
+.tag-cloud button.on{background:var(--brand);color:#fff}
+
+/* ============ 主区 ============ */
+.stage{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;position:relative}
+
+/* 会话头 */
+.chat-head{flex:none;height:64px;display:flex;align-items:center;gap:12px;padding:0 18px;background:var(--surface);border-bottom:1px solid var(--border)}
+.chat-head .back{display:none;width:34px;height:34px;border-radius:50%;align-items:center;justify-content:center;color:var(--text-2)}
+.chat-head .back svg{width:20px;height:20px}
+.chat-head .who{display:flex;align-items:center;gap:11px;flex:1;min-width:0;text-align:left}
+.chat-head .who .av{width:40px;height:40px}
+.chat-head .who h2{margin:0;font-size:var(--fs-15);font-weight:700}
+.chat-head .who p{margin:2px 0 0;font-size:var(--fs-12);color:var(--brand)}
+.chat-head .acts{display:flex;gap:4px}
+.icon-btn{width:36px;height:36px;border-radius:50%;color:var(--text-2);display:flex;align-items:center;justify-content:center;transition:background var(--dur)}
+.icon-btn:hover{background:var(--surface-2);color:var(--text)}
+.icon-btn.on{background:var(--brand-a);color:var(--brand)}
+.icon-btn svg{width:19px;height:19px}
+
+/* 消息区 */
+.msgs{flex:1;min-height:0;overflow:auto;padding:20px 26px;background:var(--wallpaper);display:flex;flex-direction:column;gap:9px}
+.date-pill{align-self:center;background:rgba(0,0,0,.24);color:#fff;font-size:var(--fs-11);padding:4px 12px;border-radius:var(--r-full);backdrop-filter:blur(6px)}
+.msg{max-width:min(560px,74%);padding:8px 12px 7px;border-radius:var(--r-md);font-size:var(--fs-13);line-height:1.55;position:relative;box-shadow:var(--sh-sm)}
+.msg.in{align-self:flex-start;background:var(--in-bubble);border:1px solid var(--in-bubble-bd);border-bottom-left-radius:var(--r-xs)}
+.msg.out{align-self:flex-end;background:var(--out-bubble);border-bottom-right-radius:var(--r-xs)}
+.msg .txt{white-space:pre-wrap}
+.msg .sender{font-size:var(--fs-12);font-weight:700;color:var(--brand);margin-bottom:2px}
+.msg .meta{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:3px;font-size:var(--fs-11);color:var(--text-3)}
+.msg .meta svg{width:13px;height:13px;color:var(--brand)}
+/* 媒体消息卡 */
+.media-msg{padding:5px;min-width:270px}
+.media-thumb{height:150px;border-radius:var(--r-sm);position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.media-thumb.v1{background:linear-gradient(135deg,#3A6EA5,#1F3B5C)}
+.media-thumb.v2{background:linear-gradient(135deg,#8E6BB5,#3E2A63)}
+.media-thumb.v3{background:linear-gradient(135deg,#D98B5F,#7C3F2E)}
+.media-thumb.v4{background:linear-gradient(135deg,#4FAE9E,#24605A)}
+.media-thumb .play{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.9);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.media-thumb .play svg{width:20px;height:20px;color:#1E3A5C}
+.media-thumb .dur{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.6);color:#fff;font-size:var(--fs-11);padding:2px 6px;border-radius:var(--r-xs)}
+.media-cap{padding:7px 7px 3px;display:flex;align-items:center;gap:8px}
+.media-cap .fc{flex:1;min-width:0}
+.media-cap .fc b{display:block;font-size:var(--fs-12);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.media-cap .fc small{color:var(--text-3);font-size:var(--fs-11)}
+.media-cap .dl{width:28px;height:28px;border-radius:50%;background:var(--brand-a);color:var(--brand);display:flex;align-items:center;justify-content:center;flex:none}
+.media-cap .dl svg{width:15px;height:15px}
+.media-cap .dl.done{background:var(--succ-a);color:var(--succ)}
+
+/* 输入栏 */
+.composer{flex:none;display:flex;align-items:flex-end;gap:8px;padding:12px 18px;background:var(--surface);border-top:1px solid var(--border)}
+.composer .attach{width:38px;height:38px;border-radius:50%;color:var(--text-3);display:flex;align-items:center;justify-content:center;flex:none}
+.composer .attach:hover{background:var(--surface-2)}
+.composer .attach svg{width:21px;height:21px}
+.composer .field{flex:1;min-width:0;background:var(--surface-2);border-radius:var(--r-xl);padding:8px 14px;display:flex;align-items:flex-end}
+.composer textarea{flex:1;min-width:0;border:0;background:transparent;outline:none;resize:none;max-height:90px;line-height:1.5;font-size:var(--fs-13)}
+.composer .field .em{color:var(--text-3);padding:2px}
+.composer .field .em svg{width:20px;height:20px}
+.composer .send{width:40px;height:40px;border-radius:50%;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;flex:none;box-shadow:0 3px 10px rgba(51,144,236,.35)}
+.composer .send svg{width:19px;height:19px}
+
+/* 会话信息侧栏 */
+.info{width:300px;flex:none;background:var(--surface);border-left:1px solid var(--border);overflow:auto}
+.info[hidden]{display:none}
+.info-head{padding:16px;text-align:center;border-bottom:1px solid var(--border)}
+.info-head .av{width:64px;height:64px;margin:0 auto 8px;font-size:var(--fs-22)}
+.info-head h3{margin:0;font-size:var(--fs-15)}
+.info-head p{margin:4px 0 0;color:var(--text-3);font-size:var(--fs-12)}
+.info-sec{padding:12px 14px;border-bottom:1px solid var(--border)}
+.info-sec .h{display:flex;align-items:center;justify-content:space-between;font-size:var(--fs-13);font-weight:700;margin-bottom:9px}
+.info-sec .h button{color:var(--brand);font-size:var(--fs-12)}
+.media-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.media-grid .m{aspect-ratio:1;border-radius:var(--r-xs);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.media-grid .m.g1{background:linear-gradient(145deg,#5B8FC4,#2C5A8A)}.media-grid .m.g2{background:linear-gradient(145deg,#C98B6A,#8A4E34)}
+.media-grid .m.g3{background:linear-gradient(145deg,#7A6FB8,#423A78)}.media-grid .m.g4{background:linear-gradient(145deg,#5AAE9C,#2C6A5C)}
+.media-grid .m.g5{background:linear-gradient(145deg,#D0A24E,#8A6723)}.media-grid .m.g6{background:linear-gradient(145deg,#B56E96,#763A5C)}
+.file-row{display:flex;align-items:center;gap:9px;padding:7px 0}
+.file-row .fi{width:32px;height:32px;border-radius:var(--r-sm);background:var(--brand-a);color:var(--brand);display:flex;align-items:center;justify-content:center;flex:none}
+.file-row .fi svg{width:17px;height:17px}
+.file-row .fc{flex:1;min-width:0}
+.file-row .fc b{display:block;font-size:var(--fs-12);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file-row .fc small{color:var(--text-3);font-size:var(--fs-11)}
+
+/* ============ 资源库 / 通用内容主区 ============ */
+.pane{flex:1;min-height:0;overflow:auto;padding:20px 24px}
+.pane-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.pane-head .t h2{margin:0;font-size:var(--fs-20);font-weight:800}
+.pane-head .t p{margin:3px 0 0;color:var(--text-2);font-size:var(--fs-12)}
+.pane-head .tools{display:flex;gap:8px;align-items:center}
+.seg{display:flex;background:var(--surface-2);padding:3px;border-radius:var(--r-md)}
+.seg button{padding:6px 12px;border-radius:var(--r-sm);font-size:var(--fs-12);color:var(--text-2)}
+.seg button.on{background:var(--surface);color:var(--brand);font-weight:700;box-shadow:var(--sh-sm)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 14px;border-radius:var(--r-md);font-size:var(--fs-13);font-weight:600;white-space:nowrap;min-height:36px}
+.btn svg{width:16px;height:16px}
+.btn.pri{background:var(--brand);color:var(--on-brand)}
+.btn.sec{background:var(--surface-2);color:var(--text)}
+.btn.gho{background:var(--brand-a);color:var(--brand)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.chips button{display:inline-flex;align-items:center;gap:5px;padding:6px 13px;border-radius:var(--r-full);background:var(--surface);border:1px solid var(--border);color:var(--text-2);font-size:var(--fs-12)}
+.chips button.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700}
+.chips button svg{width:13px;height:13px;flex:none}
+
+/* 媒体网格 */
+.media-grid-big{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.mcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;text-align:left;transition:transform var(--dur),box-shadow var(--dur);box-shadow:var(--sh-sm)}
+.mcard:hover{transform:translateY(-3px);box-shadow:var(--sh-md)}
+.mcard .thumb{aspect-ratio:16/10;position:relative;display:flex;align-items:center;justify-content:center}
+.mcard .thumb.t1{background:linear-gradient(135deg,#2E5C8A,#16324F)}.mcard .thumb.t2{background:linear-gradient(135deg,#8E6BB5,#3E2A63)}
+.mcard .thumb.t3{background:linear-gradient(135deg,#D98B5F,#7C3F2E)}.mcard .thumb.t4{background:linear-gradient(135deg,#4FAE9E,#24605A)}
+.mcard .thumb.t5{background:linear-gradient(135deg,#E0A94E,#9A6B1E)}.mcard .thumb.t6{background:linear-gradient(135deg,#C0638F,#7A2E58)}
+.mcard .thumb.t7{background:linear-gradient(135deg,#5A7FC0,#2B4678)}.mcard .thumb.t8{background:linear-gradient(135deg,#7AA85E,#3E6629)}
+.mcard .thumb .ic-big{width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.88);display:flex;align-items:center;justify-content:center}
+.mcard .thumb .ic-big svg{width:18px;height:18px;color:#243B54}
+.mcard .thumb .badge{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.55);color:#fff;font-size:var(--fs-11);padding:2px 7px;border-radius:var(--r-xs)}
+.mcard .thumb .checked{position:absolute;top:8px;left:8px;width:20px;height:20px;border-radius:50%;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center}
+.mcard .thumb .checked svg{width:12px;height:12px}
+.mcard .body{padding:10px 12px}
+.mcard .body b{display:block;font-size:var(--fs-12);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mcard .body .row{display:flex;align-items:center;justify-content:space-between;margin-top:4px}
+.mcard .body small{color:var(--text-3);font-size:var(--fs-11)}
+.mcard .body .tag{font-size:var(--fs-11)}
+
+/* 下载任务 */
+.task{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:12px 14px;margin-bottom:9px;box-shadow:var(--sh-sm)}
+.task .ti{width:42px;height:42px;border-radius:var(--r-md);flex:none;display:flex;align-items:center;justify-content:center;background:var(--brand-a);color:var(--brand)}
+.task .ti.v{background:#E8F0FE;color:#3B6FD4}.task .ti.i{background:var(--succ-a);color:var(--succ)}.task .ti.f{background:var(--warn-a);color:var(--warn)}
+.task .ti svg{width:20px;height:20px}
+.task .tc{flex:1;min-width:0}
+.task .tc .l1{display:flex;align-items:center;gap:8px}
+.task .tc .l1 b{font-size:var(--fs-13);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.task .tc .l1 .status{font-size:var(--fs-11);font-weight:600;flex:none}
+.task .tc .l1 .status.run{color:var(--brand)}.task .tc .l1 .status.done{color:var(--succ)}.task .tc .l1 .status.err{color:var(--dang)}.task .tc .l1 .status.wait{color:var(--text-3)}
+.task .tc .l2{margin-top:5px;display:flex;align-items:center;gap:10px}
+.task .tc .l2 .bar{flex:1;height:5px;border-radius:var(--r-full);background:var(--surface-3);overflow:hidden}
+.task .tc .l2 .bar i{display:block;height:100%;background:var(--brand);border-radius:var(--r-full)}
+.task .tc .l2 .bar.done i{background:var(--succ)}
+.task .tc .l2 small{font-size:var(--fs-11);color:var(--text-3);flex:none;min-width:96px;text-align:right}
+.task .ta{display:flex;gap:4px}
+.task .ta .icon-btn{width:32px;height:32px}
+.task .ta .icon-btn svg{width:16px;height:16px}
+/* 任务来源徽章（统一队列：手动下载 / 自动缓存） */
+.task .src{flex:none;font-size:10px;font-weight:700;padding:2px 8px;border-radius:var(--r-full);background:var(--surface-2);color:var(--text-3);border:1px solid var(--border);white-space:nowrap}
+.task .src.auto{background:var(--succ-a);color:var(--succ);border-color:transparent}
+/* 标签徽章内的自绘图标 */
+.tag{display:inline-flex;align-items:center;gap:4px}
+.tag svg{width:12px;height:12px;flex:none}
+.tag-cloud button{display:inline-flex;align-items:center;gap:5px}
+.tag-cloud button svg{width:13px;height:13px;flex:none}
+.folder-tabs button svg{width:13px;height:13px;flex:none}
+
+/* 已保存书签 */
+.bookmark{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:14px;margin-bottom:10px;box-shadow:var(--sh-sm)}
+.bookmark .bt{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.bookmark .bt b{font-size:var(--fs-13)}
+.bookmark .bt time{font-size:var(--fs-11);color:var(--text-3)}
+.bookmark .bs{color:var(--text-2);font-size:var(--fs-12);margin:6px 0 9px;line-height:1.55}
+.bookmark .bf{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.bookmark .bf .tag{font-size:var(--fs-11)}
+
+/* 管理面板 */
+.admin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.acard{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:16px;box-shadow:var(--sh-sm)}
+.acard h3{margin:0 0 12px;font-size:var(--fs-14);display:flex;align-items:center;gap:8px}
+.acard h3 svg{width:17px;height:17px;color:var(--brand)}
+.acard label{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;font-size:var(--fs-12);color:var(--text-2);border-bottom:1px solid var(--border)}
+.acard label:last-child{border:0}
+.switch{width:36px;height:20px;border-radius:var(--r-full);background:var(--surface-3);position:relative;flex:none;transition:background var(--dur)}
+.switch::after{content:"";position:absolute;width:16px;height:16px;border-radius:50%;background:#fff;top:2px;left:2px;transition:left var(--dur);box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.switch.on{background:var(--brand)}
+.switch.on::after{left:18px}
+.acc-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)}
+.acc-row .av{width:36px;height:36px;font-size:var(--fs-12)}
+.acc-row .c{flex:1}
+.acc-row .c b{font-size:var(--fs-12);display:block}
+.acc-row .c small{color:var(--text-3);font-size:var(--fs-11)}
+.acc-row .badge{font-size:var(--fs-11)}
+
+/* ============ 媒体查看器 ============ */
+.viewer{position:absolute;inset:0;background:var(--scrim);z-index:var(--z-viewer);display:flex;flex-direction:column;backdrop-filter:blur(8px)}
+.viewer[hidden]{display:none}
+.viewer-top{height:56px;display:flex;align-items:center;gap:12px;padding:0 18px;color:#fff}
+.viewer-top .vt{flex:1;min-width:0}
+.viewer-top .vt b{display:block;font-size:var(--fs-14)}
+.viewer-top .vt small{opacity:.7;font-size:var(--fs-11)}
+.viewer-top .icon-btn{color:#fff}
+.viewer-top .icon-btn:hover{background:rgba(255,255,255,.15)}
+.viewer-body{flex:1;min-height:0;display:flex}
+.viewer-stage{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;position:relative;padding:10px 70px 68px}
+.viewer-canvas{width:min(100%,760px);aspect-ratio:16/10;border-radius:var(--r-lg);background:linear-gradient(135deg,#2E5C8A,#12263C);display:flex;align-items:center;justify-content:center;box-shadow:0 24px 60px rgba(0,0,0,.4)}
+.viewer-canvas .vc-play{width:72px;height:72px;border-radius:50%;background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center}
+.viewer-canvas .vc-play svg{width:30px;height:30px;color:#1E3A5C}
+.vnav{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.15);color:#fff;display:flex;align-items:center;justify-content:center}
+.vnav:hover{background:rgba(255,255,255,.28)}
+.vnav.prev{left:14px}.vnav.next{right:14px}
+.vnav svg{width:20px;height:20px}
+.viewer-thumbs{height:58px;position:absolute;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:8px}
+.viewer-thumbs .vt{width:64px;height:42px;border-radius:var(--r-xs);opacity:.5;overflow:hidden;cursor:pointer;border:2px solid transparent}
+.viewer-thumbs .vt.on{opacity:1;border-color:#fff}
+.viewer-thumbs .vt.g1{background:linear-gradient(145deg,#5B8FC4,#2C5A8A)}.viewer-thumbs .vt.g2{background:linear-gradient(145deg,#C98B6A,#8A4E34)}
+.viewer-thumbs .vt.g3{background:linear-gradient(145deg,#7A6FB8,#423A78)}.viewer-thumbs .vt.g4{background:linear-gradient(145deg,#5AAE9C,#2C6A5C)}
+.viewer-info{width:300px;flex:none;background:var(--surface);color:var(--text);overflow:auto;padding:18px}
+.viewer-info h3{margin:0 0 4px;font-size:var(--fs-15)}
+.viewer-info .sub{color:var(--text-3);font-size:var(--fs-12)}
+.viewer-info .vrow{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border);font-size:var(--fs-12)}
+.viewer-info .vrow span{color:var(--text-3)}
+.viewer-info .btn{width:100%;margin-top:14px}
+
+/* ============ Toast ============ */
+.toast{position:fixed;left:50%;bottom:32px;transform:translateX(-50%);z-index:var(--z-toast);background:#17212B;color:#fff;padding:10px 18px;border-radius:var(--r-full);font-size:var(--fs-12);display:none;align-items:center;gap:8px;box-shadow:var(--sh-lg)}
+.toast.on{display:flex;animation:tin var(--dur) var(--ease)}
+@keyframes tin{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+.toast svg{width:16px;height:16px;color:#4FD18B}
+
+/* ============ 响应式：基于容器宽度，与浏览器视口解耦 ============ */
+@container app (max-width:1180px){.info{width:260px}.ctx{width:300px}}
+@container app (max-width:980px){
+  .app{grid-template-columns:60px minmax(0,1fr)}
+  .info{display:none}
+  .ctx{width:280px}
+}
+@container app (max-width:760px){
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 60px}
+  .rail{flex-direction:row;justify-content:space-around;padding:6px 4px;grid-row:2;order:2}
+  .rail .logo,.rail .rsep,.rail .grow,.rail .avatar-me{display:none}
+  .rail .rbtn{width:52px;height:48px;flex-direction:column;gap:2px}
+  .rail .rbtn.on::before{left:50%;top:-6px;transform:translateX(-50%);width:22px;height:3px}
+  .rail .rbtn .nb{top:0;right:6px}
+  .work{grid-row:1;order:1}
+  /* 非会话视图：窄容器下隐藏左侧筛选栏，筛选由主区 chips 承担，避免并排挤压变形 */
+  .view:not([data-view="chats"]) .ctx{display:none}
+  .view:not([data-view="chats"]) .stage{width:100%}
+  .view[data-view="chats"] .ctx{width:100%}
+  .view[data-view="chats"].chat-open .ctx{display:none}
+  .chat-head .back{display:flex}
+  .msgs{padding:14px}
+  .msg{max-width:86%}
+  .pane{padding:14px}
+  .pane-head .tools{width:100%}
+  .media-grid-big{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+  .task{flex-wrap:wrap}
+  .task .tc .l2 small{min-width:0;flex:1;text-align:left}
+  .task .ta{margin-left:54px}
+  .viewer-info{display:none}
+  .viewer-stage{padding:10px 10px 68px}
+}
+/* 窄视口下演示条自身压缩（视口级，保留） */
+@media(max-width:820px){.demo .note{display:none}}
+</style>
+</head>
+<body>
+
+<!-- ============ 图标 sprite ============ -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<g id="_s" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></g>
+</defs>
+<symbol id="i-send" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.9-.9L3 21l1.9-5a8.4 8.4 0 0 1-.9-3.8 8.4 8.4 0 0 1 8.4-8.4h.6a8.4 8.4 0 0 1 8 8z"/></symbol>
+<symbol id="i-lib" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="18" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="14" y="3" width="7" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+<symbol id="i-dl" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+<symbol id="i-bookmark" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9.5 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
+<symbol id="i-setting" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 2.1 14H2a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 3.6 7a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 2.1V2a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.6 1H22a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="m20 20-3.5-3.5"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="19" r="1.6" fill="currentColor"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M12 11v5m0-8h.01"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2 4.2 2 2 0 0 1 4 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.2-1.1a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7A2 2 0 0 1 22 16.9z"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8.5" cy="8.5" r="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="m21 15-5-5L5 21"/></symbol>
+<symbol id="i-video" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="m16 10 6-4v12l-6-4z"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h6"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.2 1.2M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.2-1.2"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5v14l11-7z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path fill="currentColor" d="M6 5h4v14H6zm8 0h4v14h-4z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m5 12 5 5L20 7"/></symbol>
+<symbol id="i-ticks" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m2 13 4 4 8-9m2 9 6-7"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m15 5-7 7 7 7"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/></symbol>
+<symbol id="i-attach" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M21.4 11.6 12.3 20a5.5 5.5 0 0 1-7.8-7.8l9.2-9.2a3.7 3.7 0 0 1 5.2 5.2l-9.1 9.2a1.8 1.8 0 0 1-2.6-2.6l8.5-8.5"/></symbol>
+<symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M8 14c1 1.4 2.4 2 4 2s3-.6 4-2M9 9h.01M15 9h.01"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="m12 17 4 4M9 3h6l-1 6 3 3v2H7v-2l3-3z"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M11 5 6 9H3v6h3l5 4zM16 9l5 6m0-6-5 6"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="14" y="3" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="14" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="14" y="14" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0-1 15H6L5 6m5 4v7m4-7v7"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+<symbol id="i-disk" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 4h16v16H4zM8 4v6h8V4M8 20v-6h8v6M8 14h.01M8 10h.01"/></symbol>
+<symbol id="i-gauge" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM13.5 9.5 18 5M4.2 18a9 9 0 1 1 15.6 0"/></symbol>
+<symbol id="i-cloud" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M7 18a4 4 0 0 1 0-8 5.5 5.5 0 0 1 10.5 1.5A3.5 3.5 0 0 1 18 18z"/></symbol>
+<symbol id="i-filter" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M3 5h18l-7 8v6l-4 2v-8z"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M12 7v5l3 2"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="m12 2 3 6.5 7 1-5 5 1.2 7L12 18l-6.2 3.5L7 14.5l-5-5 7-1z"/></symbol>
+</svg>
+
+<!-- ============ 演示控制条 ============ -->
+<div class="demo">
+  <h1>Feigram 重构预览 <b>V3.0</b></h1>
+  <div class="grp" id="viewSwitch">
+    <span>视图</span>
+    <button data-view="chats" class="on">会话</button>
+    <button data-view="library">资源库</button>
+    <button data-view="downloads">下载</button>
+    <button data-view="admin">管理</button>
+  </div>
+  <div class="grp" id="deviceSwitch">
+    <span>设备</span>
+    <button data-device="auto">自适应</button>
+    <button data-device="desktop" class="on">桌面</button>
+    <button data-device="tablet">平板</button>
+    <button data-device="mobile">手机</button>
+  </div>
+  <div class="grp" id="themeSwitch">
+    <span>主题</span>
+    <button data-theme="light" class="on">浅色</button>
+    <button data-theme="dark">深色</button>
+  </div>
+  <div class="grp" id="accentSwitch">
+    <span>强调色</span>
+    <button data-accent="tg" class="on">Telegram 蓝</button>
+    <button data-accent="teal">归档青绿</button>
+  </div>
+  <span class="note">媒体优先信息架构 · 点击媒体卡可打开查看器</span>
+</div>
+
+<!-- ============ 应用（设备预览容器） ============ -->
+<div class="stage-wrap" data-device="desktop">
+<div class="device-frame">
+<div class="app">
+
+  <!-- 导航轨 -->
+  <nav class="rail">
+    <div class="logo"><svg><use href="#i-send"/></svg></div>
+    <button class="rbtn" data-view="chats" title="会话"><svg><use href="#i-chat"/></svg><span class="nb">3</span></button>
+    <button class="rbtn" data-view="library" title="资源库"><svg><use href="#i-lib"/></svg></button>
+    <button class="rbtn" data-view="downloads" title="下载"><svg><use href="#i-dl"/></svg><span class="nb">2</span></button>
+    <div class="rsep"></div>
+    <button class="rbtn" data-view="admin" title="管理"><svg><use href="#i-users"/></svg></button>
+    <div class="grow"></div>
+    <button class="rbtn" id="railTheme" title="切换主题"><svg><use href="#i-moon"/></svg></button>
+    <div class="avatar-me" title="我的账号">FL</div>
+  </nav>
+
+  <div class="work">
+
+    <!-- ========== 会话视图 ========== -->
+    <div class="view" data-view="chats" id="view-chats">
+      <aside class="ctx">
+        <div class="ctx-head">
+          <div class="ctx-search">
+            <div class="box"><svg><use href="#i-search"/></svg><input placeholder="搜索会话或消息"><button title="新建会话"><svg><use href="#i-plus"/></svg></button></div>
+          </div>
+          <div class="folder-tabs">
+            <button class="on">全部 <b>6</b></button>
+            <button><svg><use href="#i-image"/></svg>媒体群 <b>3</b></button>
+            <button><svg><use href="#i-video"/></svg>影视</button>
+            <button><svg><use href="#i-star"/></svg>收藏</button>
+          </div>
+        </div>
+        <div class="ctx-scroll" id="chatList">
+          <div class="ctx-title">置顶会话</div>
+          <button class="chat-item on" data-chat="设计素材群">
+            <div class="av a1">设<span class="pin"><svg><use href="#i-pin"/></svg></span></div>
+            <div class="ci-copy"><div class="ci-top"><strong>设计素材共享群</strong><time>12:42</time></div><div class="ci-bot"><svg class="ticks"><use href="#i-ticks"/></svg><small>阿哲：这套图标我打包好了</small><span class="cnt">5</span></div></div>
+          </button>
+          <button class="chat-item" data-chat="影视资源频道">
+            <div class="av a3">影</div>
+            <div class="ci-copy"><div class="ci-top"><strong>影视资源频道</strong><time class="unread">11:20</time></div><div class="ci-bot"><small>新片单已更新 · 12 条</small><span class="cnt">12</span></div></div>
+          </button>
+          <div class="ctx-title">最近会话</div>
+          <button class="chat-item" data-chat="Saved Messages">
+            <div class="av a5"><svg style="width:20px;height:20px"><use href="#i-bookmark"/></svg></div>
+            <div class="ci-copy"><div class="ci-top"><strong>收藏夹</strong><time>昨天</time></div><div class="ci-bot"><small>你：产品需求草稿 v3</small></div></div>
+          </button>
+          <button class="chat-item" data-chat="摄影交流">
+            <div class="av a4">摄</div>
+            <div class="ci-copy"><div class="ci-top"><strong>摄影交流小组</strong><time>昨天</time></div><div class="ci-bot"><small>小林：RAW 原片发你了</small><span class="cnt mute">2</span></div></div>
+          </button>
+          <button class="chat-item" data-chat="产品讨论">
+            <div class="av a2">产</div>
+            <div class="ci-copy"><div class="ci-top"><strong>产品讨论组</strong><time>周二</time></div><div class="ci-bot"><svg class="ticks"><use href="#i-ticks"/></svg><small>你：好的，下周同步</small></div></div>
+          </button>
+          <button class="chat-item" data-chat="文件传输">
+            <div class="av a7">文</div>
+            <div class="ci-copy"><div class="ci-top"><strong>文件传输助手</strong><time>周一</time></div><div class="ci-bot"><small>文档归档 · 3 个文件</small></div></div>
+          </button>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <header class="chat-head">
+          <button class="back" id="chatBack"><svg><use href="#i-back"/></svg></button>
+          <button class="who" id="chatWho">
+            <div class="av a1">设</div>
+            <span><h2 id="chatTitle">设计素材共享群</h2><p id="chatSub">1,284 位成员 · 48 人在线</p></span>
+          </button>
+          <div class="acts">
+            <button class="icon-btn" title="搜索"><svg><use href="#i-search"/></svg></button>
+            <button class="icon-btn" title="通话"><svg><use href="#i-phone"/></svg></button>
+            <button class="icon-btn on" id="infoToggle" title="媒体与文件"><svg><use href="#i-info"/></svg></button>
+          </div>
+        </header>
+        <div class="msgs" id="msgs">
+          <div class="date-pill">今天</div>
+          <div class="msg in"><div class="sender">阿哲</div><div class="txt">这套图标我打包好了，对齐了 Telegram 的线性风格，你看下附件</div><div class="meta">12:38</div></div>
+          <div class="msg out">
+            <div class="media-msg">
+              <div class="media-thumb v1"><div class="play"><svg><use href="#i-play"/></svg></div><span class="dur">04:32</span></div>
+              <div class="media-cap"><div class="fc"><b>图标规范讲解.mp4</b><small>视频 · 18.4 MB</small></div><button class="dl done" title="已缓存"><svg><use href="#i-check"/></svg></button></div>
+            </div>
+            <div class="meta">12:41<svg><use href="#i-ticks"/></svg></div>
+          </div>
+          <div class="msg in">
+            <div class="media-msg">
+              <div class="media-thumb v2"><div class="play"><svg><use href="#i-play"/></svg></div><span class="dur">12:08</span></div>
+              <div class="media-cap"><div class="fc"><b>UI_设计稿_终版.mp4</b><small>视频 · 86.2 MB · 点击缓存到本地</small></div><button class="dl" data-action="cache" title="缓存到资源库"><svg><use href="#i-dl"/></svg></button></div>
+            </div>
+            <div class="meta">12:42</div>
+          </div>
+          <div class="msg out"><div class="txt">收到，我把大视频加入后台缓存队列了，完成后会自动进资源库。</div><div class="meta">12:43<svg><use href="#i-ticks"/></svg></div></div>
+          <div class="date-pill">昨天</div>
+          <div class="msg in">
+            <div class="media-msg">
+              <div class="media-thumb v4" style="height:110px"><span style="color:#fff;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:5px"><svg style="width:14px;height:14px"><use href="#i-image"/></svg>12 张图片</span></div>
+              <div class="media-cap"><div class="fc"><b>参考图集 · 北欧风</b><small>图片组 · 32.6 MB</small></div><button class="dl done"><svg><use href="#i-check"/></svg></button></div>
+            </div>
+            <div class="meta">昨天 20:15</div>
+          </div>
+        </div>
+        <form class="composer" id="composer">
+          <button type="button" class="attach" title="附件"><svg><use href="#i-attach"/></svg></button>
+          <div class="field"><textarea id="draft" rows="1" placeholder="输入消息…"></textarea><button type="button" class="em"><svg><use href="#i-smile"/></svg></button></div>
+          <button type="submit" class="send" title="发送"><svg><use href="#i-send"/></svg></button>
+        </form>
+      </section>
+
+      <aside class="info" id="infoPanel">
+        <div class="info-head">
+          <div class="av a1">设</div>
+          <h3>设计素材共享群</h3>
+          <p>1,284 位成员 · 已加入媒体优先索引</p>
+        </div>
+        <div class="info-sec">
+          <div class="h">共享媒体 <button data-goto="library">查看全部</button></div>
+          <div class="media-grid">
+            <div class="m g1"></div><div class="m g2"></div><div class="m g3"></div>
+            <div class="m g4"></div><div class="m g5"></div><div class="m g6"></div>
+          </div>
+        </div>
+        <div class="info-sec">
+          <div class="h">文件 <button data-goto="downloads">下载中心</button></div>
+          <div class="file-row"><div class="fi"><svg><use href="#i-video"/></svg></div><div class="fc"><b>UI_设计稿_终版.mp4</b><small>86.2 MB · 缓存中 62%</small></div></div>
+          <div class="file-row"><div class="fi"><svg><use href="#i-file"/></svg></div><div class="fc"><b>图标源文件.fig</b><small>12.4 MB</small></div></div>
+          <div class="file-row"><div class="fi"><svg><use href="#i-image"/></svg></div><div class="fc"><b>参考图集.zip</b><small>32.6 MB</small></div></div>
+        </div>
+        <div class="info-sec">
+          <div class="h">自动缓存</div>
+          <label style="display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--text-2)">缓存此会话新视频<span class="switch on" data-switch></span></label>
+        </div>
+      </aside>
+    </div>
+
+    <!-- ========== 资源库视图 ========== -->
+    <div class="view" data-view="library" id="view-library" hidden>
+      <aside class="ctx">
+        <div class="ctx-head"><div class="ctx-search"><div class="box"><svg><use href="#i-search"/></svg><input placeholder="搜索已归档媒体"></div></div></div>
+        <div class="ctx-scroll">
+          <div class="lib-cat">
+            <button class="on" data-lib="all"><svg><use href="#i-grid"/></svg>全部媒体<span class="n">128</span></button>
+            <button data-lib="video"><svg><use href="#i-video"/></svg>视频<span class="n">42</span></button>
+            <button data-lib="image"><svg><use href="#i-image"/></svg>图片<span class="n">63</span></button>
+            <button data-lib="file"><svg><use href="#i-file"/></svg>文件<span class="n">18</span></button>
+            <button data-lib="link"><svg><use href="#i-link"/></svg>链接<span class="n">5</span></button>
+          </div>
+        </div>
+      </aside>
+      <section class="stage">
+        <div class="pane">
+          <div class="pane-head">
+            <div class="t"><h2>资源库</h2><p>所有手动下载与后台缓存的媒体都归档在这里 · 共 128 项</p></div>
+            <div class="tools">
+              <div class="seg"><button class="on"><svg style="width:15px;height:15px"><use href="#i-grid"/></svg></button><button><svg style="width:15px;height:15px"><use href="#i-list"/></svg></button></div>
+              <button class="btn sec"><svg><use href="#i-filter"/></svg>筛选</button>
+            </div>
+          </div>
+          <div class="chips"><button class="on">全部</button><button>最近 7 天</button><button>来自会话</button><button>已收藏</button></div>
+          <div class="media-grid-big" id="mediaGrid">
+            <button class="mcard" data-viewer="UI_设计稿_终版.mp4"><div class="thumb t1"><div class="ic-big"><svg><use href="#i-play"/></svg></div><span class="badge">12:08</span></div><div class="body"><b>UI_设计稿_终版.mp4</b><div class="row"><small>设计素材群</small><span class="tag" style="background:var(--succ-a);color:var(--succ)">已缓存</span></div></div></button>
+            <button class="mcard" data-viewer="产品宣传片.mp4"><div class="thumb t2"><div class="ic-big"><svg><use href="#i-play"/></svg></div><span class="badge">08:45</span></div><div class="body"><b>产品宣传片.mp4</b><div class="row"><small>产品讨论组</small><span class="tag" style="background:var(--succ-a);color:var(--succ)">已缓存</span></div></div></button>
+            <button class="mcard" data-viewer="北欧风参考图集"><div class="thumb t3"><div class="ic-big"><svg><use href="#i-image"/></svg></div><span class="badge">12 张</span></div><div class="body"><b>北欧风参考图集</b><div class="row"><small>摄影交流</small></div></div></button>
+            <button class="mcard" data-viewer="品牌手册.pdf"><div class="thumb t4"><div class="ic-big"><svg><use href="#i-file"/></svg></div></div><div class="body"><b>品牌手册.pdf</b><div class="row"><small>文件传输助手</small></div></div></button>
+            <button class="mcard" data-viewer="城市延时摄影.mp4"><div class="thumb t5"><div class="ic-big"><svg><use href="#i-play"/></svg></div><span class="badge">03:20</span></div><div class="body"><b>城市延时摄影.mp4</b><div class="row"><small>影视资源频道</small><span class="tag" style="background:var(--succ-a);color:var(--succ)">已缓存</span></div></div></button>
+            <button class="mcard" data-viewer="色彩规范.png"><div class="thumb t6"><div class="ic-big"><svg><use href="#i-image"/></svg></div></div><div class="body"><b>色彩规范.png</b><div class="row"><small>设计素材群</small></div></div></button>
+            <button class="mcard" data-viewer="用户访谈录音.m4a"><div class="thumb t7"><div class="ic-big"><svg><use href="#i-play"/></svg></div><span class="badge">24:10</span></div><div class="body"><b>用户访谈录音.m4a</b><div class="row"><small>产品讨论组</small></div></div></button>
+            <button class="mcard" data-viewer="自然风光4K.mp4"><div class="thumb t8"><div class="ic-big"><svg><use href="#i-play"/></svg></div><span class="badge">15:36</span></div><div class="body"><b>自然风光4K.mp4</b><div class="row"><small>影视资源频道</small><span class="tag" style="background:var(--succ-a);color:var(--succ)">已缓存</span></div></div></button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ========== 下载视图（手动 + 缓存统一队列） ========== -->
+    <div class="view" data-view="downloads" id="view-downloads" hidden>
+      <aside class="ctx">
+        <div class="ctx-head"><div class="ctx-search"><div class="box"><svg><use href="#i-search"/></svg><input placeholder="搜索下载任务"></div></div></div>
+        <div class="ctx-scroll"><div class="lib-cat">
+          <button class="on" data-dlf="all"><svg><use href="#i-dl"/></svg>全部任务<span class="n">7</span></button>
+          <button data-dlf="manual"><svg><use href="#i-cloud"/></svg>手动下载<span class="n">4</span></button>
+          <button data-dlf="auto"><svg><use href="#i-refresh"/></svg>自动缓存<span class="n">3</span></button>
+          <div class="sub">统一队列</div>
+          <div class="tag-cloud" style="padding-top:0"><button class="on">按顺序执行</button><button>缓存让位手动</button></div>
+        </div></div>
+      </aside>
+      <section class="stage">
+        <div class="pane">
+          <div class="pane-head">
+            <div class="t"><h2>下载中心</h2><p>手动下载与后台缓存合并为同一队列 · 按优先级顺序执行</p></div>
+            <div class="tools"><button class="btn sec"><svg><use href="#i-pause"/></svg>全部暂停</button><button class="btn pri"><svg><use href="#i-refresh"/></svg>全部重试</button></div>
+          </div>
+          <div class="chips" id="dlChips"><button class="on" data-st="all">全部 7</button><button data-st="run">进行中 3</button><button data-st="wait">排队 1</button><button data-st="err">失败 1</button><button data-st="done">已完成 2</button></div>
+          <div id="taskList">
+            <div class="task" data-src="manual" data-st="run"><div class="ti v"><svg><use href="#i-video"/></svg></div><div class="tc"><div class="l1"><b>UI_设计稿_终版.mp4</b><span class="src">手动</span><span class="status run">下载中 · 62%</span></div><div class="l2"><div class="bar"><i style="width:62%"></i></div><small>53.5 / 86.2 MB · 4.2 MB/s</small></div></div><div class="ta"><button class="icon-btn" title="暂停"><svg><use href="#i-pause"/></svg></button><button class="icon-btn" title="取消"><svg><use href="#i-x"/></svg></button></div></div>
+            <div class="task" data-src="manual" data-st="run"><div class="ti v"><svg><use href="#i-video"/></svg></div><div class="tc"><div class="l1"><b>城市延时摄影.mp4</b><span class="src">手动</span><span class="status run">下载中 · 28%</span></div><div class="l2"><div class="bar"><i style="width:28%"></i></div><small>45 / 160 MB · 6.8 MB/s</small></div></div><div class="ta"><button class="icon-btn" title="暂停"><svg><use href="#i-pause"/></svg></button><button class="icon-btn" title="取消"><svg><use href="#i-x"/></svg></button></div></div>
+            <div class="task" data-src="auto" data-st="run"><div class="ti v"><svg><use href="#i-video"/></svg></div><div class="tc"><div class="l1"><b>修图教程_03.mp4</b><span class="src auto">缓存</span><span class="status run">下载中 · 45%</span></div><div class="l2"><div class="bar"><i style="width:45%"></i></div><small>126 / 280 MB · 5.1 MB/s · 来自 摄影交流</small></div></div><div class="ta"><button class="icon-btn" title="暂停"><svg><use href="#i-pause"/></svg></button><button class="icon-btn" title="取消"><svg><use href="#i-x"/></svg></button></div></div>
+            <div class="task" data-src="manual" data-st="wait"><div class="ti i"><svg><use href="#i-image"/></svg></div><div class="tc"><div class="l1"><b>北欧风参考图集.zip</b><span class="src">手动</span><span class="status wait">排队中</span></div><div class="l2"><div class="bar"><i style="width:0%"></i></div><small>等待前置任务完成</small></div></div><div class="ta"><button class="icon-btn" title="取消"><svg><use href="#i-x"/></svg></button></div></div>
+            <div class="task" data-src="manual" data-st="err"><div class="ti f"><svg><use href="#i-file"/></svg></div><div class="tc"><div class="l1"><b>超大素材包.zip</b><span class="src">手动</span><span class="status err">失败 · 连接中断</span></div><div class="l2"><div class="bar"><i style="width:81%"></i></div><small>已下载 810 MB / 1.0 GB</small></div></div><div class="ta"><button class="icon-btn" title="重试"><svg><use href="#i-refresh"/></svg></button><button class="icon-btn" title="删除"><svg><use href="#i-trash"/></svg></button></div></div>
+            <div class="task" data-src="auto" data-st="done"><div class="ti i" style="background:var(--succ-a);color:var(--succ)"><svg><use href="#i-check"/></svg></div><div class="tc"><div class="l1"><b>纪录片_EP01.mp4</b><span class="src auto">缓存</span><span class="status done">已完成 · 已归档资源库</span></div><div class="l2"><div class="bar done"><i style="width:100%"></i></div><small>1.2 GB · 来自 影视资源频道</small></div></div><div class="ta"><button class="icon-btn" title="打开"><svg><use href="#i-play"/></svg></button><button class="icon-btn" title="删除"><svg><use href="#i-trash"/></svg></button></div></div>
+            <div class="task" data-src="auto" data-st="done"><div class="ti i" style="background:var(--succ-a);color:var(--succ)"><svg><use href="#i-check"/></svg></div><div class="tc"><div class="l1"><b>摄影预设合集.zip</b><span class="src auto">缓存</span><span class="status done">已完成 · 已归档资源库</span></div><div class="l2"><div class="bar done"><i style="width:100%"></i></div><small>86 MB · 来自 摄影交流</small></div></div><div class="ta"><button class="icon-btn" title="打开"><svg><use href="#i-play"/></svg></button><button class="icon-btn" title="删除"><svg><use href="#i-trash"/></svg></button></div></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ========== 管理视图 ========== -->
+    <div class="view" data-view="admin" id="view-admin" hidden>
+      <section class="stage">
+        <div class="pane">
+          <div class="pane-head"><div class="t"><h2>管理后台</h2><p>账号、外观、隐私与运行诊断</p></div></div>
+          <div class="admin-grid">
+            <div class="acard"><h3><svg><use href="#i-users"/></svg>账号管理</h3>
+              <div class="acc-row"><div class="av a5">主</div><div class="c"><b>主账号 · @feigram</b><small>原生 MTProto · 在线</small></div><span class="badge" style="background:var(--succ)">正常</span></div>
+              <div class="acc-row"><div class="av a2">备</div><div class="c"><b>备份账号 · @archive</b><small>原生 MTProto · 在线</small></div><span class="badge" style="background:var(--succ)">正常</span></div>
+              <button class="btn gho" style="width:100%;margin-top:12px"><svg><use href="#i-plus"/></svg>添加 Telegram 账号</button>
+            </div>
+            <div class="acard"><h3><svg><use href="#i-sun"/></svg>外观</h3>
+              <label>深色主题<span class="switch" id="adminTheme" data-switch></span></label>
+              <label>强调色<span style="color:var(--brand);font-weight:600">Telegram 蓝</span></label>
+              <label>紧凑模式<span class="switch on" data-switch></span></label>
+              <label>显示媒体预览<span class="switch on" data-switch></span></label>
+            </div>
+            <div class="acard"><h3><svg><use href="#i-shield"/></svg>隐私与安全</h3>
+              <label>通知显示消息预览<span class="switch on" data-switch></span></label>
+              <label>聊天中显示媒体预览<span class="switch on" data-switch></span></label>
+              <label>本地应用锁<span class="switch" data-switch></span></label>
+            </div>
+            <div class="acard"><h3><svg><use href="#i-gauge"/></svg>运行诊断</h3>
+              <label>MTProto 连接<span style="color:var(--succ)">正常 · 42ms</span></label>
+              <label>下载引擎<span style="color:var(--succ)">运行中</span></label>
+              <label>缓存占用<span>2.4 GB / 20 GB</span></label>
+              <button class="btn sec" style="width:100%;margin-top:12px"><svg><use href="#i-refresh"/></svg>重新检测</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+  </div>
+
+  <!-- ============ 媒体查看器 ============ -->
+  <div class="viewer" id="viewer" hidden>
+    <div class="viewer-top">
+      <button class="icon-btn" id="viewerClose"><svg><use href="#i-x"/></svg></button>
+      <div class="vt"><b id="viewerTitle">媒体查看器</b><small id="viewerSub">设计素材共享群 · 今天 12:42</small></div>
+      <button class="icon-btn" title="收藏"><svg><use href="#i-star"/></svg></button>
+      <button class="icon-btn" title="下载"><svg><use href="#i-dl"/></svg></button>
+      <button class="icon-btn" title="更多"><svg><use href="#i-more"/></svg></button>
+    </div>
+    <div class="viewer-body">
+      <div class="viewer-stage">
+        <button class="vnav prev"><svg><use href="#i-back"/></svg></button>
+        <div class="viewer-canvas"><div class="vc-play"><svg><use href="#i-play"/></svg></div></div>
+        <button class="vnav next"><svg><use href="#i-next"/></svg></button>
+        <div class="viewer-thumbs">
+          <div class="vt g1 on"></div><div class="vt g2"></div><div class="vt g3"></div><div class="vt g4"></div>
+        </div>
+      </div>
+      <aside class="viewer-info">
+        <h3 id="infoTitle">UI_设计稿_终版.mp4</h3>
+        <div class="sub">来自「设计素材共享群」</div>
+        <div class="vrow"><span>类型</span><b>视频 · MP4</b></div>
+        <div class="vrow"><span>大小</span><b>86.2 MB</b></div>
+        <div class="vrow"><span>分辨率</span><b>1920 × 1080</b></div>
+        <div class="vrow"><span>归档时间</span><b>今天 12:41</b></div>
+        <div class="vrow"><span>缓存状态</span><b style="color:var(--succ)">已缓存到本地</b></div>
+        <button class="btn pri"><svg><use href="#i-dl"/></svg>下载到本地</button>
+        <button class="btn sec" style="margin-top:8px"><svg><use href="#i-bookmark"/></svg>加入收藏</button>
+      </aside>
+    </div>
+  </div>
+
+</div>
+</div>
+</div>
+
+<div class="toast" id="toast"><svg><use href="#i-check"/></svg><span>操作成功</span></div>
+
+<script>
+(function(){
+  const $=function(s,r){return (r||document).querySelector(s)};
+  const $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+  const root=document.documentElement;
+  const app=$('.app');
+  let toastTimer=null;
+  function toast(msg){const t=$('#toast');$('span',t).textContent=msg;t.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('on'),1800)}
+
+  /* ---- 视图切换 ---- */
+  function setView(v){
+    $$('.view').forEach(el=>el.hidden=el.dataset.view!==v);
+    $$('#viewSwitch button').forEach(b=>b.classList.toggle('on',b.dataset.view===v));
+    $$('.rail .rbtn[data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===v));
+    if(v==='chats') app.querySelector('#view-chats').classList.remove('chat-open');
+  }
+  $$('#viewSwitch button').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));
+  $$('.rail .rbtn[data-view]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));
+  $$('[data-goto]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.goto)));
+
+  /* ---- 设备预览切换（容器宽度驱动布局） ---- */
+  const deviceLabels={auto:"自适应（跟随窗口）",desktop:"桌面 PC",tablet:"平板",mobile:"手机"};
+  $$('#deviceSwitch button').forEach(b=>b.addEventListener('click',()=>{
+    const d=b.dataset.device;
+    $('.stage-wrap').dataset.device=d;
+    $$('#deviceSwitch button').forEach(x=>x.classList.toggle('on',x===b));
+    toast('设备预览：'+deviceLabels[d]);
+  }));
+
+  /* ---- 主题切换 ---- */
+  function setTheme(t){
+    root.dataset.theme=t;
+    $$('#themeSwitch button').forEach(b=>b.classList.toggle('on',b.dataset.theme===t));
+    $('#railTheme use').setAttribute('href',t==='dark'?'#i-sun':'#i-moon');
+    const am=$('#adminTheme'); if(am) am.classList.toggle('on',t==='dark');
+  }
+  $$('#themeSwitch button').forEach(b=>b.addEventListener('click',()=>setTheme(b.dataset.theme)));
+  $('#railTheme').addEventListener('click',()=>setTheme(root.dataset.theme==='dark'?'light':'dark'));
+
+  /* ---- 强调色切换 ---- */
+  $$('#accentSwitch button').forEach(b=>b.addEventListener('click',()=>{
+    root.dataset.accent=b.dataset.accent;
+    $$('#accentSwitch button').forEach(x=>x.classList.toggle('on',x===b));
+    toast('已切换为'+(b.dataset.accent==='tg'?'Telegram 蓝':'归档青绿'));
+  }));
+
+  /* ---- 会话切换 ---- */
+  const chatInfo={
+    '设计素材群':{title:'设计素材共享群',sub:'1,284 位成员 · 48 人在线',av:'设',cls:'a1'},
+    '影视资源频道':{title:'影视资源频道',sub:'频道 · 8.6 万订阅者',av:'影',cls:'a3'},
+    'Saved Messages':{title:'收藏夹',sub:'仅你可见 · 云端同步',av:'bookmark',cls:'a5'},
+    '摄影交流':{title:'摄影交流小组',sub:'326 位成员 · 22 人在线',av:'摄',cls:'a4'},
+    '产品讨论':{title:'产品讨论组',sub:'18 位成员',av:'产',cls:'a2'},
+    '文件传输':{title:'文件传输助手',sub:'私人聊天',av:'文',cls:'a7'}
+  };
+  $$('#chatList .chat-item').forEach(item=>item.addEventListener('click',()=>{
+    $$('#chatList .chat-item').forEach(x=>x.classList.remove('on'));
+    item.classList.add('on');
+    const key=item.dataset.chat,info=chatInfo[key];
+    $('#chatTitle').textContent=info.title;$('#chatSub').textContent=info.sub;
+    const who=$('#chatWho .av');who.className='av '+info.cls;
+    who.innerHTML=info.av==='bookmark'?'<svg style="width:20px;height:20px"><use href="#i-bookmark"/></svg>':info.av;
+    $('#view-chats').classList.add('chat-open');
+    $('#msgs').scrollTop=$('#msgs').scrollHeight;
+  }));
+  $('#chatBack').addEventListener('click',()=>$('#view-chats').classList.remove('chat-open'));
+  $('#chatWho').addEventListener('click',()=>$('#infoPanel').hidden=!$('#infoPanel').hidden);
+  $('#infoToggle').addEventListener('click',()=>{const p=$('#infoPanel');p.hidden=!p.hidden;$('#infoToggle').classList.toggle('on',!p.hidden)});
+
+  /* ---- 发送消息 ---- */
+  $('#composer').addEventListener('submit',function(e){
+    e.preventDefault();const v=$('#draft').value.trim();if(!v)return;
+    const div=document.createElement('div');div.className='msg out';
+    div.innerHTML='<div class="txt"></div><div class="meta">刚刚<svg><use href="#i-ticks"/></svg></div>';
+    $('.txt',div).textContent=v;
+    $('#msgs').appendChild(div);$('#draft').value='';$('#msgs').scrollTop=$('#msgs').scrollHeight;
+  });
+  $('#draft').addEventListener('input',function(){this.style.height='auto';this.style.height=Math.min(90,this.scrollHeight)+'px'});
+
+  /* ---- 缓存媒体按钮 ---- */
+  $$('[data-action="cache"]').forEach(b=>b.addEventListener('click',()=>{
+    b.classList.add('done');b.innerHTML='<svg><use href="#i-check"/></svg>';toast('已加入后台缓存队列');
+  }));
+
+  /* ---- 资源库分类 / 标签 ---- */
+  $$('[data-lib]').forEach(b=>b.addEventListener('click',()=>{
+    $$('[data-lib]').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+    toast('已筛选：'+b.textContent.trim().replace(/\d+$/,'').trim());
+  }));
+  $$('.tag-cloud button').forEach(b=>b.addEventListener('click',()=>{
+    b.parentNode.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+  }));
+
+  /* ---- 下载统一队列：来源 × 状态双维筛选 ---- */
+  function applyDlFilter(){
+    const src=($('#view-downloads [data-dlf].on')||{dataset:{dlf:'all'}}).dataset.dlf;
+    const st=($('#dlChips button.on')||{dataset:{st:'all'}}).dataset.st;
+    let shown=0;
+    $$('#taskList .task').forEach(t=>{
+      const ok=  (src==='all'||t.dataset.src===src) && (st==='all'||t.dataset.st===st);
+      t.style.display=ok?'':'none'; if(ok)shown++;
+    });
+    const dlLib=$('#view-downloads [data-dlf="all"] .n');
+    if(dlLib && src==='all' && st==='all') dlLib.textContent='7';
+  }
+  $$('[data-dlf]').forEach(b=>b.addEventListener('click',()=>{
+    $$('[data-dlf]').forEach(x=>x.classList.remove('on'));b.classList.add('on');applyDlFilter();
+  }));
+  $('#dlChips').addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b)return;
+    $$('#dlChips button').forEach(x=>x.classList.remove('on'));b.classList.add('on');applyDlFilter();
+  });
+
+  /* ---- 媒体查看器 ---- */
+  function openViewer(title){
+    $('#viewerTitle').textContent=title||'媒体查看器';
+    $('#infoTitle').textContent=title||'媒体';
+    $('#viewer').hidden=false;
+  }
+  $$('[data-viewer]').forEach(c=>c.addEventListener('click',()=>openViewer(c.dataset.viewer)));
+  function closeViewer(){$('#viewer').hidden=true}
+  $('#viewerClose').addEventListener('click',closeViewer);
+  $$('.viewer-top .icon-btn[title="下载"]').forEach(b=>b.addEventListener('click',()=>toast('已开始下载到本地')));
+
+  /* ---- 开关 ---- */
+  $$('[data-switch]').forEach(s=>s.addEventListener('click',()=>{
+    if(s.id==='adminTheme'){setTheme(root.dataset.theme==='dark'?'light':'dark');return}
+    s.classList.toggle('on');
+  }));
+
+  /* ---- 初始化 ---- */
+  setTheme('light');
+  $('#msgs').scrollTop=$('#msgs').scrollHeight;
+})();
+</script>
+</body>
+</html>

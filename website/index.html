@@ -1,85 +1,278 @@
 <!doctype html>
-<html lang="zh-CN">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Feigram Public 是第三方开发的非官方 Telegram 客户端，面向飞牛 OS / fnOS 自托管使用。" />
-    <title>Feigram - fnOS 上的 Telegram 客户端</title>
-    <link rel="stylesheet" href="./styles.css" />
-  </head>
-  <body>
-    <header class="site-header">
-      <a class="brand" href="/">
-        <img src="https://raw.githubusercontent.com/g-star1024/Feigram-Public/main/fnos-native-package/ICON_256.PNG" alt="Feigram" />
-        <span>Feigram</span>
-      </a>
-      <nav>
-        <a href="#features">功能</a>
-        <a href="#deploy">部署</a>
-        <a href="#privacy">说明</a>
-        <a href="https://github.com/g-star1024/Feigram-Public">GitHub</a>
-      </nav>
-    </header>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="Feigram — 自托管在飞牛 OS (fnOS) 上的第三方 Telegram 客户端：多账号会话、资源库、静默缓存、断点续传下载与原生 MTProto 引擎。Third-party Telegram client for fnOS NAS." />
+<meta name="theme-color" content="#3390EC" />
+<link rel="icon" type="image/png" href="./icon.png" />
+<title>Feigram — Telegram Client for fnOS / 飞牛 OS 上的 Telegram 客户端</title>
+<link rel="stylesheet" href="./styles.css" />
+<script>
+// 首帧主题防闪烁：读取本地偏好
+(function(){
+  try {
+    var t = localStorage.getItem("feigram.site.theme");
+    if (!t) t = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+    var l = localStorage.getItem("feigram.site.lang")
+      || (navigator.language && navigator.language.toLowerCase().indexOf("zh") === 0 ? "zh" : "en");
+    document.documentElement.setAttribute("data-lang", l);
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
 
-    <main>
-      <section class="hero">
-        <div class="hero-copy">
-          <p class="eyebrow">Feigram 2.0 fnOS Client Edition</p>
-          <h1>为飞牛 OS 打造的第三方 Telegram 客户端</h1>
-          <p>Feigram 将 Telegram 会话、分组、图片视频预览、下载缓存、后台任务恢复和系统诊断带到 fnOS 设备上，适合在 NAS 或飞牛设备中自托管使用。</p>
-          <div class="hero-actions">
-            <a class="primary" href="https://github.com/g-star1024/Feigram-Public">查看官方仓库</a>
-            <a class="secondary" href="https://t.me/feigram">加入 Feigram 群</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="#top">
+      <img src="./icon.png" alt="Feigram" width="34" height="34" />
+      <span>Feigram</span>
+      <b class="ver">v2.6.73</b>
+    </a>
+    <nav class="site-nav">
+      <a href="#features" data-i18n="nav.features">功能</a>
+      <a href="#interface" data-i18n="nav.interface">界面</a>
+      <a href="#changelog" data-i18n="nav.changelog">更新</a>
+      <a href="#deploy" data-i18n="nav.deploy">部署</a>
+      <a href="https://github.com/g-star1024/Feigram-Public" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+    <div class="header-actions">
+      <button id="langToggle" class="chip-btn" title="切换语言 / Switch language" aria-label="Switch language">EN</button>
+      <button id="themeToggle" class="chip-btn icon-only" title="切换主题 / Toggle theme" aria-label="Toggle theme">
+        <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+      <a class="chip-btn primary" href="https://github.com/g-star1024/Feigram-Public/releases/latest" target="_blank" rel="noopener" data-i18n="nav.download">下载</a>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ================= HERO ================= -->
+  <section class="hero">
+    <div class="hero-inner">
+      <div class="hero-copy">
+        <p class="badge" data-i18n="hero.badge">v2.6.73 · 最新发布</p>
+        <h1><span data-i18n="hero.title1">为飞牛 OS 打造的</span><br /><span class="grad" data-i18n="hero.title2">Telegram 客户端</span></h1>
+        <p class="hero-sub" data-i18n="hero.sub">自托管在飞牛 NAS 上：多账号会话、媒体资源库、静默缓存、断点续传下载与应用级诊断——全部装在一套 Telegram 原生设计的界面里。</p>
+        <div class="hero-actions">
+          <a class="btn primary" href="https://github.com/g-star1024/Feigram-Public/releases/latest" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+            <span data-i18n="hero.download">下载最新 FPK</span>
+          </a>
+          <a class="btn ghost" href="#interface" data-i18n="hero.preview">查看界面预览</a>
+          <a class="btn ghost" href="https://t.me/feigram" target="_blank" rel="noopener" data-i18n="hero.group">加入 Telegram 群</a>
+        </div>
+        <ul class="hero-chips">
+          <li data-i18n="hero.chip1">FPK 自托管</li>
+          <li data-i18n="hero.chip2">Go 原生 MTProto 引擎</li>
+          <li data-i18n="hero.chip3">深浅双主题</li>
+          <li data-i18n="hero.chip4">开源免费</li>
+        </ul>
+      </div>
+
+      <div class="hero-visual" aria-hidden="true">
+        <div class="phone">
+          <div class="p-rail">
+            <span class="p-logo"></span>
+            <span class="p-rbtn on"></span>
+            <span class="p-rbtn"></span>
+            <span class="p-rbtn dot"></span>
+            <span class="p-grow"></span>
+            <span class="p-me">F</span>
+          </div>
+          <div class="p-body">
+            <div class="p-head">
+              <div class="p-search"></div>
+              <div class="p-tabs"><span class="on"></span><span></span><span></span></div>
+            </div>
+            <div class="p-chat">
+              <div class="p-row">
+                <span class="p-ava a1"></span>
+                <div class="p-line"><b>影视资源频道</b><small data-i18n="mock.last1">视频缓存完成，已入资源库</small></div>
+                <span class="p-nb">3</span>
+              </div>
+              <div class="p-row">
+                <span class="p-ava a2"></span>
+                <div class="p-line"><b>设计素材群</b><small data-i18n="mock.last2">UI_设计稿_终版.mp4 · 86.2 MB</small></div>
+                <span class="p-nb">2</span>
+              </div>
+              <div class="p-bubble-in" data-i18n="mock.b1">收到，大视频加入后台缓存了，完成后自动进资源库。</div>
+              <div class="p-bubble-out" data-i18n="mock.b2">好的，静默缓存不打扰下载列表 👌</div>
+              <div class="p-lib">
+                <span class="p-tile t1"></span>
+                <span class="p-tile t2"></span>
+                <span class="p-tile t3"></span>
+                <span class="p-tile t4"></span>
+              </div>
+            </div>
           </div>
         </div>
-        <div class="product-card">
-          <img src="https://raw.githubusercontent.com/g-star1024/Feigram-Public/main/fnos-native-package/ICON_256.PNG" alt="Feigram app icon" />
-          <strong>Feigram for fnOS</strong>
-          <span>FPK + Node.js + MTProto</span>
+        <div class="float-card f1">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 8v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z" opacity="0"/><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="8" cy="12" r="2"/><path d="M14 10h6M14 14h6"/></svg>
+          <div><b data-i18n="mock.float1">资源库</b><small data-i18n="mock.float2">缩略图秒开 · 128 项</small></div>
         </div>
-      </section>
-
-      <section id="features" class="section">
-        <div class="section-title">
-          <p class="eyebrow">Features</p>
-          <h2>核心功能</h2>
+        <div class="float-card f2">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>
+          <div><b data-i18n="mock.float3">静默缓存</b><small data-i18n="mock.float4">直入资源库 · 不进下载列表</small></div>
         </div>
-        <div class="feature-grid">
-          <article><h3>Telegram 多账号</h3><p>支持多个 Telegram 账号登录、切换、退出，并为不同飞牛账户隔离 session。</p></article>
-          <article><h3>聊天与分组</h3><p>同步 Telegram 会话列表和聊天文件夹，支持搜索、群组、频道、私聊和站内跳转。</p></article>
-          <article><h3>媒体预览</h3><p>支持图片预览、视频在线播放、媒体组展示、群组信息侧栏和最近文件快捷访问。</p></article>
-          <article><h3>下载缓存</h3><p>视频缓存进入统一下载中心，可查看进度、速度、状态，并支持清除列表或删除缓存。</p></article>
-          <article><h3>管理员后台</h3><p>可管理飞牛账户、服务端设置、缓存目录、通知、隐私和分组行为。</p></article>
-          <article><h3>客户端诊断</h3><p>支持系统诊断、日志尾部、应用内更新检测、迁移记录和后台任务恢复。</p></article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= FEATURES ================= -->
+  <section id="features" class="section">
+    <div class="section-head">
+      <p class="eyebrow" data-i18n="feat.eyebrow">Features</p>
+      <h2 data-i18n="feat.title">核心功能</h2>
+      <p class="section-sub" data-i18n="feat.sub">以「媒体优先」为核心重构的信息架构：会话是数据源，资源库是主角。</p>
+    </div>
+    <div class="grid">
+      <article class="card">
+        <div class="card-ic c1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg></div>
+        <h3 data-i18n="feat.f1t">原生 MTProto 引擎</h3>
+        <p data-i18n="feat.f1d">Go 原生 MTProto 下载引擎：断点续传、断流看门狗自愈、分片自适应缩小、媒体 DC 候选自动降级与分级探测。</p>
+      </article>
+      <article class="card">
+        <div class="card-ic c2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5-9 10"/></svg></div>
+        <h3 data-i18n="feat.f2t">媒体资源库</h3>
+        <p data-i18n="feat.f2d">图片、视频、文件自动归档一处：缩略图磁盘缓存秒开、群组头像 24 小时本地缓存、大图 Lightbox 沉浸预览。</p>
+      </article>
+      <article class="card">
+        <div class="card-ic c3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></div>
+        <h3 data-i18n="feat.f3t">静默缓存</h3>
+        <p data-i18n="feat.f3d">图片与文件的自动缓存直入资源库，不进下载列表、不产生打扰；手动下载与手动缓存保持原有展示。</p>
+      </article>
+      <article class="card">
+        <div class="card-ic c4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 21h16"/></svg></div>
+        <h3 data-i18n="feat.f4t">下载中心</h3>
+        <p data-i18n="feat.f4d">手动下载与后台缓存统一队列：实时进度与速度、失败自动重试、幻影任务清理、大文件分片续传。</p>
+      </article>
+      <article class="card">
+        <div class="card-ic c1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.5-.8L3 21l1.9-5.4a8.4 8.4 0 1 1 16.1-4.1z"/></svg></div>
+        <h3 data-i18n="feat.f5t">会话与分组</h3>
+        <p data-i18n="feat.f5d">多账号同时在线、Telegram 文件夹同步、全局搜索、媒体组展示；t.me 链接在应用内直达对应会话并定位消息。</p>
+      </article>
+      <article class="card">
+        <div class="card-ic c2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></div>
+        <h3 data-i18n="feat.f6t">管理后台</h3>
+        <p data-i18n="feat.f6d">多用户管理、缓存目录配置、隐私开关、发版公告与应用内更新检测，一切自托管所需尽在掌握。</p>
+      </article>
+      <article class="card">
+        <div class="card-ic c3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a5 5 0 0 0-7 7l-5.2 5.2a1.5 1.5 0 0 0 2.1 2.1l5.2-5.2a5 5 0 0 0 7-7l-2.9 2.9-2.1-2.1 2.9-2.9z"/></svg></div>
+        <h3 data-i18n="feat.f7t">诊断与自愈</h3>
+        <p data-i18n="feat.f7d">TCP / MTProto / RPC 三级网络探测、代理质量诊断建议、日志尾部查看、后台任务自动恢复。</p>
+      </article>
+      <article class="card">
+        <div class="card-ic c4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></div>
+        <h3 data-i18n="feat.f8t">细节体验</h3>
+        <p data-i18n="feat.f8d">深浅双主题 × 双强调色、关闭窗口确认提示、外链二次确认、桌面 / 平板 / 手机三端响应式布局。</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ================= INTERFACE ================= -->
+  <section id="interface" class="section interface">
+    <div class="section-head">
+      <p class="eyebrow" data-i18n="ui.eyebrow">Interface</p>
+      <h2 data-i18n="ui.title">界面预览 · 可交互</h2>
+      <p class="section-sub" data-i18n="ui.sub">下面的预览是真实可操作的交互原型：切换会话 / 资源库 / 下载 / 管理四个视图，右上角可切换深浅主题与桌面 / 平板 / 手机布局。</p>
+    </div>
+    <div class="browser">
+      <div class="browser-bar">
+        <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+        <span class="url">feigram.dpdns.org/preview.html</span>
+        <a class="open-full" href="./preview.html" target="_blank" rel="noopener" data-i18n="ui.open">新窗口打开 ↗</a>
+      </div>
+      <iframe src="./preview.html" title="Feigram UI preview" loading="lazy"></iframe>
+    </div>
+    <div class="ui-highlights">
+      <div class="hl"><b data-i18n="ui.h1t">会话</b><span data-i18n="ui.h1d">Telegram 原生三栏布局，媒体优先的消息流</span></div>
+      <div class="hl"><b data-i18n="ui.h2t">资源库</b><span data-i18n="ui.h2d">所有手动下载与静默缓存的媒体归档于此</span></div>
+      <div class="hl"><b data-i18n="ui.h3t">下载中心</b><span data-i18n="ui.h3d">统一队列 · 实时进度 · 静默缓存独立计数</span></div>
+      <div class="hl"><b data-i18n="ui.h4t">管理后台</b><span data-i18n="ui.h4d">账号、外观、隐私与运行诊断</span></div>
+    </div>
+  </section>
+
+  <!-- ================= CHANGELOG ================= -->
+  <section id="changelog" class="section">
+    <div class="section-head">
+      <p class="eyebrow" data-i18n="log.eyebrow">Changelog</p>
+      <h2 data-i18n="log.title">近期更新</h2>
+    </div>
+    <div class="timeline">
+      <div class="tl-item">
+        <div class="tl-ver">2.6.73</div>
+        <div class="tl-body" data-i18n="log.v73">缩略图 FLOOD_WAIT 根治：blob 连接池化（每个媒体 DC 只导出一次授权）+ 账号级限流闸门 + 并发闸（≤3）。</div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-ver">2.6.72</div>
+        <div class="tl-body" data-i18n="log.v72">upload.getFile limit 档位根治、群组头像 24h 本地缓存秒开、缓存开关关闭即停（自动取消遗留任务）。</div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-ver">2.6.71</div>
+        <div class="tl-body" data-i18n="log.v71">文件自动缓存改为静默缓存：不再进入下载列表，完成后直接入资源库（手动操作不受影响）。</div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-ver">2.6.70</div>
+        <div class="tl-body" data-i18n="log.v70">图片静默缓存 + 下载任务重试自愈：重试前自动重取元数据，存量失败任务全部恢复。</div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-ver">2.6.69</div>
+        <div class="tl-body" data-i18n="log.v69">照片下载链路根治（4096 对齐 + InputPhotoFileLocation）与窗口关闭确认提示。</div>
+      </div>
+    </div>
+    <p class="more-link"><a href="https://github.com/g-star1024/Feigram-Public/releases" target="_blank" rel="noopener" data-i18n="log.more">查看全部 Release →</a></p>
+  </section>
+
+  <!-- ================= DEPLOY ================= -->
+  <section id="deploy" class="section deploy">
+    <div class="deploy-grid">
+      <div>
+        <p class="eyebrow" data-i18n="dep.eyebrow">Deploy</p>
+        <h2 data-i18n="dep.title">三步装到你的飞牛 NAS</h2>
+        <p class="section-sub" data-i18n="dep.sub">Feigram 以 FPK 安装包形式发布在 GitHub Releases，安装后首次打开即引导完成 Telegram 账号登录。</p>
+        <div class="deploy-actions">
+          <a class="btn primary" href="https://github.com/g-star1024/Feigram-Public/releases/latest" target="_blank" rel="noopener" data-i18n="dep.get">获取最新 FPK</a>
+          <a class="btn ghost" href="https://github.com/g-star1024/Feigram-Public" target="_blank" rel="noopener" data-i18n="dep.repo">查看源码</a>
         </div>
-      </section>
+      </div>
+      <ol class="steps">
+        <li><b data-i18n="dep.s1t">下载安装包</b><span data-i18n="dep.s1d">从 GitHub Releases 下载最新 feigrampub-x.x.x.fpk</span></li>
+        <li><b data-i18n="dep.s2t">安装到飞牛 OS</b><span data-i18n="dep.s2d">在 fnOS 应用中心手动安装 FPK 并打开应用</span></li>
+        <li><b data-i18n="dep.s3t">登录 Telegram</b><span data-i18n="dep.s3d">创建管理员账户并添加 Telegram 账号，即刻开始使用</span></li>
+      </ol>
+    </div>
+  </section>
 
-      <section id="deploy" class="section split">
-        <div>
-          <p class="eyebrow">Deploy</p>
-          <h2>面向 fnOS 的自托管发布</h2>
-          <p>Feigram Public 以 FPK 形式安装到飞牛 OS。安装后通过管理员后台完成飞牛账户、Telegram 账号、服务端和缓存目录配置。</p>
-          <p>官网页面可直接部署到 Cloudflare Pages，输出目录使用仓库中的 <code>website</code>。</p>
-        </div>
-        <ol class="steps">
-          <li>从 GitHub Releases 下载 Feigram Public FPK。</li>
-          <li>在飞牛 OS 中安装并打开应用。</li>
-          <li>创建第一个管理员飞牛账户。</li>
-          <li>添加 Telegram 账号并开始使用。</li>
-        </ol>
-      </section>
+  <!-- ================= NOTICE ================= -->
+  <section class="section notice">
+    <p class="eyebrow" data-i18n="nt.eyebrow">Notice</p>
+    <h2 data-i18n="nt.title">重要说明</h2>
+    <p data-i18n="nt.body">Feigram 是第三方开发的非官方 Telegram 客户端，仅适用于飞牛 OS / fnOS，不隶属于 Telegram、Telegram Messenger Inc. 或飞牛官方。请在自托管时启用 HTTPS，并遵守 Telegram 服务条款、发布平台规则与所在地法律法规。</p>
+  </section>
+</main>
 
-      <section id="privacy" class="section notice">
-        <p class="eyebrow">Notice</p>
-        <h2>重要说明</h2>
-        <p>Feigram 是第三方开发的非官方 Telegram 客户端，仅适用于飞牛 OS / fnOS。Feigram 不隶属于 Telegram、Telegram Messenger Inc. 或飞牛官方。公开部署请启用 HTTPS，并遵守 Telegram 服务条款、发布平台规则和所在地法律法规。</p>
-      </section>
-    </main>
+<footer>
+  <div class="footer-inner">
+    <div class="f-brand">
+      <img src="./icon.png" alt="" width="26" height="26" />
+      <span>Feigram</span>
+      <small data-i18n="ft.tag">Telegram 客户端 · for fnOS</small>
+    </div>
+    <div class="f-links">
+      <a href="https://github.com/g-star1024/Feigram-Public" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://t.me/feigram" target="_blank" rel="noopener">Telegram</a>
+      <a href="./preview.html" target="_blank" rel="noopener" data-i18n="ft.preview">界面预览</a>
+      <a href="https://github.com/g-star1024/Feigram-Public/releases/latest" target="_blank" rel="noopener" data-i18n="ft.download">下载</a>
+    </div>
+    <small class="f-copy" data-i18n="ft.copy">© 2026 Feigram · 开源项目（非官方 Telegram 客户端）</small>
+  </div>
+</footer>
 
-    <footer>
-      <span>Feigram 官网：feigram.dpdns.org</span>
-      <a href="https://t.me/feigram">Feigram 群</a>
-      <a href="https://github.com/g-star1024/Feigram-Public">GitHub 仓库</a>
-    </footer>
-  </body>
+<script src="./app.js"></script>
+</body>
 </html>
