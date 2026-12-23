@@ -14,6 +14,19 @@ const about = {
 
 const announcements = [
   {
+    id: "release-2.6.74",
+    title: "Feigram 2.6.74 更新",
+    version: "2.6.74",
+    level: "success",
+    createdAt: "2026-12-23T13:59:52.000Z",
+    body: [
+"客户端全面支持中英双语：设置中心「外观 → 界面语言」一键切换 中文/English",
+      "首次打开按系统/浏览器语言自动选择界面语言，无需安装时选包",
+      "设置中心运行日志新增一键复制（复制当前过滤结果到剪贴板）",
+      "全应用 400+ 处界面文案双语覆盖（会话、下载中心、资源库、诊断、公告等）"
+    ].join("\n")
+  },
+  {
     id: "release-2.6.73",
     title: "Feigram 2.6.73 更新",
     version: "2.6.73",
@@ -57,18 +70,6 @@ const announcements = [
     body: [
 "图片静默缓存：图片自动缓存任务不再挤占下载列表——照常下载写本地文件夹、完成后直接进资源库；统一队列面板显示「图片静默缓存 N 项」便于感知，侧栏角标也不再计数",
       "重试自动修复元数据：点「重试/全部重试」前自动重新拉取消息元数据（file_reference 过期续期），存量失败任务（含 2.6.69 之前缺元数据的照片任务）一键重试即可恢复下载"
-    ].join("\n")
-  },
-  {
-    id: "release-2.6.69",
-    title: "Feigram 2.6.69 更新",
-    version: "2.6.69",
-    level: "success",
-    createdAt: "2026-12-22T12:12:34.000Z",
-    body: [
-"照片缓存/下载根治：此前照片消息从未携带下载元数据（fileId/accessHash 恒空），原生账号的照片缓存任务一律「缺少 file location 元数据」失败；现补全照片下载链路（Go 序列化元数据 + InputPhotoFileLocation 照片位置下载，自动选最大光栅尺寸），存量失败任务用「全部重试」即可恢复",
-      "缩略图 LIMIT_INVALID 修复：upload.getFile 的读取位置/长度未按 Telegram 4096 字节对齐导致缩略图拉取 400 报错；现读取时自动对齐并裁剪，视频光栅缩略图与照片缩略图恢复",
-      "关闭确认提示修正：补上 fnOS 开放 API 的 manifest 声明（micro_app），此前宿主桥未启用导致开关不生效"
     ].join("\n")
   },
 ];
