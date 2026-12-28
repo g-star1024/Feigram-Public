@@ -195,6 +195,24 @@ function authQRStatus(payload) {
   });
 }
 
+// R2.6.77：扫码登录两步验证——提交云密码（可能耗时 SRP 校验）
+function authQRPassword(payload) {
+  return request("/api/auth/qr/password", {
+    method: "POST",
+    timeoutMs: 90000,
+    body: JSON.stringify(payload || {})
+  });
+}
+
+// R2.6.77：放弃本次扫码登录（前端关闭扫码面板）
+function authQRCancel(payload) {
+  return request("/api/auth/qr/cancel", {
+    method: "POST",
+    timeoutMs: 15000,
+    body: JSON.stringify(payload || {})
+  });
+}
+
 // --- M2.4: GramJS → gotd session 一键迁移（路径 A） ---
 // 迁移失败（含 Go 侧健康检查不通过）不抛异常，而是返回结构化结果，
 // 由调用方降级到「路径 B：重新登录」，保证前端总能拿到可展示的错误。
@@ -334,6 +352,8 @@ module.exports = {
   authSubmitPassword,
   authQRStart,
   authQRStatus,
+  authQRPassword,
+  authQRCancel,
   migrateAccount,
   accountDialogs,
   accountFolders,

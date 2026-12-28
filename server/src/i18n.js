@@ -32,6 +32,8 @@ const DICT = {
   "登录流程已过期，请重新开始": "Login session expired, please start over",
   "验证码提交后登录未完成，请重试": "Login did not complete after submitting the code, please retry",
   "密码提交后登录未完成": "Login did not complete after submitting the password",
+  "请输入两步验证密码": "Enter your two-step verification password",
+  "当前 QR 登录流程不在密码校验阶段": "The QR login flow is not in the password stage",
   "账号不存在": "Account not found",
   "该账号需重新登录以升级到原生模式（Feigram 已移除旧版 GramJS 客户端）": "This account must sign in again to upgrade to native mode (Feigram has removed the legacy GramJS client)",
   "该记录仍关联着应用内账号，请用「退出登录」清理": "This record is still linked to an in-app account; remove it via Sign out first",

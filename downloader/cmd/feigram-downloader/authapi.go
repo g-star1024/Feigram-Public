@@ -119,6 +119,59 @@ func (a *App) handleAuth(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, result)
 
+	// R2.6.77：扫码登录两步验证——提交云密码（对齐 Telegram Web 官方 QR + 2FA 流程）
+	case "qr/password":
+		if r.Method != http.MethodPost {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "POST required"})
+			return
+		}
+		var in struct {
+			LoginID  string `json:"loginId"`
+			Password string `json:"password"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		result, err := a.submitNativeQRPassword(in.LoginID, in.Password)
+		// 密码错误等可重试结果也返回 200 + 结构化 payload（前端保持密码输入态），
+		// 仅流程级异常（流程不存在/不在密码阶段）返回 500。
+		if err != nil && result.LoginID == "" {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			return
+		}
+		payload := map[string]any{
+			"loginId": result.LoginID,
+			"done":    result.Done,
+		}
+		if result.Error != nil {
+			payload["status"] = "password-needed"
+			payload["error"] = result.Error.Error()
+		} else if result.Done {
+			payload["status"] = "authorized"
+			payload["account"] = publicNativeAccount(result.Account)
+		}
+		writeJSON(w, http.StatusOK, payload)
+
+	// R2.6.77：放弃本次扫码登录（前端关闭扫码面板时调用）
+	case "qr/cancel":
+		if r.Method != http.MethodPost {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "POST required"})
+			return
+		}
+		var in struct {
+			LoginID string `json:"loginId"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		if err := a.cancelNativeQRLogin(in.LoginID); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+
 	default:
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "unknown auth action: " + action})
 	}

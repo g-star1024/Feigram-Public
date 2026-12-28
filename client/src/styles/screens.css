@@ -2033,3 +2033,114 @@
   font-size: 12px;
   margin-top: 4px;
 }
+
+/* —— R2.6.77：登录框双模式（验证码 / 扫码，对齐 Telegram Web 官方 QR 流程） —— */
+.login-mode-tabs {
+  background: var(--fn-surface-2);
+  border-radius: var(--fn-radius-pill);
+  display: grid;
+  gap: 4px;
+  grid-template-columns: 1fr 1fr;
+  margin: 0 0 14px;
+  padding: 4px;
+}
+
+.login-tab {
+  align-items: center;
+  appearance: none;
+  background: none;
+  border: 0;
+  border-radius: var(--fn-radius-pill);
+  color: var(--fn-text-2);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 12px;
+  transition: background var(--fn-dur) var(--fn-ease), color var(--fn-dur) var(--fn-ease);
+}
+
+.login-tab.on {
+  background: var(--fn-surface);
+  box-shadow: 0 2px 8px rgb(16 36 54 / 10%);
+  color: var(--fn-primary);
+}
+
+.login-qr {
+  background: #fff;
+  border: 1.5px solid var(--fn-border);
+  border-radius: var(--fn-radius-lg);
+  display: flex;
+  justify-content: center;
+  margin: 0 auto;
+  padding: 10px;
+  width: min(216px, 70vw);
+}
+
+.login-qr img {
+  border-radius: 8px;
+  display: block;
+  width: 100%;
+}
+
+.qr-hint {
+  color: var(--fn-text-2);
+  font-size: 12.8px;
+  line-height: 1.65;
+  margin: 0;
+  text-align: center;
+}
+
+.qr-expire {
+  color: var(--fn-text-3);
+  font-size: 12px;
+  margin: 0;
+  text-align: center;
+}
+
+.qr-scanned-line {
+  align-items: center;
+  background: color-mix(in srgb, var(--fn-ok, #4caf50) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--fn-ok, #4caf50) 28%, transparent);
+  border-radius: 10px;
+  color: var(--fn-ok, #4caf50);
+  display: flex;
+  font-size: 13.5px;
+  font-weight: 600;
+  gap: 9px;
+  margin: 0;
+  padding: 9px 13px;
+}
+
+.qr-scanned-line .pulse-dot {
+  animation: qrPulse 1.1s infinite;
+  background: var(--fn-ok, #4caf50);
+  border-radius: 50%;
+  flex: none;
+  height: 9px;
+  width: 9px;
+}
+
+@keyframes qrPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: .4; transform: scale(.72); }
+}
+
+.link-button {
+  appearance: none;
+  background: none;
+  border: 0;
+  color: var(--fn-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  padding: 2px 0;
+  text-align: center;
+}
+
+.link-button:hover {
+  text-decoration: underline;
+}

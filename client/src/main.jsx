@@ -642,6 +642,8 @@ function AuthGate({ onReady }) {
 
 function AccountLogin({ socket, onDone, legalNotice }) {
   const [open, setOpen] = useState(false);
+  // R2.6.77：登录双模式——"code" 验证码（原有三步）| "qr" 扫码（对齐 Telegram Web 官方 QR 流程）
+  const [mode, setMode] = useState("code");
   const [step, setStep] = useState("phone");
   const [label, setLabel] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
@@ -650,14 +652,19 @@ function AccountLogin({ socket, onDone, legalNotice }) {
   const [loginId, setLoginId] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // R2.6.77：扫码登录状态机（starting / waiting-scan / password-needed / authorized / error）
+  const [qr, setQr] = useState(null);
+  const [qrBusy, setQrBusy] = useState(false);
+  const [qrPassword, setQrPassword] = useState("");
+  const [nowTick, setNowTick] = useState(Date.now());
 
-  function call(event, payload) {
+  function call(event, payload, timeoutMs = 20000) {
     return new Promise((resolve, reject) => {
       if (!socket?.connected) {
         reject(new Error(t("实时连接未建立，请刷新页面后重试")));
         return;
       }
-      socket.timeout(20000).emit(event, payload, (err, reply) => {
+      socket.timeout(timeoutMs).emit(event, payload, (err, reply) => {
         if (err) {
           reject(new Error(t("请求超时，请检查 Telegram API 配置、网络或稍后重试")));
           return;
@@ -665,6 +672,27 @@ function AccountLogin({ socket, onDone, legalNotice }) {
         reply?.ok ? resolve(reply.data) : reject(new Error(reply?.error || t("操作失败")));
       });
     });
+  }
+
+  // 放弃进行中的扫码流程（Go 侧清理登录状态与半授权 session）
+  function cancelQr(current = qr) {
+    if (current?.loginId && !current.done) call("login:qr-cancel", { loginId: current.loginId }).catch(() => {});
+  }
+
+  function resetDialogState() {
+    setStep("phone");
+    setLoginId("");
+    setError("");
+    setBusy(false);
+    setQr(null);
+    setQrPassword("");
+    setQrBusy(false);
+  }
+
+  function closeDialog() {
+    setOpen(false);
+    cancelQr();
+    resetDialogState();
   }
 
   async function start(event) {
@@ -691,6 +719,7 @@ function AccountLogin({ socket, onDone, legalNotice }) {
       if (data.passwordRequired) setStep("password");
       else {
         setOpen(false);
+        resetDialogState();
         onDone(data.account);
       }
     } catch (err) {
@@ -707,7 +736,86 @@ function AccountLogin({ socket, onDone, legalNotice }) {
     try {
       const data = await call("login:password", { loginId, password });
       setOpen(false);
+      resetDialogState();
       onDone(data.account);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // R2.6.77：发起扫码登录（Node 生成新 accountId，Go 侧 exportLoginToken 出二维码）
+  async function startQr() {
+    setQrBusy(true);
+    setError("");
+    try {
+      const data = await call("login:qr-start", { label }, 45000);
+      setQr(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setQrBusy(false);
+    }
+  }
+
+  // 模式切换：离开扫码模式时静默取消 Go 侧流程；进入扫码模式自动生成二维码
+  function switchMode(next) {
+    if (next === mode) return;
+    if (mode === "qr") cancelQr();
+    resetDialogState();
+    setMode(next);
+    if (next === "qr") startQr();
+  }
+
+  // 扫码状态轮询：waiting-scan →（扫码确认）→ password-needed / authorized
+  useEffect(() => {
+    if (!open || mode !== "qr" || !qr?.loginId || qr.done || qr.status === "error" || qr.status === "password-needed") return undefined;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await call("login:qr-status", { loginId: qr.loginId }, 30000);
+        if (cancelled) return;
+        setQr((current) => current?.loginId === result.loginId ? { ...current, ...result } : current);
+        if (result.done && result.account) {
+          setOpen(false);
+          setQr(null);
+          onDone(result.account);
+        }
+      } catch (err) {
+        if (!cancelled) setError(err.message);
+      }
+    }, 2500);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [open, mode, qr?.loginId, qr?.status, qr?.done]);
+
+  // 二维码有效期倒计时（到期由 Go 侧自动刷新 token，前端仅展示）
+  useEffect(() => {
+    if (!open || mode !== "qr") return undefined;
+    const timer = window.setInterval(() => setNowTick(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [open, mode]);
+
+  // 扫码登录的两步验证密码提交（Go 侧 SRP 校验，密码错误可重试）
+  async function submitQrPassword(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const data = await call("login:qr-password", { loginId: qr.loginId, password: qrPassword }, 100000);
+      if (data.done && data.account) {
+        setOpen(false);
+        resetDialogState();
+        onDone(data.account);
+        return;
+      }
+      setQr((current) => current ? { ...current, status: data.status || "password-needed", error: data.error || "" } : current);
+      if (data.error) setError(data.error);
+      else setError("");
+      setQrPassword("");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -717,25 +825,62 @@ function AccountLogin({ socket, onDone, legalNotice }) {
 
   if (!open) return <button className="secondary action-button" onClick={() => setOpen(true)} title={t("添加 Telegram 账号")}><Plus size={18} />{t("添加 Telegram 账号")}</button>;
 
+  const qrExpiresIn = qr?.expires ? Math.max(0, Math.ceil((Date.parse(qr.expires) - nowTick) / 1000)) : null;
+  const qrWaiting = qr && !qr.done && qr.status !== "error" && qr.status !== "password-needed" && qr.qrImage;
+
   return (
     <div className="modal-backdrop">
       <div className="modal">
-        <button className="close" onClick={() => setOpen(false)} title={t("关闭")}><X size={18} /></button>
+        <button className="close" onClick={closeDialog} title={t("关闭")}><X size={18} /></button>
         <h2>{t("登录 Telegram")}</h2>
         {legalNotice ? <p className="legal-notice">{legalNotice}</p> : null}
-        {step === "phone" && <form onSubmit={start} className="stack">
+        {/* R2.6.77：双模式切换（对齐 Telegram Web：验证码 / 扫码并列） */}
+        <div className="login-mode-tabs" role="tablist" aria-label={t("登录方式")}>
+          <button type="button" role="tab" aria-selected={mode === "code"} className={cx("login-tab", mode === "code" && "on")} onClick={() => switchMode("code")}>{t("验证码登录")}</button>
+          <button type="button" role="tab" aria-selected={mode === "qr"} className={cx("login-tab", mode === "qr" && "on")} onClick={() => switchMode("qr")}>{t("扫码登录")}</button>
+        </div>
+        {mode === "code" && <>
+          {step === "phone" && <form onSubmit={start} className="stack">
+            <label><span>{t("账号名称")}</span><input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={t("我的账号")} /></label>
+            <label><span>{t("手机号")}</span><input autoComplete="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="+86..." required /></label>
+            <button className="primary" disabled={busy}><Send size={18} />{busy ? t("发送中") : t("发送验证码")}</button>
+          </form>}
+          {step === "code" && <form onSubmit={submitCode} className="stack">
+            <label><span>{t("验证码")}</span><input autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} required /></label>
+            <button className="primary" disabled={busy}><Send size={18} />{busy ? t("验证中") : t("完成登录")}</button>
+          </form>}
+          {step === "password" && <form onSubmit={submitPassword} className="stack">
+            <label><span>{t("两步验证密码")}</span><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></label>
+            <button className="primary" disabled={busy}><Shield size={18} />{busy ? t("验证中") : t("验证密码")}</button>
+          </form>}
+        </>}
+        {mode === "qr" && <div className="stack">
           <label><span>{t("账号名称")}</span><input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={t("我的账号")} /></label>
-          <label><span>{t("手机号")}</span><input autoComplete="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="+86..." required /></label>
-          <button className="primary" disabled={busy}><Send size={18} />{busy ? t("发送中") : t("发送验证码")}</button>
-        </form>}
-        {step === "code" && <form onSubmit={submitCode} className="stack">
-          <label><span>{t("验证码")}</span><input autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} required /></label>
-          <button className="primary" disabled={busy}><Send size={18} />{busy ? t("验证中") : t("完成登录")}</button>
-        </form>}
-        {step === "password" && <form onSubmit={submitPassword} className="stack">
-          <label><span>{t("两步验证密码")}</span><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></label>
-          <button className="primary" disabled={busy}><Shield size={18} />{busy ? t("验证中") : t("验证密码")}</button>
-        </form>}
+          {qr?.status === "password-needed" && <form onSubmit={submitQrPassword} className="stack">
+            <p className="qr-scanned-line"><span className="pulse-dot" aria-hidden="true" />{t("已扫码确认，该账号开启了两步验证")}</p>
+            <label><span>{t("两步验证密码")}</span><input type="password" value={qrPassword} onChange={(e) => setQrPassword(e.target.value)} autoComplete="current-password" required /></label>
+            <button className="primary" disabled={busy}><Shield size={18} />{busy ? t("验证中") : t("验证密码")}</button>
+            <button type="button" className="link-button" onClick={() => switchMode("code")}>{t("扫不了码？改用验证码登录")}</button>
+          </form>}
+          {qrWaiting && <>
+            <div className="login-qr"><img src={qr.qrImage} alt={t("Telegram 登录二维码")} /></div>
+            <p className="qr-hint">{t("打开 Telegram App：设置 → 设备 → 链接桌面设备，扫描二维码并点击「确认」")}</p>
+            {qrExpiresIn != null && <p className="qr-expire">{t("二维码 {p0} 秒后自动刷新", { p0: qrExpiresIn })}</p>}
+            <button type="button" className="link-button" onClick={() => switchMode("code")}>{t("扫不了码？改用验证码登录")}</button>
+          </>}
+          {(!qr || qrBusy || qr?.status === "starting") && !qr?.status?.startsWith("password") && <p className="qr-hint">{t("正在生成二维码…")}</p>}
+          {qr?.status === "error" && <>
+            <p className="error">{qr.error || t("二维码登录异常")}</p>
+            <button type="button" className="secondary action-button" onClick={startQr}><RefreshCw size={16} />{t("重新生成二维码")}</button>
+            <button type="button" className="link-button" onClick={() => switchMode("code")}>{t("扫不了码？改用验证码登录")}</button>
+          </>}
+          {!qrWaiting && qr?.error && qr.status !== "error" && qr.status !== "password-needed" && <p className="error">{qr.error}</p>}
+          {!qr && error && <>
+            <button type="button" className="secondary action-button" onClick={startQr}><RefreshCw size={16} />{t("重新生成二维码")}</button>
+            <button type="button" className="link-button" onClick={() => switchMode("code")}>{t("扫不了码？改用验证码登录")}</button>
+          </>}
+          {qr?.done && <p className="qr-hint">{t("登录成功，正在同步账号…")}</p>}
+        </div>}
         {error && <p className="error">{error}</p>}
       </div>
     </div>

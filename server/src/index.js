@@ -481,6 +481,39 @@ io.on("connection", (socket) => {
     }
   });
 
+  // R2.6.77：首登对话框扫码登录（对齐 Telegram Web 官方 QR 流程）
+  socket.on("login:qr-start", async (payload, reply) => {
+    try {
+      reply({ ok: true, data: await tg.startLoginQr(socket.user.id, payload || {}) });
+    } catch (error) {
+      reply({ ok: false, error: error.message });
+    }
+  });
+
+  socket.on("login:qr-status", async (payload, reply) => {
+    try {
+      reply({ ok: true, data: await tg.qrLoginStatus(payload || {}, io) });
+    } catch (error) {
+      reply({ ok: false, error: error.message });
+    }
+  });
+
+  socket.on("login:qr-password", async (payload, reply) => {
+    try {
+      reply({ ok: true, data: await tg.qrLoginPassword(payload || {}, io) });
+    } catch (error) {
+      reply({ ok: false, error: error.message });
+    }
+  });
+
+  socket.on("login:qr-cancel", async (payload, reply) => {
+    try {
+      reply({ ok: true, data: await tg.qrLoginCancel(payload || {}) });
+    } catch (error) {
+      reply({ ok: false, error: error.message });
+    }
+  });
+
   // R4.66：后台缓存受理改走 WebSocket——受理本身同步秒回，但大群信息面板
   // 打开时浏览器同源 6 连接被媒体缩略图占满，HTTP POST 在浏览器内排队可超
   // 30s（2.6.43 实测仍报「提交失败：请求超时」）。复用已建立的长连接彻底

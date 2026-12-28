@@ -268,6 +268,15 @@ type NativeQRLogin struct {
 	Expires   time.Time
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	// R2.6.77：扫码登录两步验证支持——Telegram App 确认后若账号开启云密码，
+	// importLoginToken 会返回 SESSION_PASSWORD_NEEDED；此时「迁移后的半授权
+	// session」已由 nativeSessionStorage 持久化，转入密码阶段：
+	// 前端提交密码 → submitNativeQRPassword 喂入 Password 通道 → 密码协程在同一
+	// session 上执行 client.Auth().Password（gotd 内部完成 SRP）→ 授权落库。
+	NeedsPassword bool
+	Password      chan string
+	Result        chan nativeLoginResult
+	Cancel        chan struct{}
 }
 
 type nativeLoginResult struct {
@@ -3620,6 +3629,13 @@ func (a *App) pollNativeQRLogin(loginID string) (nativeQRLoginResult, error) {
 		a.mu.Unlock()
 		return nativeQRLoginResult{}, errors.New("QR 登录流程不存在或已过期")
 	}
+	// R2.6.77：两步验证阶段不再做 token 轮询——半授权 session 已落库，
+	// 等待前端提交密码（/api/auth/qr/password），重复 import 只会撞 AUTH_TOKEN_EXPIRED。
+	if login.NeedsPassword {
+		result := nativeQRLoginSnapshot(login)
+		a.mu.Unlock()
+		return result, nil
+	}
 	if login.Polling {
 		result := nativeQRLoginSnapshot(login)
 		a.mu.Unlock()
@@ -3689,7 +3705,9 @@ func (a *App) pollNativeQRLogin(loginID string) (nativeQRLoginResult, error) {
 				return err
 			}
 			if strings.Contains(err.Error(), "SESSION_PASSWORD_NEEDED") {
-				return fmt.Errorf("QR 登录遇到两步验证，请临时使用验证码登录完成 Go session")
+				// R2.6.77：扫码确认 + 云密码 → 转入密码阶段（对齐 Telegram Web 官方流程）
+				a.beginQRPasswordStage(login, snapshot, apiHash)
+				return errQRPasswordNeeded
 			}
 			return err
 		}
@@ -3707,10 +3725,15 @@ func (a *App) pollNativeQRLogin(loginID string) (nativeQRLoginResult, error) {
 			if err := client.MigrateTo(ctx, value.DCID); err != nil {
 				return fmt.Errorf("QR 登录迁移到 Telegram DC %d 失败：%w", value.DCID, err)
 			}
-			imported, err := client.API().AuthImportLoginToken(ctx, value.Token)
-			if err != nil {
-				return fmt.Errorf("QR 登录迁移后导入 token 失败：%w", err)
+		imported, err := client.API().AuthImportLoginToken(ctx, value.Token)
+		if err != nil {
+			if strings.Contains(err.Error(), "SESSION_PASSWORD_NEEDED") {
+				// R2.6.77：迁移 DC 后导入 token 遇两步验证 → 同样转入密码阶段
+				a.beginQRPasswordStage(login, snapshot, apiHash)
+				return errQRPasswordNeeded
 			}
+			return fmt.Errorf("QR 登录迁移后导入 token 失败：%w", err)
+		}
 			success, ok := imported.(*tg.AuthLoginTokenSuccess)
 			if !ok {
 				return fmt.Errorf("QR 登录迁移后返回未知响应：%T", imported)
@@ -3740,6 +3763,18 @@ func (a *App) pollNativeQRLogin(loginID string) (nativeQRLoginResult, error) {
 		}
 	})
 	if err != nil {
+		// R2.6.77：进入两步验证阶段不是错误——状态已流转到 login，原样返回快照
+		if errors.Is(err, errQRPasswordNeeded) {
+			a.mu.Lock()
+			if current := a.qrLogins[loginID]; current != nil {
+				response = nativeQRLoginSnapshot(current)
+			}
+			a.mu.Unlock()
+			if response.LoginID != "" {
+				return response, nil
+			}
+			return nativeQRLoginResult{}, err
+		}
 		if strings.Contains(err.Error(), "AUTH_TOKEN_EXPIRED") {
 			a.mu.Lock()
 			if login := a.qrLogins[loginID]; login != nil {
@@ -3782,6 +3817,186 @@ func (a *App) pollNativeQRLogin(loginID string) (nativeQRLoginResult, error) {
 		a.mu.Unlock()
 	}
 	return response, nil
+}
+
+// errQRPasswordNeeded：内部哨兵——QR 轮询进入两步验证阶段，外层按已流转状态返回快照。
+var errQRPasswordNeeded = errors.New("QR 登录进入两步验证阶段")
+
+// beginQRPasswordStage：扫码确认后遇到 SESSION_PASSWORD_NEEDED 的状态流转（R2.6.77）。
+// 半授权 session（迁移 DC + importLoginToken 的 auth_key）已由 nativeSessionStorage
+// 持久化到账号记录；启动密码协程：等待前端提交密码，在同一 session 上完成 SRP
+// 校验（client.Auth().Password，对齐 Telegram Web 官方 QR + 2FA 流程），成功即授权落库。
+// 密码错误不销毁流程：协程继续等待下一次提交（支持重试），结果经 login.Result 回传。
+func (a *App) beginQRPasswordStage(login *NativeQRLogin, account NativeAccount, apiHash string) {
+	a.mu.Lock()
+	if login.NeedsPassword { // 幂等：密码协程只启动一次
+		a.mu.Unlock()
+		return
+	}
+	login.Status = "password-needed"
+	login.NeedsPassword = true
+	login.Error = ""
+	login.UpdatedAt = time.Now()
+	passwordCh := make(chan string, 1)
+	resultCh := make(chan nativeLoginResult, 1)
+	quit := make(chan struct{})
+	login.Password = passwordCh
+	login.Result = resultCh
+	login.Cancel = quit
+	a.mu.Unlock()
+
+	if stored := a.native[nativeAccountKey(login.UserID, login.AccountID)]; stored != nil {
+		stored.Status = "password-needed"
+		stored.Error = ""
+		stored.UpdatedAt = now()
+		_ = a.saveNativeLocked()
+	}
+
+	go func() {
+		defer func() {
+			a.mu.Lock()
+			if current := a.qrLogins[login.ID]; current != nil && current == login {
+				current.Password = nil
+			}
+			a.mu.Unlock()
+		}()
+		pushResult := func(result nativeLoginResult, cleanup bool) {
+			select {
+			case resultCh <- result:
+			default:
+			}
+			if cleanup {
+				a.mu.Lock()
+				if current := a.qrLogins[login.ID]; current != nil && current == login {
+					delete(a.qrLogins, login.ID)
+				}
+				a.mu.Unlock()
+			}
+		}
+		fail := func(err error) {
+			a.mu.Lock()
+			if current := a.qrLogins[login.ID]; current != nil && current == login {
+				current.Status = "error"
+				current.Error = compactError(err)
+				current.UpdatedAt = time.Now()
+			}
+			a.mu.Unlock()
+			if account, err := a.nativeAccountSnapshotLocked(login.UserID, login.AccountID); err == nil {
+				account.Status = "failed"
+				account.Error = compactError(err)
+				account.Ready = false
+				_, _ = a.saveNativeAccount(account)
+			}
+			pushResult(nativeLoginResult{LoginID: login.ID, Error: err}, false)
+		}
+		for {
+			var password string
+			select {
+			case password = <-passwordCh:
+			case <-quit:
+				return
+			case <-time.After(10 * time.Minute):
+				// 超时未提交密码：半授权 session 无完整授权，清理并回到待登录态
+				a.mu.Lock()
+				if current := a.qrLogins[login.ID]; current != nil && current == login {
+					delete(a.qrLogins, login.ID)
+				}
+				a.mu.Unlock()
+				if stored, err := a.nativeAccountSnapshotLocked(login.UserID, login.AccountID); err == nil {
+					stored.Session = ""
+					stored.Status = "needs-relogin"
+					stored.Error = ""
+					stored.Ready = false
+					_, _ = a.saveNativeAccount(stored)
+				}
+				return
+			}
+			client, err := a.newTelegramClient(account, apiHash)
+			if err == nil {
+				ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+				defer cancel()
+				err = client.Run(ctx, func(ctx context.Context) error {
+					_, err := client.Auth().Password(ctx, password)
+					return err
+				})
+			}
+			if err != nil {
+				log.Printf("native QR login password stage failed for %s/%s: %v", login.UserID, login.AccountID, err)
+				fail(err)
+				continue // 密码错误等可重试：流程保持 password-needed，等待下一次提交
+			}
+			acct, err := a.finalizeNativeAuthorization(login.UserID, login.AccountID)
+			if err != nil {
+				fail(err)
+				continue
+			}
+			pushResult(nativeLoginResult{Account: acct, LoginID: login.ID, Done: true}, true)
+			return
+		}
+	}()
+}
+
+// submitNativeQRPassword：前端提交两步验证密码（POST /api/auth/qr/password）。
+// 喂入密码协程并等待校验结果；密码错误时返回带 Error 的结果（流程仍在，
+// status 保持 password-needed 可重试），成功时流程已清理并回传授权账号。
+func (a *App) submitNativeQRPassword(loginID, password string) (nativeLoginResult, error) {
+	a.mu.Lock()
+	login := a.qrLogins[loginID]
+	if login == nil {
+		a.mu.Unlock()
+		return nativeLoginResult{}, errors.New("QR 登录流程不存在或已过期")
+	}
+	if !login.NeedsPassword || login.Password == nil {
+		a.mu.Unlock()
+		return nativeLoginResult{}, errors.New("当前 QR 登录流程不在密码校验阶段")
+	}
+	passwordCh := login.Password
+	resultCh := login.Result
+	a.mu.Unlock()
+	select {
+	case passwordCh <- password:
+	case <-time.After(2 * time.Second):
+		return nativeLoginResult{}, errors.New("上一次密码校验仍在进行中，请稍候再试")
+	}
+	select {
+	case result := <-resultCh:
+		if result.Done {
+			a.mu.Lock()
+			if current := a.qrLogins[loginID]; current != nil && current == login {
+				delete(a.qrLogins, loginID)
+			}
+			a.mu.Unlock()
+		}
+		return result, result.Error
+	case <-time.After(90 * time.Second):
+		return nativeLoginResult{}, errors.New("等待密码校验结果超时，请重试")
+	}
+}
+
+// cancelNativeQRLogin：放弃本次扫码登录（R2.6.77）。清理登录状态并把账号
+// 回到待登录态；若密码阶段产生了半授权 session（无完整授权，无法使用）一并清除。
+func (a *App) cancelNativeQRLogin(loginID string) error {
+	a.mu.Lock()
+	login := a.qrLogins[loginID]
+	if login == nil {
+		a.mu.Unlock()
+		return errors.New("QR 登录流程不存在或已过期")
+	}
+	delete(a.qrLogins, loginID)
+	if login.Cancel != nil {
+		close(login.Cancel)
+	}
+	if stored := a.native[nativeAccountKey(login.UserID, login.AccountID)]; stored != nil {
+		stored.Session = ""
+		stored.Ready = false
+		stored.Status = "needs-relogin"
+		stored.Error = ""
+		stored.UpdatedAt = now()
+		_ = a.saveNativeLocked()
+	}
+	a.mu.Unlock()
+	log.Printf("native QR login %s cancelled for %s/%s", loginID, login.UserID, login.AccountID)
+	return nil
 }
 
 func nativeQRLoginSnapshot(login *NativeQRLogin) nativeQRLoginResult {

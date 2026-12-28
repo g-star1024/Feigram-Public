@@ -346,6 +346,60 @@ async function saveLoggedInClient(loginId, io, goAccount) {
   return { account: { ...account, connected: Boolean(goAccount && goAccount.ready) } };
 }
 
+// R2.6.77：首登对话框扫码登录（对齐 Telegram Web 官方 QR 流程）。
+// 与 startLogin 同构：Node 生成新 accountId，Go 侧 exportLoginToken 出二维码，
+// 前端轮询 qr-status；扫码确认后如遇云密码转 qr-password 阶段（Go SRP 校验）。
+async function startLoginQr(userId, { label } = {}) {
+  const { apiId, apiHash } = await telegramConfig();
+  const accountId = safeId("account");
+  const result = await downloaderSidecar.authQRStart({
+    userID: userId,
+    accountID: accountId,
+    apiId,
+    apiHash
+  });
+  const loginId = result.loginId;
+  pendingLogins.set(loginId, {
+    loginId,
+    accountId,
+    userId,
+    label: label || t("我的账号"),
+    phoneNumber: ""
+  });
+  return { ...result, loginId, passwordRequired: false };
+}
+
+async function qrLoginStatus({ loginId } = {}, io) {
+  const pending = pendingLogins.get(loginId);
+  if (!pending) throw Object.assign(new Error(t("登录流程已过期，请重新开始")), { status: 400 });
+  const result = await downloaderSidecar.authQRStatus({ loginId });
+  if (result.done && result.account) {
+    const saved = await saveLoggedInClient(loginId, io, result.account);
+    return { ...result, account: saved.account };
+  }
+  return result;
+}
+
+// 扫码登录的两步验证密码提交（Go 侧 SRP 校验；密码错误可重试，流程保持 password-needed）
+async function qrLoginPassword({ loginId, password } = {}, io) {
+  const pending = pendingLogins.get(loginId);
+  if (!pending) throw Object.assign(new Error(t("登录流程已过期，请重新开始")), { status: 400 });
+  if (!password) throw Object.assign(new Error(t("请输入两步验证密码")), { status: 400 });
+  const result = await downloaderSidecar.authQRPassword({ loginId, password });
+  if (result.done && result.account) {
+    const saved = await saveLoggedInClient(loginId, io, result.account);
+    return { ...result, account: saved.account };
+  }
+  return result;
+}
+
+// 放弃扫码登录（前端关闭面板/切回验证码模式时调用，静默清理 Go 侧状态）
+async function qrLoginCancel({ loginId } = {}) {
+  pendingLogins.delete(loginId);
+  await downloaderSidecar.authQRCancel({ loginId }).catch(() => null);
+  return { ok: true };
+}
+
 async function logout(userId, accountId) {
   const client = clients.get(accountId);
   if (client) {
@@ -1643,6 +1697,10 @@ module.exports = {
   clickMessageButton,
   completeCode,
   completePassword,
+  startLoginQr,
+  qrLoginStatus,
+  qrLoginPassword,
+  qrLoginCancel,
   cacheMedia,
   cacheLargeVideosInChat: startAutoCacheScan,
   cacheLargeVideosStatus,
