@@ -3588,6 +3588,17 @@ func (a *App) startNativeQRLogin(userID, accountID string, apiID int, apiHash st
 
 	token, err := a.exportNativeQRToken(snapshot, apiHash)
 	if err != nil {
+		if errors.Is(err, errQRLoginAuthorized) {
+			// 发起扫码时账号本就已授权（如重登一个会话仍有效的账号）：直接收编，无需扫码。
+			a.mu.Lock()
+			delete(a.qrLogins, loginID)
+			a.mu.Unlock()
+			account, ferr := a.finalizeNativeAuthorization(userID, accountID)
+			if ferr != nil {
+				return nativeQRLoginResult{}, ferr
+			}
+			return nativeQRLoginResult{Account: account, LoginID: loginID, Status: "authorized", Done: true}, nil
+		}
 		a.mu.Lock()
 		delete(a.qrLogins, loginID)
 		if account := a.native[nativeAccountKey(userID, accountID)]; account != nil {
@@ -3662,6 +3673,15 @@ func (a *App) pollNativeQRLogin(loginID string) (nativeQRLoginResult, error) {
 	if len(token) == 0 || time.Now().After(expires.Add(-15*time.Second)) {
 		fresh, err := a.exportNativeQRToken(snapshot, apiHash)
 		if err != nil {
+			if errors.Is(err, errQRLoginAuthorized) {
+				// 用户在 token 刷新窗口内完成了扫码确认（export 返回 Success/MigrateTo+Success）：
+				// 此时会话已授权，立即 finalize 返回 done，而不是报「已授权」把会话丢在半路。
+				account, ferr := a.finalizeNativeAuthorization(snapshot.UserID, snapshot.AccountID)
+				if ferr != nil {
+					return nativeQRLoginResult{}, ferr
+				}
+				return nativeQRLoginResult{Account: account, LoginID: loginID, Status: "authorized", Done: true}, nil
+			}
 			return nativeQRLoginResult{}, err
 		}
 		a.mu.Lock()
@@ -3821,6 +3841,13 @@ func (a *App) pollNativeQRLogin(loginID string) (nativeQRLoginResult, error) {
 
 // errQRPasswordNeeded：内部哨兵——QR 轮询进入两步验证阶段，外层按已流转状态返回快照。
 var errQRPasswordNeeded = errors.New("QR 登录进入两步验证阶段")
+
+// errQRLoginAuthorized：内部哨兵——QR 流程中发现账号已完成授权
+//（用户在 token 刷新/DC 迁移窗口内确认了扫码，export/import 直接返回 Success，
+// 或账号会话本就处于已登录状态）。
+// 外层收到它必须 finalize 并返回 done，绝不能当普通错误上报——
+// 否则会把已授权会话丢在半路，前端只见「已授权」报错却永远登录不成功。
+var errQRLoginAuthorized = errors.New("QR 登录已完成授权")
 
 // beginQRPasswordStage：扫码确认后遇到 SESSION_PASSWORD_NEEDED 的状态流转（R2.6.77）。
 // 半授权 session（迁移 DC + importLoginToken 的 auth_key）已由 nativeSessionStorage
@@ -4039,7 +4066,7 @@ func (a *App) exportNativeQRToken(account NativeAccount, apiHash string) (*tg.Au
 	err = client.Run(ctx, func(ctx context.Context) error {
 		status, err := client.Auth().Status(ctx)
 		if err == nil && status.Authorized {
-			return errors.New("Go 原生账号已授权，无需重新扫码")
+			return errQRLoginAuthorized
 		}
 		result, err := client.API().AuthExportLoginToken(ctx, &tg.AuthExportLoginTokenRequest{
 			APIID:     account.APIID,
@@ -4064,11 +4091,11 @@ func (a *App) exportNativeQRToken(account NativeAccount, apiHash string) (*tg.Au
 			}
 			if success, ok := imported.(*tg.AuthLoginTokenSuccess); ok {
 				_ = success
-				return errors.New("Go 原生账号已授权")
+				return errQRLoginAuthorized
 			}
 			return fmt.Errorf("QR token 迁移后返回未知响应：%T", imported)
 		case *tg.AuthLoginTokenSuccess:
-			return errors.New("Go 原生账号已授权")
+			return errQRLoginAuthorized
 		default:
 			return fmt.Errorf("未知 QR token 响应：%T", result)
 		}
