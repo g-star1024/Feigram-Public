@@ -25,6 +25,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # 2.6.78 混合模式：构建期注入内置应用凭据（GitHub Actions Secrets，
+      # FEIGRAM_BUILTIN_API_ID / FEIGRAM_BUILTIN_API_HASH；未配置时生成空占位，回落用户自带模式）。
+      # 产物 server/builtin-api.json 由 FPK 打包脚本与 Dockerfile COPY server 带入发布产物。
+      - name: Generate builtin API credentials
+        env:
+          BUILTIN_TELEGRAM_API_ID: ${{ secrets.FEIGRAM_BUILTIN_API_ID }}
+          BUILTIN_TELEGRAM_API_HASH: ${{ secrets.FEIGRAM_BUILTIN_API_HASH }}
+        run: node scripts/gen-builtin-api.js
+
       - name: Compute app version
         run: |
           if [ "${{ github.event_name }}" = "push" ]; then
@@ -53,6 +62,8 @@ jobs:
         if: github.event_name == 'push'
         env:
           VERSION: ${{ env.APP_VERSION }}
+          BUILTIN_TELEGRAM_API_ID: ${{ secrets.FEIGRAM_BUILTIN_API_ID }}
+          BUILTIN_TELEGRAM_API_HASH: ${{ secrets.FEIGRAM_BUILTIN_API_HASH }}
         run: scripts/build-native-fpk.sh
 
       - name: Create GitHub Release with FPK asset

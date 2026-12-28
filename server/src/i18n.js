@@ -27,7 +27,7 @@ const DICT = {
   "请先输入应用访问密码": "Enter the app access password first",
   "需要管理员权限": "Admin privileges required",
   // ---------- Telegram 登录 ----------
-  "Telegram API 凭据未配置：必须通过 fnOS 安装向导或管理员后台填写你自有的 api_id / api_hash（my.telegram.org 申请）。本应用禁止使用内置默认凭据，缺失凭据时拒绝启动登录。": "Telegram API credentials are not configured: you must provide your own api_id / api_hash (apply at my.telegram.org) via the fnOS install wizard or the admin panel. This app refuses to start login when credentials are missing; built-in default credentials are forbidden.",
+  "Telegram API 凭据未配置：当前构建未内置应用凭据，且未在设置中心填写。请在管理员后台填写自有的 api_id / api_hash（my.telegram.org 申请），缺失凭据时拒绝启动登录。": "Telegram API credentials are not configured: this build ships without application credentials and none were set in the admin panel. Provide your own api_id / api_hash (apply at my.telegram.org) in the admin panel; login is refused while credentials are missing.",
   "登录流程已过期，请重新发送验证码": "Login session expired, please resend the code",
   "登录流程已过期，请重新开始": "Login session expired, please start over",
   "验证码提交后登录未完成，请重试": "Login did not complete after submitting the code, please retry",
@@ -80,7 +80,7 @@ const DICT = {
   "配置无效": "Invalid configuration",
   "环境变量 {p0}": "Environment variable {p0}",
   // ---------- 条款 ----------
-  "使用本应用即表示你已阅读并同意遵守 Telegram 服务条款。第三方客户端登录的账号会被 Telegram 自动观察；请勿滥用、刷量或违反平台规则，否则可能导致账号受限或封禁。你必须提供自有的 api_id / api_hash（于 my.telegram.org 申请），本应用绝不内置任何默认凭据。": "By using this app you acknowledge that you have read and agree to comply with the Telegram Terms of Service. Accounts signed in via a third-party client are automatically observed by Telegram; do not abuse, spam or violate platform rules, or your account may be restricted or banned. You must provide your own api_id / api_hash (apply at my.telegram.org); this app never ships any default credentials.",
+  "使用本应用即表示你已阅读并同意遵守 Telegram 服务条款。第三方客户端登录的账号会被 Telegram 自动观察；请勿滥用、刷量或违反平台规则，否则可能导致账号受限或封禁。本应用内置开发者自有的应用凭据，你也可以在设置中心换用自有的 api_id / api_hash（于 my.telegram.org 申请）。": "By using this app you acknowledge that you have read and agree to comply with the Telegram Terms of Service. Accounts signed in via a third-party client are automatically observed by Telegram; do not abuse, spam or violate platform rules, or your account may be restricted or banned. This app ships with application credentials registered by its developer; you can also switch to your own api_id / api_hash (apply at my.telegram.org) in the admin panel.",
   "无效的语言": "Invalid language"
 };
 

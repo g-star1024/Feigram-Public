@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="${VERSION:-2.6.77}"
+VERSION="${VERSION:-2.6.78}"
 # R4.25：导出给 prepare-go-downloader.sh，用于 -X main.version 注入 Go 二进制版本。
 export VERSION
 PKG_NAME="feigrampub-${VERSION}"
@@ -15,6 +15,8 @@ PACKAGE_SRC="${ROOT_DIR}/fnos-native-package"
 
 "${ROOT_DIR}/scripts/prepare-native-runtime.sh"
 "${ROOT_DIR}/scripts/prepare-go-downloader.sh"
+# 2.6.78 混合模式：构建期注入内置应用凭据（secret 不入库，产物携带）
+node "${ROOT_DIR}/scripts/gen-builtin-api.js"
 npm --prefix "${ROOT_DIR}/client" run build
 # 打包直接取 client/dist（见下方 app/server/public 拷贝），不再同步到 server/public：
 # 对 server/public 的批量 rm 会触发沙箱 safe-delete 守卫（5000 文件阈值，FPK_EXIT=2）。
@@ -26,6 +28,10 @@ rm -rf "${WORK_DIR}/app/server"
 mkdir -p "${WORK_DIR}/app/server"
 cp "${ROOT_DIR}/server/package.json" "${ROOT_DIR}/server/package-lock.json" "${WORK_DIR}/app/server/"
 cp -R "${ROOT_DIR}/server/src" "${WORK_DIR}/app/server/"
+# 2.6.78：内置凭据产物存在时才拷入（公开源码构建为空占位，亦可携带）
+if [ -f "${ROOT_DIR}/server/builtin-api.json" ]; then
+    cp "${ROOT_DIR}/server/builtin-api.json" "${WORK_DIR}/app/server/"
+fi
 mkdir -p "${WORK_DIR}/app/server/public"
 # 2.6.74：dist 拷贝改用读+写式复制——WorkBuddy 沙箱的 Broker 会按内容裁决拦截
 # 对新构建 JS 的 copy 类操作（CODEBUDDY_BROKER_DENY），read+write 不走 copy 通道，两边环境都兼容。

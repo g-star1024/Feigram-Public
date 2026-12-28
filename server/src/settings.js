@@ -3,11 +3,14 @@ const { t } = require("./i18n");
 const path = require("path");
 const { dataDir, ensureStore } = require("./store");
 const { normalizeProxyUrl } = require("./proxyConfig");
+const { builtinCredentials } = require("./builtinCredentials");
 
 const settingsPath = path.join(dataDir, "settings.json");
 
 // 单一事实源：登录前展示的 Telegram 服务条款与账号观察提示。
-const TELEGRAM_LEGAL_NOTICE = t("使用本应用即表示你已阅读并同意遵守 Telegram 服务条款。第三方客户端登录的账号会被 Telegram 自动观察；请勿滥用、刷量或违反平台规则，否则可能导致账号受限或封禁。你必须提供自有的 api_id / api_hash（于 my.telegram.org 申请），本应用绝不内置任何默认凭据。");
+// 2.6.78 混合模式：应用随发布产物内置开发者自有的应用凭据（构建期注入，源码仓库不含），
+// 用户可在设置中心换用自有的 api_id / api_hash。
+const TELEGRAM_LEGAL_NOTICE = t("使用本应用即表示你已阅读并同意遵守 Telegram 服务条款。第三方客户端登录的账号会被 Telegram 自动观察；请勿滥用、刷量或违反平台规则，否则可能导致账号受限或封禁。本应用内置开发者自有的应用凭据，你也可以在设置中心换用自有的 api_id / api_hash（于 my.telegram.org 申请）。");
 
 function envDefaults() {
   const dataRoot = process.env.DATA_DIR || "/data";
@@ -69,13 +72,27 @@ function sanitize(input = {}) {
   };
 }
 
+// 2.6.78 混合模式：设置中心保存值 > 环境变量（fnOS 向导）> 内置凭据 > 空。
+// 保存值/env 缺失（或历史 settings.json 里存了空串）时回落到构建期注入的内置凭据，
+// 保证普通用户零配置可登录；用户一旦填写自有凭据则完全覆盖内置值。
+async function applyBuiltinFallback(settings) {
+  if (settings.telegramApiId && settings.telegramApiHash) return settings;
+  const builtin = await builtinCredentials();
+  if (builtin) {
+    if (!settings.telegramApiId) settings.telegramApiId = String(builtin.apiId);
+    if (!settings.telegramApiHash) settings.telegramApiHash = builtin.apiHash;
+  }
+  return settings;
+}
+
 async function readSettings() {
   await ensureStore();
   if (!(await fs.pathExists(settingsPath))) {
-    return envDefaults();
+    return applyBuiltinFallback(await sanitize(envDefaults()));
   }
   const saved = await fs.readJson(settingsPath);
-  return sanitize({ ...envDefaults(), ...saved });
+  const merged = sanitize({ ...envDefaults(), ...saved });
+  return applyBuiltinFallback(merged);
 }
 
 async function writeSettings(input) {

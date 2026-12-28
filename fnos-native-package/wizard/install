@@ -4,7 +4,7 @@
     "items": [
       {
         "type": "tips",
-        "helpText": "这是无需 Docker 镜像的 Feigram Public，内置 Linux x64 Node.js。Telegram API 已提供默认配置，管理员后台仍可覆盖。"
+        "helpText": "应用已内置开发者申请的 Telegram API 凭据，安装后即可直接登录，无需自行申请；管理员后台可换用你自有的 api_id / api_hash。"
       },
       {
         "type": "text",

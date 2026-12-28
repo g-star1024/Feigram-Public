@@ -16,3 +16,7 @@ fnos-native-package/app/bin/ffprobe
 downloader/feigram-downloader
 *.tmp
 app.tgz
+# 2.6.78 混合模式凭据：源头 secret 与构建产物均不入库（发布产物由构建链携带）
+scripts/secrets/*
+!scripts/secrets/tg-api.example.json
+server/builtin-api.json
