@@ -62,7 +62,6 @@ const DICT = {
   "关闭": "Close",
   "登录 Telegram": "Sign in to Telegram",
   "我的账号": "My Account",
-  "账号名称": "Account Name",
   "手机号": "Phone Number",
   "发送中": "Sending",
   "发送验证码": "Send Code",

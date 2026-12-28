@@ -645,7 +645,6 @@ function AccountLogin({ socket, onDone, legalNotice }) {
   // R2.6.77：登录双模式——"code" 验证码（原有三步）| "qr" 扫码（对齐 Telegram Web 官方 QR 流程）
   const [mode, setMode] = useState("code");
   const [step, setStep] = useState("phone");
-  const [label, setLabel] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
@@ -700,7 +699,7 @@ function AccountLogin({ socket, onDone, legalNotice }) {
     setBusy(true);
     setError("");
     try {
-      const data = await call("login:start", { label, phoneNumber });
+      const data = await call("login:start", { phoneNumber });
       setLoginId(data.loginId);
       setStep("code");
     } catch (err) {
@@ -750,7 +749,7 @@ function AccountLogin({ socket, onDone, legalNotice }) {
     setQrBusy(true);
     setError("");
     try {
-      const data = await call("login:qr-start", { label }, 45000);
+      const data = await call("login:qr-start", {}, 45000);
       setQr(data);
     } catch (err) {
       setError(err.message);
@@ -841,7 +840,6 @@ function AccountLogin({ socket, onDone, legalNotice }) {
         </div>
         {mode === "code" && <>
           {step === "phone" && <form onSubmit={start} className="stack">
-            <label><span>{t("账号名称")}</span><input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={t("我的账号")} /></label>
             <label><span>{t("手机号")}</span><input autoComplete="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="+86..." required /></label>
             <button className="primary" disabled={busy}><Send size={18} />{busy ? t("发送中") : t("发送验证码")}</button>
           </form>}
@@ -855,7 +853,6 @@ function AccountLogin({ socket, onDone, legalNotice }) {
           </form>}
         </>}
         {mode === "qr" && <div className="stack">
-          <label><span>{t("账号名称")}</span><input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={t("我的账号")} /></label>
           {qr?.status === "password-needed" && <form onSubmit={submitQrPassword} className="stack">
             <p className="qr-scanned-line"><span className="pulse-dot" aria-hidden="true" />{t("已扫码确认，该账号开启了两步验证")}</p>
             <label><span>{t("两步验证密码")}</span><input type="password" value={qrPassword} onChange={(e) => setQrPassword(e.target.value)} autoComplete="current-password" required /></label>
