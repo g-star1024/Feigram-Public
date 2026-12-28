@@ -28,7 +28,7 @@ export FEIGRAM_DOWNLOADER_LOG="$DOWNLOADER_LOG_FILE"
 export FEIGRAM_DOWNLOADER_SECRET_FILE="${DATA_HOME}/data/app-secret"
 export APP_EDITION="Feigram 2.0 fnOS Client Edition"
 export APP_VERSION="2.6.78"
-export APP_CHANGELOG="登录凭据混合模式：发布产物内置应用凭据，普通用户零配置登录"
+export APP_CHANGELOG="登录凭据混合模式：内置应用凭据零配置登录；修复扫码登录竞态"
 export NODE_ENV="production"
 
 is_running() {

@@ -13,4 +13,4 @@ desktop_uidir=ui
 desktop_applaunchname=feigrampub.proxy.Application
 service_port=3088
 checkport=true
-changelog=登录框支持扫码登录（Telegram 官方 QR 流程 + 两步验证）
+changelog=登录凭据混合模式：内置应用凭据零配置登录；修复扫码登录竞态
