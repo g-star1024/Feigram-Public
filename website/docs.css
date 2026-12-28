@@ -1,0 +1,101 @@
+/* ============ 文档页（使用文档 / 帮助文档）通用样式 ============
+   复用 styles.css 的设计变量与顶栏/页脚组件，这里只定义文档内容区。 */
+
+.doc-main{max-width:960px;margin:0 auto;padding:0 20px}
+
+.doc-hero{padding:56px 0 8px}
+.doc-hero .eyebrow{color:var(--brand);font-weight:700;letter-spacing:.12em;text-transform:uppercase;font-size:13px;margin:0 0 6px}
+.doc-hero h1{margin:0 0 10px;font-size:clamp(28px,4.6vw,40px);line-height:1.25}
+.doc-hero .doc-sub{margin:0;color:var(--text-2);font-size:17px;max-width:720px}
+.doc-hero .doc-meta{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px}
+.doc-hero .doc-meta .chip-btn{pointer-events:none}
+
+/* 目录锚点条 */
+.doc-toc{display:flex;flex-wrap:wrap;gap:8px;margin:26px 0 6px;position:sticky;top:72px;z-index:30;
+  background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  padding:10px 0;border-bottom:1px solid var(--border)}
+.doc-toc a{font-size:14px;font-weight:600;color:var(--text-2);background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r-full);padding:6px 14px;transition:all var(--dur) var(--ease)}
+.doc-toc a:hover{color:var(--brand);border-color:var(--brand);background:var(--brand-a)}
+
+/* 章节 */
+.doc-section{padding:34px 0 6px}
+.doc-section>h2{margin:0 0 4px;font-size:24px;line-height:1.3}
+.doc-section>.section-sub{margin:0 0 18px;color:var(--text-2)}
+.doc-section h3{margin:26px 0 10px;font-size:18px}
+.doc-section h3:first-child{margin-top:0}
+
+/* 卡片 */
+.doc-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);
+  box-shadow:var(--sh-sm);padding:22px 24px;margin:14px 0}
+.doc-card>p,.doc-card li{color:var(--text)}
+
+/* 步骤 */
+.doc-steps{counter-reset:docstep;list-style:none;margin:14px 0;padding:0}
+.doc-steps li{counter-increment:docstep;position:relative;padding:0 0 16px 44px}
+.doc-steps li::before{content:counter(docstep);position:absolute;left:0;top:0;width:28px;height:28px;
+  border-radius:var(--r-full);background:var(--grad);color:#fff;font-weight:700;font-size:14px;
+  display:flex;align-items:center;justify-content:center}
+.doc-steps li b{display:block;margin-bottom:2px}
+.doc-steps li span,.doc-steps li p{color:var(--text-2);margin:0}
+
+/* 代码块 */
+pre{background:var(--rail);color:#D7E3EF;border-radius:var(--r-md);padding:16px 18px;overflow-x:auto;
+  font-size:13.5px;line-height:1.65;margin:14px 0;border:1px solid var(--border)}
+pre code{font-family:"SF Mono",Menlo,Consolas,"JetBrains Mono",monospace;background:none;padding:0;color:inherit}
+code{font-family:"SF Mono",Menlo,Consolas,"JetBrains Mono",monospace;font-size:.9em;
+  background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:1px 6px;color:var(--text)}
+pre .cmt{color:#7E8E9E}
+
+/* 表格 */
+.doc-table{width:100%;border-collapse:collapse;margin:14px 0;font-size:14.5px;background:var(--surface);
+  border:1px solid var(--border);border-radius:var(--r-md);overflow:hidden}
+.doc-table th,.doc-table td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--border);vertical-align:top}
+.doc-table th{background:var(--surface-2);font-weight:700;white-space:nowrap}
+.doc-table tr:last-child td{border-bottom:none}
+.doc-table td:first-child{white-space:nowrap;font-weight:600}
+
+/* 提示框 */
+.doc-note{border-radius:var(--r-md);padding:14px 18px;margin:14px 0;font-size:15px;border:1px solid var(--border);
+  background:var(--surface-2);border-left:4px solid var(--brand)}
+.doc-note p{margin:6px 0}
+.doc-note.warn{border-left-color:#E8A13C;background:color-mix(in srgb,#E8A13C 8%,var(--surface))}
+.doc-note.ok{border-left-color:#4CAF7D;background:color-mix(in srgb,#4CAF7D 8%,var(--surface))}
+.doc-note b{display:block;margin-bottom:2px}
+
+/* FAQ 折叠 */
+.faq{margin:12px 0;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);
+  box-shadow:var(--sh-sm);overflow:hidden}
+.faq summary{cursor:pointer;padding:16px 20px;font-weight:700;list-style:none;display:flex;align-items:center;gap:10px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";margin-left:auto;color:var(--brand);font-size:20px;font-weight:700;transition:transform var(--dur) var(--ease)}
+.faq[open] summary::after{transform:rotate(45deg)}
+.faq .faq-body{padding:0 20px 18px;color:var(--text)}
+.faq .faq-body p{margin:8px 0}
+.faq .faq-body pre{font-size:12.5px}
+.faq-tag{flex:none;font-size:11.5px;font-weight:700;color:var(--brand);background:var(--brand-a);
+  border-radius:var(--r-full);padding:2px 10px;white-space:nowrap}
+
+/* FAQ 搜索 */
+.doc-search{display:flex;gap:10px;margin:18px 0 8px}
+.doc-search input{flex:1;max-width:420px;padding:10px 16px;border-radius:var(--r-full);border:1px solid var(--border-2);
+  background:var(--surface);color:var(--text);font:inherit;font-size:15px}
+.doc-search input:focus{outline:2px solid var(--brand);outline-offset:1px;border-color:var(--brand)}
+
+/* 交叉链接 */
+.doc-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:16px 0}
+.doc-links a{display:block;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);
+  padding:16px 18px;box-shadow:var(--sh-sm);transition:all var(--dur) var(--ease)}
+.doc-links a:hover{border-color:var(--brand);transform:translateY(-2px);box-shadow:var(--sh-md)}
+.doc-links a b{display:block;color:var(--text);margin-bottom:3px}
+.doc-links a span{color:var(--text-2);font-size:14px}
+
+/* 底部返回 */
+.doc-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;
+  padding:26px 0 40px;border-top:1px solid var(--border);margin-top:30px;color:var(--text-2)}
+
+@media(max-width:640px){
+  .doc-hero{padding-top:40px}
+  .doc-toc{top:64px}
+  .doc-table{display:block;overflow-x:auto}
+}

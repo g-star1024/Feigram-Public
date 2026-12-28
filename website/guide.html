@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="Feigram 使用文档：安装部署、首次登录、媒体资源库、下载中心、静默缓存与设置中心完整指南。Feigram user guide." />
+<meta name="theme-color" content="#3390EC" />
+<link rel="icon" type="image/png" href="./icon.png" />
+<title>使用文档 — Feigram / User Guide</title>
+<link rel="stylesheet" href="./styles.css" />
+<link rel="stylesheet" href="./docs.css" />
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("feigram.site.theme");
+    if (!t) t = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+    var l = localStorage.getItem("feigram.site.lang")
+      || (navigator.language && navigator.language.toLowerCase().indexOf("zh") === 0 ? "zh" : "en");
+    document.documentElement.setAttribute("data-lang", l);
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="./index.html">
+      <img src="./icon.png" alt="Feigram" width="34" height="34" />
+      <span>Feigram</span>
+      <b class="ver">v2.6.78</b>
+    </a>
+    <nav class="site-nav">
+      <a href="./index.html#features" data-i18n="nav.features">功能</a>
+      <a href="./index.html#changelog" data-i18n="nav.changelog">更新</a>
+      <a href="./guide.html" data-i18n="nav.guide">使用文档</a>
+      <a href="./help.html" data-i18n="nav.help">帮助</a>
+      <a href="https://github.com/g-star1024/Feigram-Public" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+    <div class="header-actions">
+      <button id="langToggle" class="chip-btn" title="切换语言 / Switch language" aria-label="Switch language">EN</button>
+      <button id="themeToggle" class="chip-btn icon-only" title="切换主题 / Toggle theme" aria-label="Toggle theme">
+        <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+      <a class="chip-btn primary" href="https://github.com/g-star1024/Feigram-Public/releases/latest" target="_blank" rel="noopener" data-i18n="nav.download">下载</a>
+    </div>
+  </div>
+</header>
+
+<main class="doc-main">
+
+  <section class="doc-hero">
+    <p class="eyebrow" data-i18n="g.eyebrow">User Guide</p>
+    <h1 data-i18n="g.title">使用文档</h1>
+    <p class="doc-sub" data-i18n="g.sub">从安装、登录到日常使用的完整指南——适用于 2.6.78 及以上版本。</p>
+    <div class="doc-meta">
+      <span class="chip-btn">v2.6.78</span>
+      <span class="chip-btn" data-i18n="g.meta.updated">2026-12-28 更新</span>
+    </div>
+  </section>
+
+  <nav class="doc-toc" aria-label="目录">
+    <a href="#install" data-i18n="g.toc.install">安装部署</a>
+    <a href="#login" data-i18n="g.toc.login">首次登录</a>
+    <a href="#daily" data-i18n="g.toc.daily">日常使用</a>
+    <a href="#library" data-i18n="g.toc.library">媒体资源库</a>
+    <a href="#download" data-i18n="g.toc.download">下载中心</a>
+    <a href="#silent" data-i18n="g.toc.silent">静默缓存</a>
+    <a href="#settings" data-i18n="g.toc.settings">设置中心</a>
+    <a href="#admin" data-i18n="g.toc.admin">管理后台</a>
+    <a href="#upgrade" data-i18n="g.toc.upgrade">升级</a>
+  </nav>
+
+  <!-- ============ 安装部署 ============ -->
+  <section id="install" class="doc-section">
+    <h2 data-i18n="g.install.title">一、安装部署</h2>
+    <p class="section-sub" data-i18n="g.install.sub">两种部署方式任选其一：飞牛 OS 安装包（推荐），或任意 Docker 环境。</p>
+
+    <h3 data-i18n="g.install.fpkt">方式 A：飞牛 OS（FPK 安装包，推荐）</h3>
+    <ol class="doc-steps">
+      <li><b data-i18n="g.install.f1">下载安装包</b><p data-i18n="g.install.f1d">前往 GitHub Releases 下载最新 feigrampub-x.x.x.fpk。</p></li>
+      <li><b data-i18n="g.install.f2">手动安装</b><p data-i18n="g.install.f2d">fnOS 应用中心 → 手动安装 → 选择 FPK 文件，等待安装完成。</p></li>
+      <li><b data-i18n="g.install.f3">打开应用</b><p data-i18n="g.install.f3d">从应用列表打开 Feigram，进入登录引导。</p></li>
+    </ol>
+
+    <h3 data-i18n="g.install.dockert">方式 B：Docker</h3>
+    <div class="doc-card">
+      <p data-i18n="g.install.dockerintro">使用官方镜像一键常驻（崩溃自愈、开机自启），以下为最小可用配置：</p>
+      <pre><code><span class="cmt"># docker-compose.yml</span>
+services:
+  feigram:
+    image: ghcr.io/g-star1024/feigram:latest
+    container_name: feigram
+    restart: unless-stopped
+    ports:
+      - "3088:3088"          <span class="cmt"># 宿主端口:容器端口</span>
+    environment:
+      - TZ=Asia/Shanghai
+      - FEIGRAM_PROXY_URL=socks5://host.docker.internal:7890  <span class="cmt"># 需要代理时填写</span>
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./data:/data         <span class="cmt"># 数据持久化（账号/任务/密钥）</span></code></pre>
+      <p data-i18n="g.install.dockerstart">启动：<code>docker compose up -d</code>；查看日志：<code>docker logs feigram</code>。</p>
+    </div>
+
+    <h3 data-i18n="g.install.envt">常用环境变量</h3>
+    <table class="doc-table">
+      <thead><tr><th data-i18n="g.install.th1">变量</th><th data-i18n="g.install.th2">说明</th></tr></thead>
+      <tbody>
+        <tr><td>APP_PORT</td><td data-i18n="g.install.r1">服务端口，默认 3088</td></tr>
+        <tr><td>FEIGRAM_PROXY_URL</td><td data-i18n="g.install.r2">MTProto 与媒体下载的代理地址（socks5:// 或 http://），也可在设置中心配置</td></tr>
+        <tr><td>TELEGRAM_API_ID / TELEGRAM_API_HASH</td><td data-i18n="g.install.r3">自有 Telegram API 凭据（2.6.78 起可选：内置凭据已随产物分发，设置中心保存值优先级最高）</td></tr>
+        <tr><td>TZ</td><td data-i18n="g.install.r4">时区，如 Asia/Shanghai</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ============ 首次登录 ============ -->
+  <section id="login" class="doc-section">
+    <h2 data-i18n="g.login.title">二、首次登录</h2>
+    <p class="section-sub" data-i18n="g.login.sub">2.6.78 起内置应用凭据，安装后无需申请 API，直接登录即可。</p>
+
+    <div class="doc-note ok">
+      <b data-i18n="g.login.zeroT">零配置登录（2.6.78+）</b>
+      <p data-i18n="g.login.zeroD">应用内置开发者以 Feigram 名义申请的 Telegram API 凭据，凭据只存在于服务端、不会下发到浏览器。你仍然可以在设置中心换用自己的凭据（my.telegram.org → API development tools 申请），设置中心保存值优先于内置值。</p>
+    </div>
+
+    <h3 data-i18n="g.login.adminT">第一步：创建管理员账户</h3>
+    <p data-i18n="g.login.adminD">首次打开应用会引导创建管理员账户（设置访问密码）。该密码用于进入应用与管理后台，与 Telegram 无关。</p>
+
+    <h3 data-i18n="g.login.codeT">方式 A：手机验证码登录</h3>
+    <ol class="doc-steps">
+      <li><b data-i18n="g.login.c1">添加 Telegram 账号</b><p data-i18n="g.login.c1d">点击「添加 Telegram 账号」，选择「验证码登录」。</p></li>
+      <li><b data-i18n="g.login.c2">输入手机号</b><p data-i18n="g.login.c2d">国际格式（如 +86…），点击「发送验证码」。</p></li>
+      <li><b data-i18n="g.login.c3">输入验证码</b><p data-i18n="g.login.c3d">Telegram 官方发来的验证码填入即可；若账号开启了两步验证，继续输入云密码。</p></li>
+    </ol>
+
+    <h3 data-i18n="g.login.qrT">方式 B：App 扫码登录（推荐）</h3>
+    <ol class="doc-steps">
+      <li><b data-i18n="g.login.q1">切换到「扫码登录」</b><p data-i18n="g.login.q1d">登录框顶部可切换两种方式。</p></li>
+      <li><b data-i18n="g.login.q2">Telegram App 扫码</b><p data-i18n="g.login.q2d">打开 Telegram App → 设置 → 设备 → 链接桌面设备，扫描页面二维码并点「确认」。二维码会自动刷新，不用赶时间。</p></li>
+      <li><b data-i18n="g.login.q3">两步验证（如开启）</b><p data-i18n="g.login.q3d">确认后如提示输入密码，输入 Telegram 云密码即可。</p></li>
+    </ol>
+    <div class="doc-note">
+      <b data-i18n="g.login.multiT">多账号</b>
+      <p data-i18n="g.login.multiD">可同时登录多个 Telegram 账号，左侧边栏切换。异常会话可在 Telegram App「设置 → 设备」中终止。</p>
+    </div>
+  </section>
+
+  <!-- ============ 日常使用 ============ -->
+  <section id="daily" class="doc-section">
+    <h2 data-i18n="g.daily.title">三、日常使用</h2>
+    <div class="doc-card">
+      <p><b data-i18n="g.daily.folders">聊天与文件夹：</b><span data-i18n="g.daily.foldersD">多账号同时在线，Telegram 文件夹自动同步，支持全局搜索与媒体分组浏览。</span></p>
+      <p><b data-i18n="g.daily.tme">t.me 链接直达：</b><span data-i18n="g.daily.tmeD">在应用内打开 t.me 链接会自动定位到对应会话与消息，无需跳转外部。</span></p>
+      <p><b data-i18n="g.daily.lang">界面语言：</b><span data-i18n="g.daily.langD">设置中心可切换中文/英文；首次安装按系统语言自动判定。</span></p>
+      <p><b data-i18n="g.daily.theme">深浅主题：</b><span data-i18n="g.daily.themeD">设置中心或手机端快捷切换，跟随偏好持久化。</span></p>
+    </div>
+  </section>
+
+  <!-- ============ 媒体资源库 ============ -->
+  <section id="library" class="doc-section">
+    <h2 data-i18n="g.library.title">四、媒体资源库</h2>
+    <p class="section-sub" data-i18n="g.library.sub">照片、视频、文件统一归档，缩略图本地缓存秒开。</p>
+    <div class="doc-card">
+      <p><b data-i18n="g.library.thumb">即时缩略图：</b><span data-i18n="g.library.thumbD">缩略图落盘缓存，打开资源库无需等待网络；群组头像本地缓存 24 小时。</span></p>
+      <p><b data-i18n="g.library.lightbox">沉浸预览：</b><span data-i18n="g.library.lightboxD">Lightbox 大图/视频预览，支持从资源库直接跳回来源会话。</span></p>
+      <p><b data-i18n="g.library.filter">来源与筛选：</b><span data-i18n="g.library.filterD">按会话/类型（视频、图片、文件）筛选，下载任务可一键跳转到媒体。</span></p>
+    </div>
+  </section>
+
+  <!-- ============ 下载中心 ============ -->
+  <section id="download" class="doc-section">
+    <h2 data-i18n="g.download.title">五、下载中心</h2>
+    <div class="doc-card">
+      <p><b data-i18n="g.download.queue">统一队列：</b><span data-i18n="g.download.queueD">手动下载与后台缓存共用一个队列，实时显示进度与速度。</span></p>
+      <p><b data-i18n="g.download.resume">断点续传：</b><span data-i18n="g.download.resumeD">大文件分块下载，中断后自动从断点继续；失败任务自动重试并重取元数据。</span></p>
+      <p><b data-i18n="g.download.engine">原生引擎：</b><span data-i18n="g.download.engineD">Go MTProto 引擎带卡死看门狗与自适应分块，媒体 DC 自动回落。</span></p>
+    </div>
+  </section>
+
+  <!-- ============ 静默缓存 ============ -->
+  <section id="silent" class="doc-section">
+    <h2 data-i18n="g.silent.title">六、静默缓存</h2>
+    <p class="section-sub" data-i18n="g.silent.sub">让资源库自动长大，又不弄乱下载列表。</p>
+    <div class="doc-card">
+      <p data-i18n="g.silent.body">开启「图片自动缓存 / 文件自动缓存」后，聊天中的媒体会在后台自动缓存并直接进入资源库，不出现在下载列表。关闭开关即停止，遗留任务自动取消。缓存目录与保留天数在设置中心配置。</p>
+    </div>
+  </section>
+
+  <!-- ============ 设置中心 ============ -->
+  <section id="settings" class="doc-section">
+    <h2 data-i18n="g.settings.title">七、设置中心</h2>
+    <table class="doc-table">
+      <thead><tr><th data-i18n="g.settings.th1">设置项</th><th data-i18n="g.settings.th2">说明</th></tr></thead>
+      <tbody>
+        <tr><td data-i18n="g.settings.r1t">Telegram API 凭据</td><td data-i18n="g.settings.r1d">默认使用内置凭据（留空即用）；可填入自有 api_id / api_hash 覆盖，保存后立即生效</td></tr>
+        <tr><td data-i18n="g.settings.r2t">网络代理</td><td data-i18n="g.settings.r2d">填入代理地址（如 socks5://192.168.1.2:7890）后 MTProto 与媒体下载均走代理；留空直连</td></tr>
+        <tr><td data-i18n="g.settings.r3t">缓存目录</td><td data-i18n="g.settings.r3d">图片/视频/文件缓存目录与总保留天数（1-3650 天）</td></tr>
+        <tr><td data-i18n="g.settings.r4t">通知</td><td data-i18n="g.settings.r4d">下载完成通知与内容预览开关</td></tr>
+        <tr><td data-i18n="g.settings.r5t">隐私</td><td data-i18n="g.settings.r5d">应用内打开 Telegram 链接、媒体预览、显示发送者等开关</td></tr>
+        <tr><td data-i18n="g.settings.r6t">界面语言 / 主题</td><td data-i18n="g.settings.r6d">中文 / English；浅色 / 深色主题</td></tr>
+        <tr><td data-i18n="g.settings.r7t">运行日志</td><td data-i18n="g.settings.r7d">应用级诊断日志，支持一键复制用于反馈问题</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ============ 管理后台 ============ -->
+  <section id="admin" class="doc-section">
+    <h2 data-i18n="g.admin.title">八、管理员后台</h2>
+    <div class="doc-card">
+      <p><b data-i18n="g.admin.users">多用户：</b><span data-i18n="g.admin.usersD">为家庭成员/团队创建独立账户，各自登录自己的 Telegram 账号，数据互相隔离。</span></p>
+      <p><b data-i18n="g.admin.ann">发布公告：</b><span data-i18n="g.admin.annD">新版本公告自动置顶展示，应用内可检查更新。</span></p>
+      <p><b data-i18n="g.admin.diag">诊断：</b><span data-i18n="g.admin.diagD">账号健康检查（状态、出口、就绪度），原生账号会话管理。</span></p>
+    </div>
+  </section>
+
+  <!-- ============ 升级 ============ -->
+  <section id="upgrade" class="doc-section">
+    <h2 data-i18n="g.upgrade.title">九、升级</h2>
+    <div class="doc-card">
+      <p><b data-i18n="g.upgrade.fpk">FPK 升级：</b><span data-i18n="g.upgrade.fpkD">下载新版 FPK 在应用中心覆盖安装，账号与数据保留。</span></p>
+      <p><b data-i18n="g.upgrade.docker">Docker 升级：</b><span data-i18n="g.upgrade.dockerD">两条命令完成：<code>docker compose pull && docker compose up -d</code>，数据卷不受影响。</span></p>
+      <p><b data-i18n="g.upgrade.data">数据安全：</b><span data-i18n="g.upgrade.dataD">升级只替换程序，不触碰数据目录（FPK 数据卷 / 宿主挂载目录）。建议大版本升级前备份数据目录。</span></p>
+    </div>
+  </section>
+
+  <div class="doc-foot">
+    <span data-i18n="g.more">遇到问题？查看帮助文档 →</span>
+    <a class="btn ghost" href="./help.html" data-i18n="g.helpLink">打开帮助文档</a>
+  </div>
+</main>
+
+<footer>
+  <div class="footer-inner">
+    <div class="f-brand">
+      <img src="./icon.png" alt="" width="26" height="26" />
+      <span>Feigram</span>
+      <small data-i18n="ft.tag">Telegram 客户端 · for fnOS</small>
+    </div>
+    <div class="f-links">
+      <a href="./index.html" data-i18n="ft.home">首页</a>
+      <a href="https://github.com/g-star1024/Feigram-Public" target="_blank" rel="noopener">GitHub</a>
+      <a href="./help.html" data-i18n="ft.help">帮助文档</a>
+      <a href="https://github.com/g-star1024/Feigram-Public/releases/latest" target="_blank" rel="noopener" data-i18n="ft.download">下载</a>
+    </div>
+    <small class="f-copy" data-i18n="ft.copy">© 2026 Feigram · 开源项目（非官方 Telegram 客户端）</small>
+  </div>
+</footer>
+
+<script src="./docs.js"></script>
+</body>
+</html>

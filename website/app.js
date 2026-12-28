@@ -11,7 +11,7 @@
       "nav.deploy": "Deploy",
       "nav.download": "Download",
 
-      "hero.badge": "v2.6.73 · Latest release",
+      "hero.badge": "v2.6.78 · Latest release",
       "hero.title1": "The Telegram client",
       "hero.title2": "built for fnOS",
       "hero.sub": "Self-hosted on your FeiNiu NAS: multi-account chats, a media library, silent caching, resumable downloads and app-level diagnostics — all wrapped in a Telegram-native interface.",
@@ -67,11 +67,11 @@
 
       "log.eyebrow": "Changelog",
       "log.title": "Recent updates",
+      "log.v78": "Credential hybrid mode: built-in app credentials ship with the release for zero-config sign-in; fixed QR confirmation going unresponsive and dropping authorizations; removed the account-name input.",
       "log.v73": "Thumbnail FLOOD_WAIT fixed for good: pooled blob connections (one auth export per media DC), account-level flood gate and a ≤3 transfer concurrency cap.",
       "log.v72": "upload.getFile limit-ladder fix, 24h local avatar caching for instant opens, and auto-cache switches now cancel leftover silent tasks when turned off.",
       "log.v71": "Automatic file caching became silent caching: no longer listed in the download center, straight into the library when done (manual actions unaffected).",
       "log.v70": "Silent image caching plus download retry self-healing: metadata is refreshed before retry, recovering every legacy failed task.",
-      "log.v69": "Photo download pipeline rebuilt (4096-byte alignment + InputPhotoFileLocation) and a close-window confirmation prompt.",
       "log.more": "View all releases →",
 
       "dep.eyebrow": "Deploy",
@@ -102,7 +102,7 @@
       "nav.deploy": "部署",
       "nav.download": "下载",
 
-      "hero.badge": "v2.6.73 · 最新发布",
+      "hero.badge": "v2.6.78 · 最新发布",
       "hero.title1": "为飞牛 OS 打造的",
       "hero.title2": "Telegram 客户端",
       "hero.sub": "自托管在飞牛 NAS 上：多账号会话、媒体资源库、静默缓存、断点续传下载与应用级诊断——全部装在一套 Telegram 原生设计的界面里。",
@@ -158,11 +158,11 @@
 
       "log.eyebrow": "Changelog",
       "log.title": "近期更新",
+      "log.v78": "登录凭据混合模式：内置应用凭据零配置登录；修复扫码确认后无响应与授权丢失；移除「账号名称」输入框。",
       "log.v73": "缩略图 FLOOD_WAIT 根治：blob 连接池化（每个媒体 DC 只导出一次授权）+ 账号级限流闸门 + 并发闸（≤3）。",
       "log.v72": "upload.getFile limit 档位根治、群组头像 24h 本地缓存秒开、缓存开关关闭即停（自动取消遗留任务）。",
       "log.v71": "文件自动缓存改为静默缓存：不再进入下载列表，完成后直接入资源库（手动操作不受影响）。",
       "log.v70": "图片静默缓存 + 下载任务重试自愈：重试前自动重取元数据，存量失败任务全部恢复。",
-      "log.v69": "照片下载链路根治（4096 对齐 + InputPhotoFileLocation）与窗口关闭确认提示。",
       "log.more": "查看全部 Release →",
 
       "dep.eyebrow": "Deploy",

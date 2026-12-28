@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="Feigram 帮助文档：登录问题、网络代理、部署升级、下载缓存等常见问题的排查与解决。Feigram help & FAQ." />
+<meta name="theme-color" content="#3390EC" />
+<link rel="icon" type="image/png" href="./icon.png" />
+<title>帮助文档 — Feigram / Help & FAQ</title>
+<link rel="stylesheet" href="./styles.css" />
+<link rel="stylesheet" href="./docs.css" />
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("feigram.site.theme");
+    if (!t) t = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+    var l = localStorage.getItem("feigram.site.lang")
+      || (navigator.language && navigator.language.toLowerCase().indexOf("zh") === 0 ? "zh" : "en");
+    document.documentElement.setAttribute("data-lang", l);
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="./index.html">
+      <img src="./icon.png" alt="Feigram" width="34" height="34" />
+      <span>Feigram</span>
+      <b class="ver">v2.6.78</b>
+    </a>
+    <nav class="site-nav">
+      <a href="./index.html#features" data-i18n="nav.features">功能</a>
+      <a href="./index.html#changelog" data-i18n="nav.changelog">更新</a>
+      <a href="./guide.html" data-i18n="nav.guide">使用文档</a>
+      <a href="./help.html" data-i18n="nav.help">帮助</a>
+      <a href="https://github.com/g-star1024/Feigram-Public" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+    <div class="header-actions">
+      <button id="langToggle" class="chip-btn" title="切换语言 / Switch language" aria-label="Switch language">EN</button>
+      <button id="themeToggle" class="chip-btn icon-only" title="切换主题 / Toggle theme" aria-label="Toggle theme">
+        <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+      <a class="chip-btn primary" href="https://github.com/g-star1024/Feigram-Public/releases/latest" target="_blank" rel="noopener" data-i18n="nav.download">下载</a>
+    </div>
+  </div>
+</header>
+
+<main class="doc-main">
+
+  <section class="doc-hero">
+    <p class="eyebrow" data-i18n="h.eyebrow">Help & FAQ</p>
+    <h1 data-i18n="h.title">帮助文档</h1>
+    <p class="doc-sub" data-i18n="h.sub">来自真实部署与运行中的问题排查手册——先按错误信息搜索，再按分组浏览。</p>
+    <div class="doc-meta">
+      <span class="chip-btn">v2.6.78</span>
+      <span class="chip-btn" data-i18n="h.meta.updated">2026-12-28 更新</span>
+    </div>
+  </section>
+
+  <div class="doc-search">
+    <input id="faqSearch" type="search" placeholder="搜索关键词，如：扫码、代理、凭据…" aria-label="搜索问题" data-i18n-ph="h.searchPh" />
+  </div>
+
+  <nav class="doc-toc" aria-label="目录">
+    <a href="#login" data-i18n="h.toc.login">登录问题</a>
+    <a href="#network" data-i18n="h.toc.network">网络与代理</a>
+    <a href="#deploy" data-i18n="h.toc.deploy">部署与升级</a>
+    <a href="#download" data-i18n="h.toc.download">下载与缓存</a>
+    <a href="#security" data-i18n="h.toc.security">账号与安全</a>
+  </nav>
+
+  <!-- ============ 登录问题 ============ -->
+  <section id="login" class="doc-section">
+    <h2 data-i18n="h.login.title">一、登录问题</h2>
+
+    <details class="faq">
+      <summary><span class="faq-tag">凭据</span><span data-i18n="h.login.q1">提示「Telegram API 凭据未配置」，无法登录？</span></summary>
+      <div class="faq-body">
+        <p data-i18n="h.login.q1a1">2.6.78 起安装包/镜像已内置应用凭据，直接登录即可——出现此提示说明你在运行旧版本：</p>
+        <p><b data-i18n="h.login.q1s1">方案一（推荐）：</b><span data-i18n="h.login.q1s1d">升级到 2.6.78+，零配置直接登录。</span></p>
+        <p><b data-i18n="h.login.q1s2">方案二：</b><span data-i18n="h.login.q1s2d">在设置中心填入自有凭据：my.telegram.org → API development tools 申请 api_id（数字）与 api_hash（32 位），两者必须成对填写。</span></p>
+      </div>
+    </details>
+
+    <details class="faq">
+      <summary><span class="faq-tag">凭据</span><span data-i18n="h.login.q2">登录报 API_ID_INVALID？</span></summary>
+      <div class="faq-body">
+        <p data-i18n="h.login.q2a">api_id / api_hash 不匹配。以 my.telegram.org 页面显示的值为准逐字核对——常见错误是多写/少写一位数字（例如把 8 位 id 记成 9 位），或 hash 复制不完整。修正后重新保存即可。</p>
+      </div>
+    </details>
+
+    <details class="faq">
+      <summary><span class="faq-tag">扫码</span><span data-i18n="h.login.q3">扫码后 Telegram App 已点「确认」，但页面一直没反应？</span></summary>
+      <div class="faq-body">
+        <p data-i18n="h.login.q3a1">这是 2.6.77 的已知缺陷（确认时机撞上二维码刷新/DC 迁移窗口时授权被丢弃），<b>2.6.78 已修复</b>——请先升级再试。</p>
+        <p data-i18n="h.login.q3a2">升级后仍遇到时：点击「重新生成二维码」重试即可，无需赶时间，二维码会自动刷新、轮询会持续等待确认结果。</p>
+        <p data-i18n="h.login.q3a3">另外清理设备列表：Telegram App → 设置 → 设备，把调试期间留下的异常会话终止掉。</p>
+      </div>
+    </details>
+
+    <details class="faq">
+      <summary><span class="faq-tag">扫码</span><span data-i18n="h.login.q4">提示「该账号已授权，无需重新扫码」但就是登录不了？</span></summary>
+      <div class="faq-body">
+        <p data-i18n="h.login.q4a">同为 2.6.77 的已知问题（已授权会话被丢在半路）。升级到 2.6.78：重新发起扫码时若会话仍有效会直接完成登录；若无效则重新扫码一次即可。</p>
+      </div>
+    </details>
+
+    <details class="faq">
+      <summary><span class="faq-tag">网络</span><span data-i18n="h.login.q5">发送验证码/生成二维码报「context deadline exceeded」或超时？</span></summary>
+      <div class="faq-body">
+        <p data-i18n="h.login.q5a1">服务器连不上 Telegram。请配置代理：设置中心 → 网络代理，填入如 <code>socks5://192.168.1.2:7890</code> 的地址（Clash/v2rayN 等混合端口同时支持 socks5 与 http）。</p>
+        <p data-i18n="h.login.q5a2">Docker 部署请看下方「容器如何使用宿主机代理」。</p>
+      </div>
+    </details>
+
+    <details class="faq">
+      <summary><span class="faq-tag">验证码</span><span data-i18n="h.login.q6">收不到 Telegram 验证码？</span></summary>
+      <div class="faq-body">
+        <p data-i18n="h.login.q6a1">检查手机号为国际格式（+86…）；验证码发送到 Telegram App 内置聊天而非短信，请在官方 App 里查看。</p>
+        <p data-i18n="h.login.q6a2">多次失败后会触发官方限流，请等几分钟再试，或改用扫码登录。</p>
+      </div>
+    </details>
+
+    <details class="faq">
+      <summary><span class="faq-tag">两步验证</span><span data-i18n="h.login.q7">忘记两步验证（云密码）怎么办？</span></summary>
+      <div class="faq-body">
+        <p data-i18n="h.login.q7a">云密码属于 Telegram 账号本身，Feigram 无法代为找回。请在 Telegram 官方 App 中通过「隐私与安全 → 两步验证」使用恢复邮箱/恢复码重置，之后再用新密码登录 Feigram。</p>
+      </div>
+    </details>
+  </section>
+
+  <!-- ============ 网络与代理 ============ -->
+  <section id="network" class="doc-section">
+    <h2 data-i18n="h.net.title">二、网络与代理</h2>
+
+    <details class="faq">
+      <summary><span class="faq-tag">代理</span><span data-i18n="h.net.q1">Docker 部署如何使用宿主机上的代理？</span></summary>
+      <div class="faq-body">
+        <p data-i18n="h.net.q1a1">容器内不能直接访问宿主机的 127.0.0.1，要用 <code>host.docker.internal</code>：</p>
+<pre><code>services:
+  feigram:
+    image: ghcr.io/g-star1024/feigram:latest
+    environment:
+      - FEIGRAM_PROXY_URL=socks5://host.docker.internal:7890
+    extra_hosts:
+      - "host.docker.internal:host-gateway"</code></pre>
+        <p data-i18n="h.net.q1a2">改完执行 <code>docker compose up -d</code> 重建。启动日志出现「网络代理已启用」即生效（也可在设置中心填，保存值优先于环境变量）。</p>
+        <p data-i18n="h.net.q1a3">注意：部分代理软件默认只监听 127.0.0.1，需开启「允许局域网连接」。</p>
+      </div>
+    </details>
+
+    <details class="faq">
+      <summary><span class="faq-tag">代理</span><span data-i18n="h.net.q2">NAS（fnOS）上如何配置代理？</span></summary>
+      <div class="faq-body">
+        <p data-i18n="h.net.q2a">设置中心 → 网络代理，填入局域网内代理机地址（如 <code>socks5://192.168.1.2:7890</code>）。保存后 MTProto 登录与媒体下载都会走代理，可在管理后台诊断页看到「出口=经代理」。</p>
+      </div>
+    </details>
+
+    <details class="faq">
+      <summary><span class="faq-tag">凭据</span><span data-i18n="h.net.q3">报 API_ID_PUBLISHED_FLOOD？</span></summary>
+      <div class="faq-body">
+        <p data-i18n="h.net.q3a">所用的 api_id 曾被公开泄露、被 Telegram 限流。请改用自有凭据（设置中心填写），并不要把 api_hash 公开发布。</p>
+      </div>
+    </details>
+  </section>
+
+  <!-- ============ 部署与升级 ============ -->
+  <section id="deploy" class="doc-section">
+    <h2 data-i18n="h.dep.title">三、部署与升级</h2>
+
+    <details class="faq">
+      <summary><span class="faq-tag">部署</span><span data-i18n="h.dep.q1">本地/家用服务如何常驻，重启后自动恢复？</span></summary>
+      <div class="faq-body">
+        <p data-i18n="h.dep.q1a">推荐 Docker 并设置 <code>restart: unless-stopped</code>：进程崩溃、机器重启都会自动拉起。临时用 <code>APP_PORT=xxx node server</code> 拉起的进程会随终端会话结束而被回收，不适合长期使用。</p>
+      </div>
+    </details>
+
+    <details class="faq">
+      <summary><span class="faq-tag">部署</span><span data-i18n="h.dep.q2">数据存在哪里？删容器会丢吗？</span></summary>
+      <div class="faq-body">
+        <p data-i18n="h.dep.q2a">全部状态在容器的 <code>/data</code>（账号会话、下载任务、密钥、设置）。只要把它挂载到宿主机目录（<code>volumes: ./data:/data</code>），删除/重建容器都不会丢数据。FPK 安装的数据由 fnOS 数据卷管理，升级覆盖安装同样保留。</p>
+      </div>
+    </details>
+
+    <details class="faq">
+      <summary><span class="faq-tag">升级</span><span data-i18n="h.dep.q3">如何升级到新版本？</span></summary>
+      <div class="faq-body">
+        <p><b data-i18n="h.dep.q3s1">FPK：</b><span data-i18n="h.dep.q3s1d">应用中心覆盖安装新版即可。</span></p>
+        <p><b data-i18n="h.dep.q3s2">Docker：</b><span data-i18n="h.dep.q3s2d"><code>docker compose pull && docker compose up -d</code>。</span></p>
+        <p data-i18n="h.dep.q3a">升级只替换程序不动数据。2.6.78 之前登录过、且提示凭据问题的实例，升级后即可零配置使用。</p>
+      </div>
+    </details>
+
+    <details class="faq">
+      <summary><span class="faq-tag">部署</span><span data-i18n="h.dep.q4">端口被占用 / 想改端口？</span></summary>
+      <div class="faq-body">
+        <p data-i18n="h.dep.q4a">默认端口 3088。Docker 改映射即可（<code>ports: "3399:3088"</code>，宿主端口任意）；FPK 安装在应用管理里设置。Node 服务还支持 <code>APP_PORT</code> 环境变量。</p>
+      </div>
+    </details>
+
+    <details class="faq">
+      <summary><span class="faq-tag">排查</span><span data-i18n="h.dep.q5">应用异常时如何反馈问题？</span></summary>
+      <div class="faq-body">
+        <p data-i18n="h.dep.q5a">设置中心 → 运行日志 → 一键复制，连同错误提示与部署方式（FPK/Docker、版本号）一起提交到 GitHub Issues。Docker 用户也可附 <code>docker logs feigram</code> 最近输出。</p>
+      </div>
+    </details>
+  </section>
+
+  <!-- ============ 下载与缓存 ============ -->
+  <section id="download" class="doc-section">
+    <h2 data-i18n="h.dl.title">四、下载与缓存</h2>
+
+    <details class="faq">
+      <summary><span class="faq-tag">下载</span><span data-i18n="h.dl.q1">大文件下载中断了，会从头再来吗？</span></summary>
+      <div class="faq-body">
+        <p data-i18n="h.dl.q1a">不会。下载分块进行并记录进度，中断/失败后自动重试并从断点续传；网络抖动有卡死看门狗自愈，媒体 DC 不可达会自动回落。</p>
+      </div>
+    </details>
+
+    <details class="faq">
+      <summary><span class="faq-tag">缓存</span><span data-i18n="h.dl.q2">磁盘占用增长太快，怎么控制？</span></summary>
+      <div class="faq-body">
+        <p data-i18n="h.dl.q2a">设置中心可分别配置图片/视频/文件缓存目录与总保留天数（超期自动清理）；也可以直接关闭自动缓存开关，遗留任务会自动取消。</p>
+      </div>
+    </details>
+
+    <details class="faq">
+      <summary><span class="faq-tag">界面</span><span data-i18n="h.dl.q3">手机端页面有重叠/悬浮按钮遮挡？</span></summary>
+      <div class="faq-body">
+        <p data-i18n="h.dl.q3a">2.6.76 已修复移动端布局问题（悬浮按钮、列表间距），升级即可。</p>
+      </div>
+    </details>
+  </section>
+
+  <!-- ============ 账号与安全 ============ -->
+  <section id="security" class="doc-section">
+    <h2 data-i18n="h.sec.title">五、账号与安全</h2>
+
+    <details class="faq">
+      <summary><span class="faq-tag">安全</span><span data-i18n="h.sec.q1">第三方客户端登录会影响我的 Telegram 账号吗？</span></summary>
+      <div class="faq-body">
+        <p data-i18n="h.sec.q1a1">Feigram 的 api_hash 只存在于你自托管的服务端、不下发浏览器。使用第三方客户端登录的账号会被 Telegram 自动观察，请勿滥用、刷量或违反平台规则。</p>
+        <p data-i18n="h.sec.q1a2">建议：只在自己控制的设备上登录；在 Telegram App「设置 → 设备」中定期检查并终止不再使用的会话。</p>
+      </div>
+    </details>
+
+    <details class="faq">
+      <summary><span class="faq-tag">安全</span><span data-i18n="h.sec.q2">凭据（api_id/api_hash）需要保密吗？</span></summary>
+      <div class="faq-body">
+        <p data-i18n="h.sec.q2a1">2.6.78 起普通用户无需关心凭据。自建/覆盖凭据的用户注意：api_hash 不要公开发布（README、Issue、群聊），否则可能触发 API_ID_PUBLISHED_FLOOD 限流。</p>
+      </div>
+    </details>
+
+    <div class="doc-note warn">
+      <b data-i18n="h.sec.noticeT">重要说明</b>
+      <p data-i18n="h.sec.noticeD">Feigram 是第三方开发的非官方 Telegram 客户端，不隶属于 Telegram 或飞牛官方。请遵守 Telegram 服务条款与所在地法律法规。</p>
+    </div>
+  </section>
+
+  <div class="doc-foot">
+    <span data-i18n="h.more">第一次使用？先看使用文档 →</span>
+    <a class="btn ghost" href="./guide.html" data-i18n="h.guideLink">打开使用文档</a>
+  </div>
+</main>
+
+<footer>
+  <div class="footer-inner">
+    <div class="f-brand">
+      <img src="./icon.png" alt="" width="26" height="26" />
+      <span>Feigram</span>
+      <small data-i18n="ft.tag">Telegram 客户端 · for fnOS</small>
+    </div>
+    <div class="f-links">
+      <a href="./index.html" data-i18n="ft.home">首页</a>
+      <a href="https://github.com/g-star1024/Feigram-Public" target="_blank" rel="noopener">GitHub</a>
+      <a href="./guide.html" data-i18n="ft.guide">使用文档</a>
+      <a href="https://github.com/g-star1024/Feigram-Public/releases/latest" target="_blank" rel="noopener" data-i18n="ft.download">下载</a>
+    </div>
+    <small class="f-copy" data-i18n="ft.copy">© 2026 Feigram · 开源项目（非官方 Telegram 客户端）</small>
+  </div>
+</footer>
+
+<script src="./docs.js"></script>
+</body>
+</html>
