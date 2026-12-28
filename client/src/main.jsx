@@ -768,23 +768,37 @@ function AccountLogin({ socket, onDone, legalNotice }) {
   }
 
   // 扫码状态轮询：waiting-scan →（扫码确认）→ password-needed / authorized
+  // R2.6.78：改为自持循环——无变化/瞬时错误都继续重试，只有 done / 密码阶段 / 流程过期 / 关闭弹窗才停止。
+  // 修复：旧实现依赖 qr?.status 触发 effect，状态无变化时轮询只跑一次，扫码慢于单次轮询窗口就会出现
+  // 「Telegram 侧已确认授权、页面却无反应」，随后取消/重新生成还会把已授权会话丢弃。
   useEffect(() => {
     if (!open || mode !== "qr" || !qr?.loginId || qr.done || qr.status === "error" || qr.status === "password-needed") return undefined;
     let cancelled = false;
-    const timer = window.setTimeout(async () => {
+    let timer = 0;
+    async function poll() {
+      if (cancelled) return;
       try {
-        const result = await call("login:qr-status", { loginId: qr.loginId }, 30000);
+        const result = await call("login:qr-status", { loginId: qr.loginId }, 50000);
         if (cancelled) return;
-        setQr((current) => current?.loginId === result.loginId ? { ...current, ...result } : current);
+        setQr((current) => current?.loginId === result.loginId ? { ...current, pollError: "", ...result } : current);
         if (result.done && result.account) {
           setOpen(false);
           setQr(null);
           onDone(result.account);
+          return;
         }
       } catch (err) {
-        if (!cancelled) setError(err.message);
+        if (cancelled) return;
+        if (/过期|不存在|expired/i.test(err.message)) {
+          // 流程已被取消或服务端重启丢失：转入异常态，展示「重新生成二维码」
+          setQr((current) => current?.loginId ? { ...current, status: "error", error: err.message } : current);
+          return;
+        }
+        setQr((current) => current?.loginId ? { ...current, pollError: err.message } : current);
       }
-    }, 2500);
+      if (!cancelled) timer = window.setTimeout(poll, 1500);
+    }
+    timer = window.setTimeout(poll, 2000);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
@@ -863,6 +877,7 @@ function AccountLogin({ socket, onDone, legalNotice }) {
             <div className="login-qr"><img src={qr.qrImage} alt={t("Telegram 登录二维码")} /></div>
             <p className="qr-hint">{t("打开 Telegram App：设置 → 设备 → 链接桌面设备，扫描二维码并点击「确认」")}</p>
             {qrExpiresIn != null && <p className="qr-expire">{t("二维码 {p0} 秒后自动刷新", { p0: qrExpiresIn })}</p>}
+            {qr?.pollError ? <p className="qr-hint">{qr.pollError}</p> : null}
             <button type="button" className="link-button" onClick={() => switchMode("code")}>{t("扫不了码？改用验证码登录")}</button>
           </>}
           {(!qr || qrBusy || qr?.status === "starting") && !qr?.status?.startsWith("password") && <p className="qr-hint">{t("正在生成二维码…")}</p>}

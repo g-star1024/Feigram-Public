@@ -98,7 +98,7 @@ function startNativeQRLogin(userId, accountId, payload) {
 function pollNativeQRLogin(userId, accountId, payload) {
   return request(`/api/native/accounts/${encodeURIComponent(userId)}/${encodeURIComponent(accountId)}/login/qr-status`, {
     method: "POST",
-    timeoutMs: 30000,
+    timeoutMs: 45000,
     body: JSON.stringify(payload || {})
   });
 }
@@ -190,7 +190,7 @@ function authQRStart(payload) {
 function authQRStatus(payload) {
   return request("/api/auth/qr/status", {
     method: "POST",
-    timeoutMs: 30000,
+    timeoutMs: 45000,
     body: JSON.stringify(payload || {})
   });
 }
@@ -199,7 +199,7 @@ function authQRStatus(payload) {
 function authQRPassword(payload) {
   return request("/api/auth/qr/password", {
     method: "POST",
-    timeoutMs: 90000,
+    timeoutMs: 95000,
     body: JSON.stringify(payload || {})
   });
 }
