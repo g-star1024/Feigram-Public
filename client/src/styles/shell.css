@@ -860,10 +860,11 @@
   color: var(--fn-on-primary);
 }
 
-/* 窄屏来源筛选（桌面由左侧栏承担） */
+/* 窄屏来源筛选（桌面由左侧栏承担）；R2.6.76：与下方列表保持 12px 间距（手机端贴死问题） */
 .dl-src-chips,
 .lib-chips {
   display: none;
+  margin: 0 0 12px;
 }
 
 /* 紧凑任务行 */
@@ -1261,6 +1262,12 @@
     order: 2;
     padding: 6px 8px;
     width: 100%;
+  }
+
+  /* 移动端隐藏 dock 尾部（主题切换 + 头像）：底栏为竖排堆叠会溢出底栏形成「悬浮按钮」，
+     主题切换在设置中心已有，头像与管理入口重复（R2.6.76） */
+  .fn-dock-foot {
+    display: none;
   }
 
   .fn-dock-brand {
