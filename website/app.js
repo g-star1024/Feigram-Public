@@ -10,6 +10,8 @@
       "nav.changelog": "Changelog",
       "nav.deploy": "Deploy",
       "nav.download": "Download",
+      "nav.guide": "Guide",
+      "nav.help": "Help",
 
       "hero.badge": "v2.6.78 · Latest release",
       "hero.title1": "The Telegram client",
@@ -93,6 +95,8 @@
       "ft.tag": "Telegram client · for fnOS",
       "ft.preview": "UI preview",
       "ft.download": "Download",
+      "ft.guide": "Guide",
+      "ft.help": "Help",
       "ft.copy": "© 2026 Feigram · open-source project (unofficial Telegram client)"
     },
     zh: {
@@ -101,6 +105,8 @@
       "nav.changelog": "更新",
       "nav.deploy": "部署",
       "nav.download": "下载",
+      "nav.guide": "使用文档",
+      "nav.help": "帮助",
 
       "hero.badge": "v2.6.78 · 最新发布",
       "hero.title1": "为飞牛 OS 打造的",
@@ -184,6 +190,8 @@
       "ft.tag": "Telegram 客户端 · for fnOS",
       "ft.preview": "界面预览",
       "ft.download": "下载",
+      "ft.guide": "使用文档",
+      "ft.help": "帮助文档",
       "ft.copy": "© 2026 Feigram · 开源项目（非官方 Telegram 客户端）"
     }
   };
