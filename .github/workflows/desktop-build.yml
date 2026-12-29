@@ -30,7 +30,6 @@ jobs:
           - os: windows-latest
             target: win32-arm64
     runs-on: ${{ matrix.os }}
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.target == '' || inputs.target == matrix.target }}
     steps:
       - uses: actions/checkout@v4
 
