@@ -1,0 +1,30 @@
+appId: org.feigram.desktop
+productName: Feigram
+copyright: Copyright © 2026 Feigram Contributors
+directories:
+  output: dist
+files:
+  - main.js
+  - package.json
+  - node_modules/**
+extraResources:
+  - from: .build/stage
+    to: feigram
+    filter:
+      - "**/*"
+mac:
+  category: public.app-category.social-networking
+  target:
+    - dmg
+    - zip
+win:
+  target: nsis
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+publish:
+  provider: github
+  owner: g-star1024
+  repo: Feigram-Public

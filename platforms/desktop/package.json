@@ -1,0 +1,23 @@
+{
+  "name": "feigram-desktop",
+  "productName": "Feigram",
+  "version": "2.6.78",
+  "description": "Feigram desktop client for macOS and Windows (unofficial Telegram client)",
+  "private": true,
+  "main": "main.js",
+  "author": "Feigram Contributors",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --config electron-builder.yml",
+    "dist:mac": "electron-builder --config electron-builder.yml --mac",
+    "dist:win": "electron-builder --config electron-builder.yml --win"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

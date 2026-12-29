@@ -20,3 +20,13 @@ app.tgz
 scripts/secrets/*
 !scripts/secrets/tg-api.example.json
 server/builtin-api.json
+# 多平台构建的本地 staging / 缓存（各平台彼此隔离，均不入库）
+platforms/*/.build
+platforms/*/dist
+platforms/*/dist-release
+platforms/*/node_modules
+platforms/*/.gradle
+platforms/*/android/app/src/main/assets/public
+platforms/*/*.aar
+platforms/*/*.jar
+platforms/*/android/app/libs

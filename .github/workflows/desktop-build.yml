@@ -1,0 +1,80 @@
+name: Build Feigram Desktop (macOS / Windows)
+
+# 与 FPK / Docker 工作流完全独立：不同触发器、不同产物、不同 secrets 作用域。
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Desktop target (empty = all matrix targets)"
+        required: false
+        default: ""
+  push:
+    tags:
+      - "desktop-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: darwin-arm64
+          - os: macos-15-intel
+            target: darwin-amd64
+          - os: windows-latest
+            target: win32-amd64
+          - os: windows-latest
+            target: win32-arm64
+    runs-on: ${{ matrix.os }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.target == '' || inputs.target == matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22.12"
+          cache-dependency-path: downloader/go.sum
+
+      - name: Build desktop package
+        shell: bash
+        env:
+          BUILTIN_TELEGRAM_API_ID: ${{ secrets.FEIGRAM_BUILTIN_API_ID }}
+          BUILTIN_TELEGRAM_API_HASH: ${{ secrets.FEIGRAM_BUILTIN_API_HASH }}
+        run: bash platforms/desktop/build.sh "${{ matrix.target }}"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: feigram-desktop-${{ matrix.target }}
+          path: |
+            platforms/desktop/dist/*.dmg
+            platforms/desktop/dist/*.zip
+            platforms/desktop/dist/*.exe
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: feigram-desktop-*
+          merge-multiple: true
+          path: dist
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          draft: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

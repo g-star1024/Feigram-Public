@@ -1,0 +1,18 @@
+{
+  "name": "feigram-android",
+  "version": "2.6.78",
+  "private": true,
+  "description": "Feigram Android client shell (Capacitor + gomobile native MTProto engine)",
+  "scripts": {
+    "sync": "cap sync android",
+    "open": "cap open android",
+    "build:apk": "cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/core": "^7.6.11"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
+    "@capacitor/android": "^7.6.11"
+  }
+}

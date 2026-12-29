@@ -559,8 +559,11 @@ ensureStore()
         console.warn("Silent cache monitor failed:", error.message);
       }
     }, 30 * 1000).unref?.();
-    server.listen(port, "0.0.0.0", () => {
-      console.log(`Feigram Public is listening on http://0.0.0.0:${port}`);
+    // 平台隔离钩子：桌面版设 FEIGRAM_BIND_HOST=127.0.0.1 收紧本地监听；
+    // 飞牛 FPK 与 Docker 未设置该变量，维持原有 0.0.0.0 行为不变。
+    const bindHost = process.env.FEIGRAM_BIND_HOST || "0.0.0.0";
+    server.listen(port, bindHost, () => {
+      console.log(`Feigram Public is listening on http://${bindHost}:${port}`);
       // R4.1：启动账号状态巡检，状态变化经 socket 推给对应用户。
       const healthMonitor = startDefaultMonitor(io);
       healthMonitor.start();

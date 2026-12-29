@@ -1,0 +1,15 @@
+{
+  "appId": "org.feigram.android",
+  "appName": "Feigram",
+  "webDir": "../../client/dist",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#0f1117"
+  },
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true,
+    "allowNavigation": ["127.0.0.1", "localhost"]
+  }
+}
