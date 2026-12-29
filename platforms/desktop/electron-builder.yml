@@ -6,10 +6,6 @@ directories:
 files:
   - main.js
   - preload.js
-  - tray.png
-  - tray@2x.png
-  - tray-Template.png
-  - tray-Template@2x.png
   - package.json
   - node_modules/**
 extraResources:
@@ -17,6 +13,10 @@ extraResources:
     to: feigram
     filter:
       - "**/*"
+  - from: build
+    to: feigram-tray
+    filter:
+      - "tray*.png"
 mac:
   category: public.app-category.social-networking
   icon: build/icon.icns

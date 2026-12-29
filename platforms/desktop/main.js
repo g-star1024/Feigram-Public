@@ -207,13 +207,20 @@ async function bootstrapRuntime() {
 
 /* ---------- 托盘（mac 菜单栏 / Win 通知区） ---------- */
 function trayIcon() {
-  // 打包后 tray*.png 与 main.js 同目录（asar 根）；dev 模式在 build/ 下
+  // 打包后 tray*.png 在 resources/feigram-tray/（extraResources）；
+  // dev 模式在 platforms/desktop/build/ 下
   const name = process.platform === "darwin"
     ? "tray-Template.png" // 模板图：黑色剪影 + alpha，系统按菜单栏明暗自动反色（@2x 自动取）
     : "tray.png";
-  const packed = path.join(__dirname, name);
-  if (fs.existsSync(packed)) return packed;
-  return path.join(__dirname, "build", name);
+  const candidates = [
+    path.join(__dirname, "build", name),
+    process.resourcesPath ? path.join(process.resourcesPath, "feigram-tray", name) : ""
+  ].filter(Boolean);
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  console.warn("[feigram-desktop] tray icon not found, using default:", name);
+  return name;
 }
 
 function showMainWindow() {
