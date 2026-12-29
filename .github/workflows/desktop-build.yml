@@ -1,4 +1,4 @@
-name: Build Feigram Desktop (macOS / Windows)
+name: Build Feigram Desktop (macOS and Windows)
 
 # 与 FPK / Docker 工作流完全独立：不同触发器、不同产物、不同 secrets 作用域。
 on:
