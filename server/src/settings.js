@@ -37,12 +37,16 @@ function envDefaults() {
     downloaderSidecarUrl: process.env.FEIGRAM_DOWNLOADER_URL || "http://127.0.0.1:3090",
     // 网络代理：空表示回落到环境变量（ALL_PROXY / HTTPS_PROXY ...），都没有则直连。
     // 真正生效的是 Go 侧，这里保存的值会在保存设置时推送给 Go（见 index.js 的 pushProxyToSidecar）。
-    proxyUrl: process.env.FEIGRAM_PROXY_URL || ""
+    proxyUrl: process.env.FEIGRAM_PROXY_URL || "",
+    // 离开后锁定：关闭时不影响既有行为；开启后超过 idleLockMinutes 无真实交互需重新输入账户密码
+    idleLockEnabled: process.env.FEIGRAM_IDLE_LOCK_ENABLED === "true",
+    idleLockMinutes: process.env.FEIGRAM_IDLE_LOCK_MINUTES || "15"
   };
 }
 
 function sanitize(input = {}) {
   const retention = Math.max(1, Math.min(3650, Number(input.cacheRetentionDays || 30)));
+  const idleMinutes = Math.max(1, Math.min(1440, Number(input.idleLockMinutes || 15)));
   const bool = (value, fallback) => value === undefined ? fallback : Boolean(value);
   return {
     appPassword: String(input.appPassword ?? "").trim(),
@@ -68,7 +72,9 @@ function sanitize(input = {}) {
     downloaderSidecarUrl: String(input.downloaderSidecarUrl ?? "http://127.0.0.1:3090").trim(),
     // 校验通过则存规范化结果；不通过则原样保留用户输入，
     // 让 Go 侧把具体原因通过 /api/state 的 proxy.error 报给界面，避免这里吞掉错误。
-    proxyUrl: normalizeProxyUrl(input.proxyUrl).value
+    proxyUrl: normalizeProxyUrl(input.proxyUrl).value,
+    idleLockEnabled: bool(input.idleLockEnabled, false),
+    idleLockMinutes: String(Number.isFinite(idleMinutes) ? idleMinutes : 15)
   };
 }
 
@@ -135,7 +141,9 @@ function publicSettings(settings) {
     playerMode: settings.playerMode,
     downloaderEngine: settings.downloaderEngine,
     downloaderSidecarUrl: settings.downloaderSidecarUrl,
-    proxyUrl: settings.proxyUrl
+    proxyUrl: settings.proxyUrl,
+    idleLockEnabled: Boolean(settings.idleLockEnabled),
+    idleLockMinutes: settings.idleLockMinutes
   };
 }
 

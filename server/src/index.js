@@ -12,11 +12,13 @@ const {
   authMiddleware,
   bootstrap,
   bootstrapStatus,
+  isSuperAdmin,
   login,
   publicUser,
-  verifyUserToken
+  verifyUserTokenDetailed
 } = require("./auth");
-const { ensureStore, findUserByUsername, readUsers, safeId, upsertUser } = require("./store");
+const { touchActivity } = require("./idleLock");
+const { ensureStore, findUserByUsername, readUsers, safeId, upsertUser, writeUsers } = require("./store");
 const { hashPassword } = require("./cryptoBox");
 const { publicSettings, readSettings, writeSettings } = require("./settings");
 const { maskProxyUrl } = require("./proxyConfig");
@@ -118,6 +120,13 @@ app.get("/api/me", asyncRoute(async (req, res) => {
   res.json(publicUser(req.user));
 }));
 
+// 离开后锁定：仅由前端真实用户交互触发的活动心跳推进 lastActiveAt，
+// 后台轮询不会续期；超时后 authMiddleware 会直接拒绝并返回 IDLE_LOCKED。
+app.post("/api/activity", asyncRoute(async (req, res) => {
+  await touchActivity(req.tokenPayload?.jti, req.tokenPayload?.iat);
+  res.json({ ok: true });
+}));
+
 app.get("/api/settings", asyncRoute(async (_req, res) => {
   res.json(publicSettings(await readSettings()));
 }));
@@ -212,18 +221,20 @@ app.get("/api/admin/update-check", adminOnly, asyncRoute(async (_req, res) => {
 app.post("/api/admin/users", adminOnly, asyncRoute(async (req, res) => {
   const { username, password, displayName, role } = req.body || {};
   if (!username || !password || String(password).length < 8) {
-    res.status(400).json({ error: t("请输入飞牛账户和至少 8 位密码") });
+    res.status(400).json({ error: t("请输入 Feigram 账户和至少 8 位密码") });
     return;
   }
   if (await findUserByUsername(username)) {
-    res.status(409).json({ error: t("飞牛账户已存在") });
+    res.status(409).json({ error: t("Feigram 账户已存在") });
     return;
   }
+  const isAdmin = role === "admin";
   const user = await upsertUser({
     id: safeId("user"),
     username: String(username).trim(),
     displayName: displayName || username,
-    role: role === "admin" ? "admin" : "user",
+    role: isAdmin ? "admin" : "user",
+    superAdmin: isAdmin,
     disabled: false,
     passwordHash: hashPassword(password),
     createdAt: new Date().toISOString()
@@ -235,18 +246,50 @@ app.put("/api/admin/users/:id", adminOnly, asyncRoute(async (req, res) => {
   const users = await readUsers();
   const user = users.find((item) => item.id === req.params.id);
   if (!user) {
-    res.status(404).json({ error: t("飞牛账户不存在") });
+    res.status(404).json({ error: t("Feigram 账户不存在") });
+    return;
+  }
+  const superAdmin = isSuperAdmin(user);
+  // 写操作再次校验权限与前置条件（不仅依赖入口隐藏）：
+  // 超级管理员永不可禁用/降级；账户角色也不可通过编辑接口改动。
+  if (superAdmin && (req.body.disabled === true || (req.body.role !== undefined && req.body.role !== "admin"))) {
+    res.status(403).json({ error: t("超级管理员账户不能禁用或降级") });
+    return;
+  }
+  if (req.body.role !== undefined && req.body.role !== user.role) {
+    res.status(403).json({ error: t("账户角色不可修改，仅可创建 user 或 admin 账户") });
     return;
   }
   const next = {
     ...user,
     displayName: req.body.displayName ?? user.displayName,
-    role: req.body.role === "admin" ? "admin" : "user",
-    disabled: req.body.disabled === undefined ? user.disabled : Boolean(req.body.disabled)
+    disabled: superAdmin ? false : (req.body.disabled === undefined ? user.disabled : Boolean(req.body.disabled))
   };
-  if (req.body.password) next.passwordHash = hashPassword(req.body.password);
+  if (req.body.password) {
+    if (String(req.body.password).length < 8) {
+      res.status(400).json({ error: t("密码至少需要 8 位") });
+      return;
+    }
+    next.passwordHash = hashPassword(req.body.password);
+  }
   await upsertUser(next);
   res.json(publicUser(next));
+}));
+
+// 仅 user 账户可删除；超级管理员受保护
+app.delete("/api/admin/users/:id", adminOnly, asyncRoute(async (req, res) => {
+  const users = await readUsers();
+  const user = users.find((item) => item.id === req.params.id);
+  if (!user) {
+    res.status(404).json({ error: t("Feigram 账户不存在") });
+    return;
+  }
+  if (isSuperAdmin(user)) {
+    res.status(403).json({ error: t("超级管理员账户不能删除") });
+    return;
+  }
+  await writeUsers(users.filter((item) => item.id !== user.id));
+  res.json({ ok: true });
 }));
 
 app.get("/api/announcements", asyncRoute(async (_req, res) => res.json(await readAnnouncements())));
@@ -441,13 +484,13 @@ app.get("*", (_req, res) => {
 
 io.use(async (socket, next) => {
   const token = socket.handshake.auth?.token || "";
-  const user = await verifyUserToken(token);
-  if (user) {
-    socket.user = user;
+  const detail = await verifyUserTokenDetailed(token);
+  if (detail && !detail.locked) {
+    socket.user = detail.user;
     next();
     return;
   }
-  next(new Error(t("未授权")));
+  next(new Error(detail?.locked ? t("Feigram 账户因长时间未操作已锁定，请重新输入账户密码") : t("未授权")));
 });
 
 io.on("connection", (socket) => {

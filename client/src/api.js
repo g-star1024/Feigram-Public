@@ -1,5 +1,12 @@
 import { getLang } from "./i18n";
 
+let idleLockHandler = null;
+
+/** 注册服务端 IDLE_LOCKED 全局回调（离开后锁定触发时强制切到解锁门） */
+export function onIdleLock(fn) {
+  idleLockHandler = fn;
+}
+
 export function getToken() {
   return localStorage.getItem("feigrame.token") || "";
 }
@@ -45,7 +52,9 @@ export async function api(path, options = {}) {
       if (payload && typeof payload === "object") {
         error.status = response.status;
         error.needsRelogin = Boolean(payload.needsRelogin);
+        error.code = payload.code || "";
       }
+      if (error.code === "IDLE_LOCKED") idleLockHandler?.();
       throw error;
     }
     return payload;
