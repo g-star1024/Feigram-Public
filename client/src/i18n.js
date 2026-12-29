@@ -626,7 +626,7 @@ const DICT = {
   "暂无 Feigram 账户": "No Feigram accounts",
   "超级管理员账户受保护，只能重置密码；仅 user 账户可禁用或删除。": "The super administrator is protected (password reset only); only user accounts can be disabled or deleted.",
   "Feigram 已锁定": "Feigram is locked",
-  "离开超过 {p0} 分钟已自动锁定，请输入 Feigram 账户密码继续访问": "Auto-locked after {p0} minutes of inactivity. Enter your Feigram account password to continue.",
+  "离开超时已自动锁定": "Auto-locked after inactivity",
   "解锁并继续": "Unlock & continue",
   "解锁中…": "Unlocking…",
   "离开后锁定": "Auto-lock on inactivity",

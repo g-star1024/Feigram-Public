@@ -703,7 +703,7 @@ function useIdleLock({ enabled, minutes, locked, onLock }) {
   }, [enabled, minutes, locked]);
 }
 
-function IdleLockGate({ minutes, defaultUsername, onUnlocked }) {
+function IdleLockGate({ defaultUsername, onUnlocked }) {
   const [username, setUsername] = useState(defaultUsername || "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -733,11 +733,11 @@ function IdleLockGate({ minutes, defaultUsername, onUnlocked }) {
             <p>{t("Feigram 已锁定")}</p>
           </div>
         </div>
-        <p className="idle-lock-note">{t("离开超过 {p0} 分钟已自动锁定，请输入 Feigram 账户密码继续访问", { p0: minutes })}</p>
         <label><span>{t("Feigram 账户")}</span><input autoFocus autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required /></label>
         <label><span>{t("密码")}</span><input type="password" autoFocus={!username} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
         {error && <p className="error">{error}</p>}
         <button className="primary" disabled={busy || !username.trim() || !password}><Shield size={18} />{busy ? t("解锁中…") : t("解锁并继续")}</button>
+        <p className="idle-lock-note">{t("离开超时已自动锁定")}</p>
       </form>
     </div>
   );
@@ -4419,7 +4419,6 @@ function App() {
   }
 
   if (locked) return <IdleLockGate
-    minutes={appSettings.idleLockMinutes}
     defaultUsername={me?.username || ""}
     onUnlocked={(result) => {
       setTokenState(result.token);

@@ -1216,14 +1216,12 @@ select.ap-inline-input {
 }
 
 .idle-lock-note {
-  background: var(--fn-warning-a);
-  border: 1px solid var(--fn-warning);
-  border-radius: var(--fn-radius);
-  color: var(--fn-text-2);
-  font-size: 13px;
-  line-height: 22px;
-  margin: 0;
-  padding: 12px;
+  color: var(--fn-text-3);
+  font-size: 12px;
+  line-height: 20px;
+  margin: 14px 0 0;
+  padding: 0;
+  text-align: center;
 }
 
 /* ========== 子页导航（胶囊条） ========== */
