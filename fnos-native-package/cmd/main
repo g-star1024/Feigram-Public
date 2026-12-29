@@ -27,8 +27,8 @@ export FEIGRAM_DOWNLOADER_URL="http://127.0.0.1:${DOWNLOADER_PORT}"
 export FEIGRAM_DOWNLOADER_LOG="$DOWNLOADER_LOG_FILE"
 export FEIGRAM_DOWNLOADER_SECRET_FILE="${DATA_HOME}/data/app-secret"
 export APP_EDITION="Feigram 2.0 fnOS Client Edition"
-export APP_VERSION="2.6.78"
-export APP_CHANGELOG="登录凭据混合模式：内置应用凭据零配置登录；修复扫码登录竞态"
+export APP_VERSION="2.6.79"
+export APP_CHANGELOG="管理后台五页化重构：全新 UI、离开后锁定、超级管理员保护与移动端适配。"
 export NODE_ENV="production"
 
 is_running() {
