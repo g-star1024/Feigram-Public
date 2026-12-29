@@ -743,7 +743,7 @@ function IdleLockGate({ minutes, defaultUsername, onUnlocked }) {
   );
 }
 
-function AccountLogin({ socket, onDone, legalNotice, compact }) {
+function AccountLogin({ socket, onDone, compact }) {
   const [open, setOpen] = useState(false);
   // R2.6.77：登录双模式——"code" 验证码（原有三步）| "qr" 扫码（对齐 Telegram Web 官方 QR 流程）
   const [mode, setMode] = useState("code");
@@ -952,7 +952,6 @@ function AccountLogin({ socket, onDone, legalNotice, compact }) {
       <div className="modal">
         <button className="close" onClick={closeDialog} title={t("关闭")}><X size={18} /></button>
         <h2>{t("登录 Telegram")}</h2>
-        {legalNotice ? <p className="legal-notice">{legalNotice}</p> : null}
         {/* R2.6.77：双模式切换（对齐 Telegram Web：验证码 / 扫码并列） */}
         <div className="login-mode-tabs" role="tablist" aria-label={t("登录方式")}>
           <button type="button" role="tab" aria-selected={mode === "code"} className={cx("login-tab", mode === "code" && "on")} onClick={() => switchMode("code")}>{t("验证码登录")}</button>
@@ -1048,7 +1047,6 @@ function AdminPage({ canAdmin, accounts, accountId, onSwitchAccount, onLogoutAcc
     publicBaseUrl: "",
     telegramApiId: "",
     telegramApiHash: "",
-    telegramLegalNotice: "",
     cacheBaseDir: "",
     imageCacheDir: "",
     videoCacheDir: "",
@@ -1072,7 +1070,6 @@ function AdminPage({ canAdmin, accounts, accountId, onSwitchAccount, onLogoutAcc
   });
   const [apiIdPlaceholder, setApiIdPlaceholder] = useState("");
   const [hashPlaceholder, setHashPlaceholder] = useState("");
-  const [legalNotice, setLegalNotice] = useState("");
   const [credSet, setCredSet] = useState(false);
 
   /* ---- 诊断与 Go 原生账号 ---- */
@@ -1092,7 +1089,6 @@ function AdminPage({ canAdmin, accounts, accountId, onSwitchAccount, onLogoutAcc
       publicBaseUrl: nextSettings.publicBaseUrl || "",
       telegramApiId: "",
       telegramApiHash: "",
-      telegramLegalNotice: nextSettings.telegramLegalNotice || "",
       cacheBaseDir: nextSettings.cacheBaseDir || "",
       imageCacheDir: nextSettings.imageCacheDir || "",
       videoCacheDir: nextSettings.videoCacheDir || "",
@@ -1119,13 +1115,10 @@ function AdminPage({ canAdmin, accounts, accountId, onSwitchAccount, onLogoutAcc
     setHashPlaceholder(nextSettings.telegramApiHashSet ? t("已保存，留空则不修改") : t("请输入 Telegram API Hash"));
   }
 
-  /* 首屏：公共设置（含法律提示，非管理员也可读）+ 管理员数据 */
+  /* 首屏：管理员数据（法律提示统一在「关于我们」页，来自 /api/about） */
   useEffect(() => {
     let alive = true;
     (async () => {
-      const pub = await api("/api/settings").catch(() => ({}));
-      if (!alive) return;
-      setLegalNotice(pub.telegramLegalNotice || "");
       if (!canAdmin) return;
       const nextUsers = await api("/api/admin/users").catch((err) => { if (alive) setError(err.message); return []; });
       if (!alive) return;
@@ -1573,7 +1566,7 @@ function AdminPage({ canAdmin, accounts, accountId, onSwitchAccount, onLogoutAcc
             <b className="ap-card-name">{t("Telegram 账号")}</b>
             <span className="ap-head-sub">{accounts.length}{t(" 个已登录")}</span>
             <span className="ap-card-acts">
-              <AccountLogin socket={socket} legalNotice={settings.telegramLegalNotice || legalNotice} onDone={() => onAccountsChanged?.()} compact />
+              <AccountLogin socket={socket} onDone={() => onAccountsChanged?.()} compact />
             </span>
           </div>
           <div className="ap-card-body">
@@ -1780,7 +1773,6 @@ function AdminPage({ canAdmin, accounts, accountId, onSwitchAccount, onLogoutAcc
                 </span>
               </div>
             </div>
-            {settings.telegramLegalNotice ? <p className="legal-notice">{settings.telegramLegalNotice}</p> : null}
           </section>
 
           {/* 下载引擎 */}
@@ -2155,7 +2147,7 @@ function AdminPage({ canAdmin, accounts, accountId, onSwitchAccount, onLogoutAcc
               <strong>{notice.title}</strong>
               <p>{notice.body}</p>
             </div>)}
-            {!about?.notices?.length && appSettings?.telegramLegalNotice && <div className="legal-notice"><p>{appSettings.telegramLegalNotice}</p></div>}
+            {!about?.notices?.length && <div className="legal-notice"><p>{t("提示内容加载中，请稍后刷新。")}</p></div>}
           </div>
           <div className="ap-card-foot">
             <div className="ap-hintline"><Info size={13} /><span>{t("这些提示同样出现在登录面板、设置中心与诊断页的对应位置；此处为汇总视图，便于统一查阅。")}</span></div>

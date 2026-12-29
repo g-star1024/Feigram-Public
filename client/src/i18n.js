@@ -116,6 +116,7 @@ const DICT = {
   "使用本应用前请完整阅读": "Please read in full before using this app",
   "隐私保护协议": "Privacy Policy",
   "数据仅保存在你的自托管环境": "Your data stays in your self-hosted environment",
+  "提示内容加载中，请稍后刷新。": "Notices are loading, please refresh later.",
   "接收新消息通知": "New message notifications",
   "通知显示消息预览": "Show message preview in notifications",
   "聊天中显示媒体预览": "Show media previews in chats",
