@@ -1505,15 +1505,15 @@ function AdminPage({ canAdmin, accounts, accountId, onSwitchAccount, onLogoutAcc
         <button role="tab" aria-selected={page === "privacy"} className={cx(page === "privacy" && "on")} onClick={() => setPage("privacy")}>
           <Shield size={16} />{t("隐私与安全")}
         </button>
-        <button role="tab" aria-selected={page === "about"} className={cx(page === "about" && "on")} onClick={() => setPage("about")}>
-          <FileText size={16} />{t("关于我们")}
-        </button>
         {canAdmin && <button role="tab" aria-selected={page === "server"} className={cx(page === "server" && "on")} onClick={() => setPage("server")}>
           <Server size={16} />{t("服务端设置")}
         </button>}
         {canAdmin && <button role="tab" aria-selected={page === "diag"} className={cx(page === "diag" && "on")} onClick={() => setPage("diag")}>
           <Gauge size={16} />{t("运行诊断")}
         </button>}
+        <button role="tab" aria-selected={page === "about"} className={cx(page === "about" && "on")} onClick={() => setPage("about")}>
+          <FileText size={16} />{t("关于我们")}
+        </button>
         <span className="spacer" />
         <span className="ap-subnav-hint"><ShieldCheck size={13} />{t("设置即时保存 · 敏感操作二次确认")}</span>
       </nav>
