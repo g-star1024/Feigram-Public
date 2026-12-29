@@ -3,7 +3,7 @@
 // 不修改任何共享内核代码；与 fnOS FPK / Docker 共用同一套 client/server/downloader。
 "use strict";
 
-const { app, BrowserWindow, Menu, dialog, shell } = require("electron");
+const { app, BrowserWindow, Menu, Tray, dialog, shell, ipcMain } = require("electron");
 const { autoUpdater } = require("electron-updater");
 const { spawn } = require("child_process");
 const fs = require("fs");
@@ -14,14 +14,60 @@ const APP_VERSION = app.getVersion();
 let mainWindow = null;
 let serverProc = null;
 let downloaderProc = null;
+let tray = null;
 let shuttingDown = false;
 let serverUrl = "";
+let closeToTray = true;          // 关窗最小化到托盘（托盘菜单可切换，持久化）
+let healthTimer = null;
+let lastUnread = -1;
 
 // 打包后外部资源位于 resources/feigram；源码运行时位于 platforms/desktop/.build/stage
 function bundleRoot() {
   return app.isPackaged
     ? path.join(process.resourcesPath, "feigram")
     : path.join(__dirname, ".build", "stage");
+}
+
+/* ---------- 偏好持久化（userData/feigram-desktop.json） ---------- */
+const prefsFile = () => path.join(app.getPath("userData"), "feigram-desktop.json");
+function loadPrefs() {
+  try {
+    const prefs = JSON.parse(fs.readFileSync(prefsFile(), "utf8"));
+    if (typeof prefs.closeToTray === "boolean") closeToTray = prefs.closeToTray;
+    return prefs;
+  } catch {
+    return {};
+  }
+}
+function savePrefs(patch) {
+  try {
+    fs.writeFileSync(prefsFile(), JSON.stringify({ ...loadPrefs(), ...patch }, null, 2));
+  } catch (err) {
+    console.warn("[feigram-desktop] savePrefs failed:", err.message);
+  }
+}
+
+/* ---------- 窗口状态记忆（userData/window-state.json） ---------- */
+const stateFile = () => path.join(app.getPath("userData"), "window-state.json");
+function loadWindowState() {
+  try {
+    const s = JSON.parse(fs.readFileSync(stateFile(), "utf8"));
+    if (s.width >= 960 && s.height >= 640) return s;
+  } catch {
+    // 首次运行
+  }
+  return null;
+}
+function saveWindowState(win) {
+  try {
+    const bounds = win.isMaximized() ? win.getNormalBounds() : win.getBounds();
+    fs.writeFileSync(stateFile(), JSON.stringify({
+      x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height,
+      maximized: win.isMaximized()
+    }, null, 2));
+  } catch {
+    // 保存失败不致命
+  }
 }
 
 function findFreePort(preferred) {
@@ -104,6 +150,25 @@ function startDownloader(env, root) {
   return bin;
 }
 
+/* ---------- 下载活动外显：Win 任务栏不确定进度条 / mac Dock 进度条 ----------
+   轮询 /api/health 的 sidecar.running（免鉴权公共端点），有任务在跑即外显。 */
+function startHealthPulse() {
+  clearInterval(healthTimer);
+  healthTimer = setInterval(async () => {
+    if (!mainWindow || shuttingDown) return;
+    try {
+      const res = await fetch(`${serverUrl}/api/health`, { signal: AbortSignal.timeout(2000) });
+      if (!res.ok) return;
+      const health = await res.json();
+      const running = Number(health?.sidecar?.running || 0);
+      if (running > 0) mainWindow.setProgressBar(2); // 2 = 不确定进度（mac Dock / Win 任务栏均支持）
+      else mainWindow.setProgressBar(0);
+    } catch {
+      mainWindow.setProgressBar(0);
+    }
+  }, 4000);
+}
+
 async function bootstrapRuntime() {
   const root = bundleRoot();
   const serverEntry = path.join(root, "server", "src", "index.js");
@@ -138,6 +203,76 @@ async function bootstrapRuntime() {
   const ready = await waitForServer(serverUrl);
   if (!ready) throw new Error(`本地网关未能在预期时间内就绪：${serverUrl}`);
   console.log(`[feigram-desktop] ready at ${serverUrl}, data=${dataDir}`);
+}
+
+/* ---------- 托盘（mac 菜单栏 / Win 通知区） ---------- */
+function trayIcon() {
+  // 打包后 tray*.png 与 main.js 同目录（asar 根）；dev 模式在 build/ 下
+  const name = process.platform === "darwin"
+    ? "tray-Template.png" // 模板图：黑色剪影 + alpha，系统按菜单栏明暗自动反色（@2x 自动取）
+    : "tray.png";
+  const packed = path.join(__dirname, name);
+  if (fs.existsSync(packed)) return packed;
+  return path.join(__dirname, "build", name);
+}
+
+function showMainWindow() {
+  if (!mainWindow) {
+    createWindow();
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+function createTray() {
+  try {
+    tray = new Tray(trayIcon());
+  } catch (err) {
+    console.warn("[feigram-desktop] tray init failed:", err.message);
+    return;
+  }
+  tray.setToolTip("Feigram");
+  tray.on("click", () => {
+    // mac 左键点击菜单栏图标默认弹菜单；Windows 无菜单时点击唤起窗口
+    if (process.platform !== "darwin") showMainWindow();
+  });
+  rebuildTrayMenu();
+}
+
+function rebuildTrayMenu() {
+  if (!tray) return;
+  const menu = Menu.buildFromTemplate([
+    { label: "显示 Feigram", click: showMainWindow },
+    { type: "separator" },
+    {
+      label: "关闭窗口时最小化到托盘",
+      type: "checkbox",
+      checked: closeToTray,
+      click: (item) => {
+        closeToTray = item.checked;
+        savePrefs({ closeToTray });
+      }
+    },
+    { type: "separator" },
+    {
+      label: "检查更新",
+      click: () => {
+        if (!app.isPackaged) {
+          dialog.showMessageBox({ type: "info", message: "开发模式不检查更新" });
+          return;
+        }
+        autoUpdater.autoDownload = false;
+        autoUpdater.checkForUpdatesAndNotify().catch((err) =>
+          dialog.showMessageBox({ type: "info", message: `暂无更新或检查失败：${err.message}` })
+        );
+      }
+    },
+    { type: "separator" },
+    { label: "退出 Feigram", click: () => app.quit() }
+  ]);
+  tray.setContextMenu(menu);
 }
 
 function buildMenu() {
@@ -180,6 +315,7 @@ function buildMenu() {
               dialog.showMessageBox({ type: "info", message: "开发模式不检查更新" });
               return;
             }
+            autoUpdater.autoDownload = false;
             autoUpdater.checkForUpdatesAndNotify();
           }
         },
@@ -191,12 +327,31 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
+/* ---------- 未读徽标 / 新消息提醒（渲染进程经 preload 桥上报） ---------- */
+function applyBadge(count) {
+  const n = Number(count) || 0;
+  if (n === lastUnread) return;
+  const grew = n > lastUnread;
+  lastUnread = n;
+  if (process.platform === "darwin") {
+    if (app.dock) app.dock.setBadge(n > 0 ? String(n) : "");
+  } else {
+    // Windows：无全局徽标 API；窗口不可见或有遮挡时闪任务栏
+    if (grew && mainWindow && !mainWindow.isFocused()) mainWindow.flashFrame(true);
+  }
+}
+
+ipcMain.on("badge", (_event, count) => applyBadge(count));
+
 function createWindow() {
+  const saved = loadWindowState();
   mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 860,
+    width: saved?.width || 1280,
+    height: saved?.height || 860,
     minWidth: 960,
     minHeight: 640,
+    ...(saved?.x !== undefined && saved?.y !== undefined ? { x: saved.x, y: saved.y } : {}),
+    ...(saved?.maximized ? { maximized: true } : {}),
     title: "Feigram",
     backgroundColor: "#0f1117",
     autoHideMenuBar: process.platform !== "darwin",
@@ -204,6 +359,7 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      preload: path.join(__dirname, "preload.js"),
       webSecurity: true
     }
   });
@@ -219,13 +375,32 @@ function createWindow() {
       if (/^https?:\/\//.test(url)) shell.openExternal(url);
     }
   });
-  mainWindow.on("closed", () => {
+  let stateSaveTimer = null;
+  const queueStateSave = () => {
+    clearTimeout(stateSaveTimer);
+    stateSaveTimer = setTimeout(() => { if (mainWindow) saveWindowState(mainWindow); }, 500);
+  };
+  mainWindow.on("move", queueStateSave);
+  mainWindow.on("resize", queueStateSave);
+  mainWindow.on("close", (event) => {
+    saveWindowState(mainWindow);
+    // 关窗最小化到托盘：仅隐藏窗口，后台下载与消息同步不受影响
+    if (closeToTray && !shuttingDown) {
+      event.preventDefault();
+      mainWindow.hide();
+      return;
+    }
     mainWindow = null;
+  });
+  mainWindow.on("focus", () => {
+    // Windows：聚焦后停止任务栏闪烁
+    if (process.platform !== "darwin") mainWindow.flashFrame(false);
   });
 }
 
 function stopChildren() {
   shuttingDown = true;
+  clearInterval(healthTimer);
   for (const child of [downloaderProc, serverProc]) {
     if (child && !child.killed) {
       try {
@@ -242,18 +417,21 @@ function stopChildren() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
-    if (mainWindow) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.focus();
-    }
-  });
+  loadPrefs();
+
+  app.on("second-instance", () => showMainWindow());
 
   app.whenReady().then(async () => {
     buildMenu();
+    // mac Dock 右键菜单（托盘在 whenReady 后创建）
+    if (process.platform === "darwin" && app.dock) {
+      app.dock.setMenu(Menu.buildFromTemplate([{ label: "显示 Feigram", click: showMainWindow }]));
+    }
     try {
       await bootstrapRuntime();
       createWindow();
+      createTray();
+      startHealthPulse();
       if (app.isPackaged) {
         autoUpdater.autoDownload = false;
         autoUpdater.checkForUpdatesAndNotify().catch((err) =>
@@ -266,13 +444,12 @@ if (!app.requestSingleInstanceLock()) {
       stopChildren();
       app.quit();
     }
-    app.on("activate", () => {
-      if (BrowserWindow.getAllWindows().length === 0 && serverUrl) createWindow();
-    });
+    app.on("activate", () => showMainWindow());
   });
 
   app.on("before-quit", stopChildren);
   app.on("window-all-closed", () => {
+    // 开启关窗最小化时窗口只是隐藏，不会走到这里；此处保持原语义
     if (process.platform !== "darwin") app.quit();
   });
 }

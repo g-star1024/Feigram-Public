@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 品牌色（与 Web 端令牌一致） -->
+    <color name="colorPrimary">#0F9E8D</color>
+    <color name="colorPrimaryDark">#085C53</color>
+    <color name="colorAccent">#1FC7B2</color>
+    <!-- 应用背景为深色（#0f1117），状态栏/导航栏同色以保证沉浸统一 -->
+    <color name="feigram_status_bar">#0f1117</color>
+    <color name="feigram_nav_bar">#0f1117</color>
+</resources>

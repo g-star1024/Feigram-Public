@@ -1,7 +1,7 @@
 {
   "name": "feigram-desktop",
   "productName": "Feigram",
-  "version": "2.6.78",
+  "version": "2.6.79",
   "description": "Feigram desktop client for macOS and Windows (unofficial Telegram client)",
   "private": true,
   "main": "main.js",

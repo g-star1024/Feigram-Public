@@ -2945,6 +2945,13 @@ function App() {
   const [accounts, setAccounts] = useState([]);
   const [accountId, setAccountId] = useState("");
   const [chats, setChats] = useState([]);
+  /* 未读外显：桌面端经 preload 桥设置 Dock/任务栏徽标；浏览器端写进标签页标题。
+     window.feigramDesktop 仅在 Electron 沙箱 preload 里存在，Web/FPK 下为 no-op。 */
+  const totalUnread = useMemo(() => chats.reduce((sum, chat) => sum + (chat.unreadCount || 0), 0), [chats]);
+  useEffect(() => {
+    document.title = totalUnread > 0 ? `(${totalUnread}) Feigram` : "Feigram";
+    window.feigramDesktop?.setBadge?.(totalUnread);
+  }, [totalUnread]);
   const [folders, setFolders] = useState([]);
   const [appSettings, setAppSettings] = useState({
     notificationEnabled: true,

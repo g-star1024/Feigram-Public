@@ -5,6 +5,11 @@ directories:
   output: dist
 files:
   - main.js
+  - preload.js
+  - tray.png
+  - tray@2x.png
+  - tray-Template.png
+  - tray-Template@2x.png
   - package.json
   - node_modules/**
 extraResources:
