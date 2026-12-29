@@ -1,6 +1,8 @@
 name: Build Feigram Desktop (macOS and Windows)
 
 # 与 FPK / Docker 工作流完全独立：不同触发器、不同产物、不同 secrets 作用域。
+# 注意：job 级 if 的上下文不含 matrix（Unrecognized named-value），
+# 因此 workflow_dispatch 的 target 过滤只能放在 step 级 if。
 on:
   workflow_dispatch:
     inputs:
@@ -30,20 +32,22 @@ jobs:
           - os: windows-latest
             target: win32-arm64
     runs-on: ${{ matrix.os }}
-    if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.target == '' || github.event.inputs.target == matrix.target }}
     steps:
       - uses: actions/checkout@v4
+        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == '' || github.event.inputs.target == matrix.target
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == '' || github.event.inputs.target == matrix.target
 
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
           go-version: "1.22.12"
           cache-dependency-path: downloader/go.sum
+        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == '' || github.event.inputs.target == matrix.target
 
       - name: Build desktop package
         shell: bash
@@ -51,6 +55,7 @@ jobs:
           BUILTIN_TELEGRAM_API_ID: ${{ secrets.FEIGRAM_BUILTIN_API_ID }}
           BUILTIN_TELEGRAM_API_HASH: ${{ secrets.FEIGRAM_BUILTIN_API_HASH }}
         run: bash platforms/desktop/build.sh "${{ matrix.target }}"
+        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == '' || github.event.inputs.target == matrix.target
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -61,6 +66,7 @@ jobs:
             platforms/desktop/dist/*.zip
             platforms/desktop/dist/*.exe
           if-no-files-found: error
+        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == '' || github.event.inputs.target == matrix.target
 
   release:
     needs: build
