@@ -14,10 +14,12 @@ extraResources:
       - "**/*"
 mac:
   category: public.app-category.social-networking
+  icon: build/icon.icns
   target:
     - dmg
     - zip
 win:
+  icon: build/icon.ico
   target: nsis
 nsis:
   oneClick: false
