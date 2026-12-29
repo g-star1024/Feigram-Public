@@ -17,7 +17,19 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: darwin-arm64
+          - os: macos-15-intel
+            target: darwin-amd64
+          - os: windows-latest
+            target: win32-amd64
+          - os: windows-latest
+            target: win32-arm64
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
@@ -37,12 +49,12 @@ jobs:
         env:
           BUILTIN_TELEGRAM_API_ID: ${{ secrets.FEIGRAM_BUILTIN_API_ID }}
           BUILTIN_TELEGRAM_API_HASH: ${{ secrets.FEIGRAM_BUILTIN_API_HASH }}
-        run: bash platforms/desktop/build.sh
+        run: bash platforms/desktop/build.sh "${{ matrix.target }}"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: feigram-desktop
+          name: feigram-desktop-${{ matrix.target }}
           path: |
             platforms/desktop/dist/*.dmg
             platforms/desktop/dist/*.zip
