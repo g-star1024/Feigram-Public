@@ -1,394 +1,516 @@
-/*
- * Feigram 管理员后台重设计（client-app-ui-design 规范落地）
- * 变量驱动：仅映射到 tokens.css 的 --fn-* 单真源，亮/暗、A/B 方案自动跟随；
- * 4px 栅格、单主按钮、语义色成对、卡片层级靠阴影与浅底、状态用色 + 文字双表达。
- */
-.admin-v2 {
-  --a-primary: var(--fn-primary);
-  --a-primary-h: var(--fn-primary-h);
-  --a-primary-a: var(--fn-primary-a);
-  --a-on-primary: var(--fn-on-primary);
-  --a-grad: linear-gradient(90deg, var(--fn-primary), var(--fn-primary-h));
-  --a-sh-btn: 0 4px 12px rgba(10, 117, 105, 0.22);
-  --a-t1: var(--fn-text);
-  --a-t2: var(--fn-text-2);
-  --a-t3: var(--fn-text-3);
-  --a-fill-1: var(--fn-surface-2);
-  --a-fill-2: var(--fn-surface-3);
-  --a-border: var(--fn-border);
-  --a-border-2: var(--fn-border-2);
-  --a-success: var(--fn-success);
-  --a-success-bg: var(--fn-success-a);
-  --a-warning: var(--fn-warning);
-  --a-warning-bg: var(--fn-warning-a);
-  --a-danger: var(--fn-danger);
-  --a-danger-bg: var(--fn-danger-a);
-  --a-purple: #722ED1;
-  --a-purple-bg: rgba(114, 46, 209, 0.10);
-  --a-r-tag: 4px;
-  --a-r-ctl: 8px;
-  --a-r-card: 12px;
-  --a-r-panel: 16px;
-  --a-shadow-card: var(--fn-shadow-sm);
-  color: var(--a-t1);
-  padding: 24px 24px 0;
-  width: min(920px, 94vw);
-}
+/* ============================================================
+   Feigram 管理后台 V1.1 · Telegram 原生设计语言
+   与「Feigram-UI重构预览-Telegram原生V3.0 / 管理后台重构预览-V1.1」同一套设计令牌。
+   令牌来源：tokens.css 的 --fn-*（明暗主题 × A/B 方案自动生效）。
+   范围：管理后台五页 —— 账号管理 / 外观 / 隐私与安全 / 服务端设置 / 运行诊断
+   ============================================================ */
 
-:root[data-theme="dark"] .admin-v2 {
-  --a-purple: #C99BFF;
-  --a-purple-bg: rgba(201, 155, 255, 0.16);
-  --a-sh-btn: 0 4px 12px rgba(45, 212, 191, 0.18);
-}
-
-.admin-v2 .admin-header {
+/* ========== 子页导航（胶囊条） ========== */
+.ap-subnav {
   align-items: center;
+  background: var(--fn-surface);
+  border: 1px solid var(--fn-border);
+  border-radius: var(--fn-radius-lg);
+  box-shadow: var(--fn-shadow-sm);
   display: flex;
-  justify-content: space-between;
-  margin-bottom: 16px;
-}
-
-.admin-v2 .admin-header-title {
-  align-items: center;
-  display: flex;
-  gap: 12px;
-}
-
-.admin-v2 .admin-header-icon {
-  align-items: center;
-  background: var(--a-primary-a);
-  border-radius: var(--a-r-card);
-  color: var(--a-primary);
-  display: flex;
-  height: 40px;
-  justify-content: center;
-  width: 40px;
-}
-
-.admin-v2 .admin-header h2 {
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 26px;
-  margin: 0;
-}
-
-.admin-v2 .admin-header p {
-  color: var(--a-t3);
-  font-size: 12px;
-  line-height: 20px;
-  margin: 0;
-}
-
-.admin-v2 .admin-tabs {
-  border-bottom: 1px solid var(--a-border);
-  gap: 8px;
-  margin: 0 -24px;
-  padding: 0 24px 12px;
-}
-
-.admin-v2 .admin-tabs button {
-  align-items: center;
-  background: var(--a-fill-1);
-  border-radius: var(--a-r-card);
-  color: var(--a-t2);
-  display: inline-flex;
-  font-size: 13px;
+  flex-wrap: wrap;
   gap: 6px;
-  min-height: 40px;
-  padding: 8px 16px;
+  padding: 6px;
+}
+
+.ap-subnav > button {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--fn-radius);
+  color: var(--fn-text-2);
+  cursor: pointer;
+  display: flex;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 7px;
+  padding: 8px 14px;
   transition: background var(--fn-dur) var(--fn-ease), color var(--fn-dur) var(--fn-ease);
 }
 
-.admin-v2 .admin-tabs button:hover {
-  background: var(--a-fill-2);
-  color: var(--a-t1);
+.ap-subnav > button svg {
+  height: 16px;
+  width: 16px;
 }
 
-.admin-v2 .admin-tabs button.active {
-  background: var(--a-primary-a);
-  color: var(--a-primary);
+.ap-subnav > button:hover {
+  background: var(--fn-surface-2);
+  color: var(--fn-text);
+}
+
+.ap-subnav > button.on {
+  background: var(--fn-primary-a);
+  color: var(--fn-primary);
+}
+
+.ap-subnav > button .n {
+  background: var(--fn-surface-2);
+  border-radius: var(--fn-radius-pill);
+  color: var(--fn-text-3);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+}
+
+.ap-subnav > button.on .n {
+  background: var(--fn-primary);
+  color: var(--fn-on-primary);
+}
+
+.ap-subnav .spacer {
+  flex: 1;
+}
+
+.ap-subnav-hint {
+  align-items: center;
+  color: var(--fn-text-3);
+  display: flex;
+  font-size: 11px;
+  gap: 5px;
+  padding-right: 8px;
+}
+
+.ap-subnav-hint svg {
+  color: var(--fn-success);
+  height: 13px;
+  width: 13px;
+}
+
+/* ========== 页面容器与卡片网格 ========== */
+.ap-root {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+.ap-grid {
+  align-items: start;
+  display: grid;
+  gap: 14px;
+  /* min() 保证窄屏（<320px 可用宽度）也不会横向溢出 */
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+}
+
+.ap-grid--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ap-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ap-card {
+  background: var(--fn-surface);
+  border: 1px solid var(--fn-border);
+  border-radius: var(--fn-radius-lg);
+  box-shadow: var(--fn-shadow-sm);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ap-card-head {
+  align-items: center;
+  border-bottom: 1px solid var(--fn-border);
+  display: flex;
+  gap: 10px;
+  padding: 14px 16px;
+}
+
+.ap-card-head > svg {
+  color: var(--fn-primary);
+  flex: none;
+  height: 17px;
+  width: 17px;
+}
+
+.ap-card-title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.ap-card-title b {
+  font-size: 14px;
   font-weight: 600;
+  line-height: 20px;
 }
 
-.admin-v2 .admin-body {
-  background: var(--fn-bg);
-  margin: 16px -24px 0;
-  padding: 16px 24px 24px;
+.ap-card-title small {
+  color: var(--fn-text-3);
+  font-size: 12px;
+  line-height: 18px;
 }
 
-.admin-v2 .admin-error {
+.ap-card-sub {
+  background: var(--fn-surface-2);
+  border-radius: var(--fn-radius-pill);
+  color: var(--fn-text-3);
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 10px;
+}
+
+.ap-card-body {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 16px;
+}
+
+.ap-card-foot {
+  border-top: 1px solid var(--fn-border);
+  padding: 10px 16px;
+}
+
+/* ========== 设置行 ========== */
+.ap-row {
+  align-items: center;
+  border-bottom: 1px solid var(--fn-border);
+  display: flex;
+  gap: 12px;
+  padding: 12px 0;
+}
+
+.ap-card-body .ap-row:last-child {
+  border-bottom: 0;
+}
+
+.ap-row-lab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ap-row-lab b {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.ap-row-lab small {
+  color: var(--fn-text-3);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.ap-row-ctl {
   align-items: center;
   display: flex;
-  gap: 8px;
-  margin: 0 0 12px;
-}
-
-.admin-v2 .admin-stack {
-  display: grid;
-  gap: 12px;
-}
-
-.admin-v2 .admin-card {
-  background: var(--fn-surface);
-  border: 1px solid var(--a-border);
-  border-radius: var(--a-r-card);
-  box-shadow: var(--a-shadow-card);
-  padding: 16px;
-}
-
-.admin-v2 .admin-card-head {
-  align-items: flex-start;
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 16px;
-}
-
-.admin-v2 .admin-card-title {
-  align-items: flex-start;
-  display: flex;
-  gap: 12px;
-}
-
-.admin-v2 .admin-card-title > svg {
-  background: var(--a-primary-a);
-  border-radius: var(--a-r-ctl);
-  color: var(--a-primary);
   flex: none;
-  margin-top: 2px;
-  padding: 6px;
-  width: 32px;
-  height: 32px;
+  gap: 8px;
 }
 
-.admin-v2 .admin-card-title h3 {
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 24px;
-  margin: 0;
+.ap-row--col {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 6px;
 }
 
-.admin-v2 .admin-card-title p {
-  color: var(--a-t3);
+.ap-row-note {
+  color: var(--fn-text-3);
   font-size: 12px;
   line-height: 20px;
-  margin: 2px 0 0;
 }
 
-.admin-v2 .admin-tag {
-  border-radius: var(--a-r-tag);
+/* ========== iOS 开关 ========== */
+.ap-switch {
+  background: var(--fn-surface-3);
+  border-radius: var(--fn-radius-pill);
+  cursor: pointer;
+  display: inline-block;
+  flex: none;
+  height: 26px;
+  position: relative;
+  transition: background var(--fn-dur) var(--fn-ease);
+  vertical-align: middle;
+  width: 44px;
+}
+
+.ap-switch::after {
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  content: "";
+  height: 22px;
+  left: 2px;
+  position: absolute;
+  top: 2px;
+  transition: transform var(--fn-dur) var(--fn-ease);
+  width: 22px;
+}
+
+.ap-switch.on {
+  background: var(--fn-primary);
+}
+
+.ap-switch.on::after {
+  transform: translateX(18px);
+}
+
+/* ========== 分段控件 ========== */
+.ap-seg {
+  background: var(--fn-surface-2);
+  border-radius: var(--fn-radius);
   display: inline-flex;
-  font-size: 12px;
-  line-height: 20px;
-  padding: 0 8px;
-  white-space: nowrap;
+  gap: 2px;
+  padding: 2px;
 }
 
-.admin-v2 .admin-tag.neutral { background: var(--a-fill-1); color: var(--a-t2); }
-.admin-v2 .admin-tag.success { background: var(--a-success-bg); color: var(--a-success); }
-.admin-v2 .admin-tag.warning { background: var(--a-warning-bg); color: var(--a-warning); }
-.admin-v2 .admin-tag.danger  { background: var(--a-danger-bg); color: var(--a-danger); }
-.admin-v2 .admin-tag.purple  { background: var(--a-purple-bg); color: var(--a-purple); }
+.ap-seg button {
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--fn-radius) - 2px);
+  color: var(--fn-text-2);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 12px;
+  transition: background var(--fn-dur) var(--fn-ease), color var(--fn-dur) var(--fn-ease);
+}
 
-.admin-v2 .admin-grid,
-.admin-v2 .admin-field-grid {
+.ap-seg button:hover {
+  color: var(--fn-text);
+}
+
+.ap-seg button.on {
+  background: var(--fn-surface);
+  box-shadow: var(--fn-shadow-sm);
+  color: var(--fn-primary);
+}
+
+/* ========== 提示行 ========== */
+.ap-hintline {
+  align-items: flex-start;
+  color: var(--fn-text-3);
+  display: flex;
+  font-size: 12px;
+  gap: 6px;
+  line-height: 20px;
+}
+
+.ap-hintline svg {
+  color: var(--fn-primary);
+  flex: none;
+  height: 13px;
+  margin-top: 3px;
+  width: 13px;
+}
+
+.ap-hint {
+  color: var(--fn-text-3);
+  font-size: 12px;
+  line-height: 20px;
+  margin: 8px 0 0;
+}
+
+.ap-success {
+  color: var(--fn-success);
+  font-size: 13px;
+}
+
+.ap-error {
+  align-items: center;
+  background: var(--fn-danger-a);
+  border-radius: var(--fn-radius);
+  color: var(--fn-danger);
+  display: flex;
+  font-size: 13px;
+  gap: 8px;
+  padding: 10px 14px;
+}
+
+/* ========== 按钮 ========== */
+.ap-btn {
+  align-items: center;
+  background: var(--fn-surface-2);
+  border: 1px solid transparent;
+  border-radius: var(--fn-radius);
+  color: var(--fn-text-2);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 6px;
+  justify-content: center;
+  min-height: 34px;
+  padding: 0 14px;
+  transition: background var(--fn-dur) var(--fn-ease), color var(--fn-dur) var(--fn-ease), border-color var(--fn-dur) var(--fn-ease);
+}
+
+.ap-btn svg {
+  height: 15px;
+  width: 15px;
+}
+
+.ap-btn:hover {
+  background: var(--fn-surface-3);
+  color: var(--fn-text);
+}
+
+.ap-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.ap-btn--primary {
+  background: var(--fn-primary);
+  color: var(--fn-on-primary);
+}
+
+.ap-btn--primary:hover {
+  background: var(--fn-primary-h);
+  color: var(--fn-on-primary);
+}
+
+.ap-btn--danger {
+  background: transparent;
+  color: var(--fn-danger);
+}
+
+.ap-btn--danger:hover {
+  background: var(--fn-danger-a);
+  color: var(--fn-danger);
+}
+
+.ap-btn--ghost {
+  background: transparent;
+}
+
+.ap-btn--notice {
+  background: var(--fn-warning-a);
+  color: var(--fn-warning);
+}
+
+.ap-btn--block {
+  width: 100%;
+}
+
+/* ========== 表单 ========== */
+.ap-fields {
   display: grid;
   gap: 12px;
-}
-
-.admin-v2 .admin-field-grid.two-col {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 14px 16px;
 }
 
-.admin-v2 .create-user-grid {
-  align-items: end;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.ap-fields.single {
+  grid-template-columns: 1fr;
 }
 
-.admin-v2 .create-user-btn {
-  min-width: 112px;
-}
-
-.admin-v2 label {
+.ap-fields label {
   display: flex;
   flex-direction: column;
   gap: 6px;
   min-width: 0;
 }
 
-.admin-v2 label > span {
-  color: var(--a-t2);
+.ap-fields label > span {
+  color: var(--fn-text-2);
   font-size: 12px;
-  font-weight: 500;
-  line-height: 20px;
+  font-weight: 600;
 }
 
-.admin-v2 input,
-.admin-v2 select,
-.admin-v2 textarea {
+.ap-fields input,
+.ap-fields select {
   background: var(--fn-surface);
-  border: 1px solid var(--a-border-2);
-  border-radius: var(--a-r-ctl);
-  color: var(--a-t1);
+  border: 1px solid var(--fn-border-2);
+  border-radius: var(--fn-radius);
+  color: var(--fn-text);
   font-size: 14px;
-  line-height: 22px;
-  min-height: 44px;
+  min-height: 40px;
   padding: 8px 12px;
+  transition: border-color var(--fn-dur) var(--fn-ease);
+  width: 100%;
 }
 
-.admin-v2 input::placeholder {
-  color: var(--a-t3);
+.ap-fields input::placeholder {
+  color: var(--fn-text-4);
 }
 
-.admin-v2 input:focus,
-.admin-v2 select:focus,
-.admin-v2 textarea:focus {
-  border-color: var(--a-primary);
-  box-shadow: 0 0 0 2px var(--a-primary-a);
+.ap-fields input:focus,
+.ap-fields select:focus {
+  border-color: var(--fn-primary);
   outline: none;
 }
 
-.admin-v2 .check-row {
-  align-items: center;
-  flex-direction: row;
-  gap: 8px;
-  min-height: 44px;
-}
-
-.admin-v2 .check-row input[type="checkbox"] {
-  height: 18px;
-  min-height: 18px;
-  width: 18px;
-}
-
-.admin-v2 .is-disabled-field {
+.ap-fields label.is-disabled {
   opacity: 0.5;
 }
 
-.admin-v2 .admin-primary,
-.admin-alert .btn-primary-solid {
+.ap-checkrow {
   align-items: center;
-  background: var(--a-grad);
-  border: 0;
-  border-radius: var(--a-r-card);
-  box-shadow: var(--a-sh-btn);
-  color: var(--a-on-primary);
-  cursor: pointer;
-  display: inline-flex;
-  font-size: 14px;
-  font-weight: 600;
-  gap: 8px;
-  justify-content: center;
-  line-height: 22px;
-  min-height: 44px;
-  padding: 0 24px;
-  transition: opacity var(--fn-dur) var(--fn-ease);
-}
-
-.admin-v2 .admin-primary:hover,
-.admin-alert .btn-primary-solid:hover {
-  opacity: 0.9;
-}
-
-.admin-v2 .admin-primary:disabled,
-.admin-alert .btn-primary-solid:disabled,
-.admin-alert .btn-danger-solid:disabled {
-  box-shadow: none;
-  cursor: not-allowed;
-  opacity: 0.4;
-}
-
-.admin-alert .btn-danger-solid {
-  align-items: center;
-  background: var(--a-danger);
-  border: 0;
-  border-radius: var(--a-r-card);
-  color: #FFFFFF;
-  cursor: pointer;
-  display: inline-flex;
-  font-size: 14px;
-  font-weight: 600;
-  gap: 8px;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0 24px;
-}
-
-.admin-v2 .icon-button {
-  align-items: center;
-  background: var(--a-fill-1);
-  border: 1px solid var(--a-border);
-  border-radius: var(--a-r-ctl);
-  color: var(--a-t2);
-  display: inline-flex;
-  font-size: 13px;
-  gap: 6px;
-  min-height: 36px;
-  padding: 6px 12px;
-  white-space: nowrap;
-}
-
-.admin-v2 .icon-button:hover {
-  background: var(--a-fill-2);
-  color: var(--a-t1);
-}
-
-.admin-v2 .icon-button.primary-button {
-  background: var(--a-primary-a);
-  border-color: var(--a-primary);
-  color: var(--a-primary);
-  font-weight: 600;
-}
-
-.admin-v2 .icon-button.danger-button {
-  background: var(--a-danger-bg);
-  border-color: transparent;
-  color: var(--a-danger);
-}
-
-.admin-v2 .icon-button.danger-button:hover {
-  background: var(--a-danger);
-  color: #FFFFFF;
-}
-
-.admin-v2 .admin-divider {
-  border-top: 1px solid var(--a-border);
-  margin: 16px 0 12px;
-}
-
-.admin-v2 .user-list,
-.admin-v2 .account-admin-list {
-  display: grid;
+  display: flex;
   gap: 8px;
 }
 
-.admin-v2 .admin-entity {
+/* 表单网格内的复选框行：覆盖 label 的纵向布局，保持横向内联 */
+.ap-fields label.ap-checkrow,
+.ap-config label.ap-checkrow {
+  flex-direction: row;
+}
+
+.ap-checkrow input[type="checkbox"] {
+  accent-color: var(--fn-primary);
+  height: 16px;
+  width: 16px;
+}
+
+.ap-form-footer {
   align-items: center;
-  background: var(--fn-surface);
-  border: 1px solid var(--a-border);
-  border-radius: var(--a-r-card);
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  padding: 2px 0 0;
+}
+
+.ap-form-footer .ap-success {
+  margin-right: auto;
+}
+
+/* ========== 实体行（Feigram 账户 / Telegram 账号） ========== */
+.ap-entity {
+  align-items: center;
+  border-bottom: 1px solid var(--fn-border);
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
   justify-content: space-between;
-  padding: 12px 16px;
+  padding: 12px 0;
 }
 
-.admin-v2 .admin-entity.is-disabled {
-  opacity: 0.72;
+.ap-entity:last-child {
+  border-bottom: 0;
 }
 
-.admin-v2 .admin-entity-main {
+.ap-entity.is-disabled .ap-entity-main {
+  opacity: 0.55;
+}
+
+.ap-entity-main {
   align-items: center;
   display: flex;
   gap: 12px;
   min-width: 0;
 }
 
-.admin-v2 .admin-avatar {
+.ap-avatar {
   align-items: center;
-  background: var(--a-primary-a);
-  border-radius: var(--a-r-card);
-  color: var(--a-primary);
+  background: var(--fn-primary-a);
+  border-radius: var(--fn-radius);
+  color: var(--fn-primary);
   display: flex;
   flex: none;
   font-size: 16px;
@@ -398,199 +520,205 @@
   width: 40px;
 }
 
-.admin-v2 .admin-entity-info {
+.ap-entity-info {
   display: grid;
   gap: 2px;
   min-width: 0;
 }
 
-.admin-v2 .admin-entity-name {
+.ap-entity-name {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.admin-v2 .admin-entity-name strong {
+.ap-entity-name strong {
   font-size: 14px;
   font-weight: 600;
   line-height: 22px;
 }
 
-.admin-v2 .admin-entity-info small,
-.admin-v2 .admin-subline {
-  color: var(--a-t3);
+.ap-entity-info small,
+.ap-subline {
+  color: var(--fn-text-3);
   font-size: 12px;
-  line-height: 20px;
+  line-height: 18px;
   word-break: break-all;
 }
 
-.admin-v2 .admin-entity-actions {
+.ap-entity-actions {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.admin-v2 .account-admin-head {
-  margin-left: auto;
-}
-
-.admin-v2 .legal-notice {
-  background: var(--a-warning-bg);
-  border: 1px solid var(--a-warning);
-  border-radius: var(--a-r-ctl);
-  color: var(--a-t2);
+.native-status {
+  color: var(--fn-text-3);
+  display: block;
   font-size: 12px;
-  line-height: 20px;
-  margin: 12px 0 0;
-  padding: 12px;
 }
 
-.admin-v2 .hint {
-  color: var(--a-t3);
-  font-size: 12px;
-  line-height: 20px;
-  margin: 8px 0 0;
+.native-status.ready {
+  color: var(--fn-success);
 }
 
-.admin-v2 .success {
-  color: var(--a-success);
-  font-size: 13px;
+.native-status--warn {
+  color: var(--fn-warning);
 }
 
-.admin-v2 .proxy-status {
-  align-items: center;
-  background: var(--a-success-bg);
-  border-radius: var(--a-r-ctl);
-  color: var(--a-success);
-  display: flex;
-  flex-wrap: wrap;
-  font-size: 12px;
-  gap: 8px;
-  margin: 12px 0 0;
-  padding: 8px 12px;
+/* ========== 徽章 ========== */
+.ap-tag {
+  border-radius: var(--fn-radius-pill);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  padding: 1px 9px;
+  white-space: nowrap;
 }
 
-.admin-v2 .proxy-status.is-error {
-  background: var(--a-danger-bg);
-  color: var(--a-danger);
-}
+.ap-tag.neutral { background: var(--fn-surface-2); color: var(--fn-text-2); }
+.ap-tag.success { background: var(--fn-success-a); color: var(--fn-success); }
+.ap-tag.warning { background: var(--fn-warning-a); color: var(--fn-warning); }
+.ap-tag.danger  { background: var(--fn-danger-a); color: var(--fn-danger); }
+.ap-tag.purple  { background: var(--fn-primary-a); color: var(--fn-primary); }
 
-.admin-v2 .admin-form-footer {
-  align-items: center;
-  display: flex;
-  gap: 12px;
-  justify-content: flex-end;
-  padding: 4px 0 0;
-}
-
-.admin-v2 .admin-form-footer .success {
-  margin-right: auto;
-}
-
-/* —— 运行诊断 —— */
-.admin-v2 .diagnostics-actions {
+/* ========== 诊断 ========== */
+.ap-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  padding: 14px 16px;
 }
 
-.admin-v2 .diagnostics-grid {
+.ap-kpis {
   display: grid;
-  gap: 8px;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.admin-v2 .diagnostics-grid.compact {
+  gap: 10px;
   grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  padding: 14px 16px;
 }
 
-.admin-v2 .diag-kpi {
-  background: var(--a-fill-1);
-  border: 1px solid var(--a-border);
-  border-radius: var(--a-r-ctl);
+.ap-kpi {
+  background: var(--fn-surface-2);
+  border: 1px solid var(--fn-border);
+  border-radius: var(--fn-radius);
   display: grid;
   gap: 4px;
-  padding: 12px 16px;
+  padding: 12px 14px;
 }
 
-.admin-v2 .diag-kpi span {
-  color: var(--a-t3);
+.ap-kpi span {
+  color: var(--fn-text-3);
   font-size: 12px;
-  line-height: 20px;
+  line-height: 18px;
 }
 
-.admin-v2 .diag-kpi strong {
-  color: var(--a-t1);
-  font-size: 18px;
+.ap-kpi strong {
+  font-size: 17px;
   font-weight: 600;
-  line-height: 26px;
+  line-height: 24px;
   word-break: break-word;
 }
 
-.admin-v2 .diag-path-list {
+.ap-path-list {
   display: grid;
   gap: 8px;
+  padding: 14px 16px;
 }
 
-.admin-v2 .diag-path {
+.ap-path {
   align-items: baseline;
   display: grid;
   gap: 12px;
-  grid-template-columns: 84px minmax(0, 1fr);
+  grid-template-columns: 92px minmax(0, 1fr);
 }
 
-.admin-v2 .diag-path span {
-  color: var(--a-t3);
+.ap-path span {
+  color: var(--fn-text-3);
   font-size: 12px;
 }
 
-.admin-v2 .diag-path code {
-  color: var(--a-t1);
+.ap-path code {
   font-family: var(--font-mono);
   font-size: 13px;
   word-break: break-all;
 }
 
-.admin-v2 .diagnostics-paths {
-  background: var(--a-fill-1);
-  border-radius: var(--a-r-ctl);
-  margin-top: 12px;
+.ap-logpaths {
+  background: var(--fn-surface-2);
+  border-radius: var(--fn-radius);
+  margin: 0 16px 14px;
   padding: 10px 12px;
 }
 
-.admin-v2 .diagnostics-paths p {
+.ap-logpaths p {
   font-size: 12px;
   line-height: 20px;
   margin: 2px 0;
 }
 
-.admin-v2 .diagnostics-paths strong {
-  color: var(--a-t3);
+.ap-logpaths strong {
+  color: var(--fn-text-3);
   display: inline-block;
   font-weight: 500;
   margin-right: 8px;
   min-width: 84px;
 }
 
-.admin-v2 .downloader-config-controls {
+.ap-config {
   align-items: end;
   display: grid;
   gap: 12px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-top: 16px;
+  padding: 14px 16px 4px;
 }
 
-.admin-v2 .native-account-list {
+.ap-config label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ap-config label > span {
+  color: var(--fn-text-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ap-config input[type="checkbox"] {
+  accent-color: var(--fn-primary);
+  height: 16px;
+  width: 16px;
+}
+
+.ap-config .ap-checkrow span {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ap-config select {
+  background: var(--fn-surface);
+  border: 1px solid var(--fn-border-2);
+  border-radius: var(--fn-radius);
+  color: var(--fn-text);
+  font-size: 13px;
+  min-height: 38px;
+  padding: 6px 10px;
+}
+
+/* Go 原生账号行 */
+.native-account-list {
   display: grid;
   gap: 8px;
+  padding: 14px 16px;
 }
 
-.admin-v2 .native-account-row {
+.native-account-row {
   align-items: center;
-  background: var(--a-fill-1);
-  border-radius: var(--a-r-ctl);
+  background: var(--fn-surface-2);
+  border-radius: var(--fn-radius);
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
@@ -598,24 +726,107 @@
   padding: 10px 12px;
 }
 
-.admin-v2 .native-account-row strong {
+.native-account-row strong {
   font-size: 14px;
 }
 
-.admin-v2 .native-account-row p,
-.admin-v2 .native-account-row small {
-  color: var(--a-t3);
+.native-account-row p,
+.native-account-row small {
+  color: var(--fn-text-3);
   font-size: 12px;
   margin: 2px 0 0;
 }
 
-.admin-v2 .status-ok { color: var(--a-success); font-size: 12px; font-weight: 600; }
-.admin-v2 .status-bad { color: var(--a-danger); font-size: 12px; font-weight: 600; }
+.status-ok { color: var(--fn-success); font-size: 12px; font-weight: 600; }
+.status-bad { color: var(--fn-danger); font-size: 12px; font-weight: 600; }
 
-/* —— 弹窗契约：mask 60 / sheet 61，危险动作居中 alert —— */
+/* 更新卡片 */
+.update-card {
+  background: var(--fn-primary-a);
+  border: 1px solid var(--fn-primary);
+  border-radius: var(--fn-radius-lg);
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+}
+
+.update-card strong {
+  font-size: 14px;
+}
+
+.update-card span,
+.update-card small {
+  color: var(--fn-text-2);
+  font-size: 12px;
+}
+
+.update-card a {
+  color: var(--fn-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* 代理生效状态 */
+.proxy-status {
+  align-items: center;
+  background: var(--fn-success-a);
+  border-radius: var(--fn-radius);
+  color: var(--fn-success);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 12px;
+  gap: 8px;
+  margin: 12px 16px 14px;
+  padding: 8px 12px;
+}
+
+.proxy-status.is-error {
+  background: var(--fn-danger-a);
+  color: var(--fn-danger);
+}
+
+.proxy-address {
+  font-family: var(--font-mono);
+}
+
+.proxy-error {
+  width: 100%;
+}
+
+.legal-notice {
+  background: var(--fn-warning-a);
+  border-radius: var(--fn-radius);
+  color: var(--fn-text-2);
+  font-size: 12px;
+  line-height: 20px;
+  margin: 0 16px 14px;
+  padding: 12px;
+}
+
+/* 权限申请块 */
+.ap-perm {
+  border-top: 1px solid var(--fn-border);
+  display: grid;
+  gap: 6px;
+  padding: 12px 16px;
+}
+
+.ap-perm small {
+  color: var(--fn-text-3);
+  font-size: 12px;
+}
+
+/* 分隔线 */
+.ap-divider {
+  border-top: 1px solid var(--fn-border);
+  margin: 4px 16px;
+}
+
+/* ========== 确认/输入弹窗（保持弹窗契约：mask 1200） ========== */
 .admin-alert-mask {
   align-items: center;
-  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(4px);
+  background: var(--fn-scrim);
   display: flex;
   inset: 0;
   justify-content: center;
@@ -626,21 +837,21 @@
 
 .admin-alert {
   background: var(--fn-surface);
-  border: 1px solid var(--a-border);
-  border-radius: var(--a-r-panel);
+  border: 1px solid var(--fn-border);
+  border-radius: var(--fn-radius-lg);
   box-shadow: var(--fn-shadow-lg);
-  color: var(--a-t1);
+  color: var(--fn-text);
   display: grid;
-  gap: 16px;
+  gap: 14px;
   padding: 24px;
   width: min(420px, 100%);
 }
 
 .admin-alert-icon {
   align-items: center;
-  background: var(--a-primary-a);
-  border-radius: var(--a-r-card);
-  color: var(--a-primary);
+  background: var(--fn-primary-a);
+  border-radius: var(--fn-radius);
+  color: var(--fn-primary);
   display: flex;
   height: 40px;
   justify-content: center;
@@ -648,8 +859,8 @@
 }
 
 .admin-alert-icon.danger {
-  background: var(--a-danger-bg);
-  color: var(--a-danger);
+  background: var(--fn-danger-a);
+  color: var(--fn-danger);
 }
 
 .admin-alert h3 {
@@ -660,24 +871,31 @@
 }
 
 .admin-alert p {
-  color: var(--a-t2);
+  color: var(--fn-text-2);
   font-size: 13px;
   line-height: 22px;
   margin: 0;
 }
 
+.admin-alert label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .admin-alert label > span {
-  color: var(--a-t2);
+  color: var(--fn-text-2);
   font-size: 12px;
+  font-weight: 600;
 }
 
 .admin-alert input {
   background: var(--fn-surface);
-  border: 1px solid var(--a-border-2);
-  border-radius: var(--a-r-ctl);
-  color: var(--a-t1);
+  border: 1px solid var(--fn-border-2);
+  border-radius: var(--fn-radius);
+  color: var(--fn-text);
   font-size: 14px;
-  min-height: 44px;
+  min-height: 40px;
   padding: 8px 12px;
 }
 
@@ -687,16 +905,90 @@
   justify-content: flex-end;
 }
 
-.admin-alert-ft .icon-button {
-  background: var(--a-fill-1);
-  border: 1px solid var(--a-border);
-  border-radius: var(--a-r-ctl);
-  color: var(--a-t2);
-  min-height: 44px;
-  padding: 0 16px;
+.btn-primary-solid {
+  align-items: center;
+  background: var(--fn-primary);
+  border: 0;
+  border-radius: var(--fn-radius);
+  color: var(--fn-on-primary);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 18px;
 }
 
-/* —— 离开后锁定门 —— */
+.btn-primary-solid:hover {
+  background: var(--fn-primary-h);
+}
+
+.btn-primary-solid:disabled,
+.btn-danger-solid:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.btn-danger-solid {
+  align-items: center;
+  background: var(--fn-danger);
+  border: 0;
+  border-radius: var(--fn-radius);
+  color: var(--fn-on-danger);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 18px;
+}
+
+.btn-danger-solid:hover {
+  filter: brightness(0.94);
+}
+
+.icon-button {
+  align-items: center;
+  background: var(--fn-surface-2);
+  border: 1px solid transparent;
+  border-radius: var(--fn-radius);
+  color: var(--fn-text-2);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 600;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+}
+
+.icon-button svg {
+  height: 14px;
+  width: 14px;
+}
+
+.icon-button:hover {
+  background: var(--fn-surface-3);
+  color: var(--fn-text);
+}
+
+.icon-button.primary-button {
+  background: var(--fn-primary-a);
+  color: var(--fn-primary);
+}
+
+.icon-button.danger-button {
+  color: var(--fn-danger);
+}
+
+.icon-button.danger-button:hover {
+  background: var(--fn-danger-a);
+  color: var(--fn-danger);
+}
+
+/* ========== 离开后锁定门 ========== */
 .idle-lock-gate {
   align-items: center;
   background: var(--fn-bg);
@@ -710,7 +1002,7 @@
 
 .idle-lock-panel {
   border: 1px solid var(--fn-border);
-  border-radius: var(--a-r-panel);
+  border-radius: var(--fn-radius-lg);
   box-shadow: var(--fn-shadow-lg);
   width: min(400px, 100%);
 }
@@ -718,7 +1010,7 @@
 .idle-lock-note {
   background: var(--fn-warning-a);
   border: 1px solid var(--fn-warning);
-  border-radius: var(--a-r-ctl);
+  border-radius: var(--fn-radius);
   color: var(--fn-text-2);
   font-size: 13px;
   line-height: 22px;
@@ -726,20 +1018,109 @@
   padding: 12px;
 }
 
-@media (max-width: 720px) {
-  .admin-v2 .admin-field-grid.two-col,
-  .admin-v2 .create-user-grid,
-  .admin-v2 .downloader-config-controls {
+/* ========== 响应式 ========== */
+@media (max-width: 860px) {
+  .ap-grid--two {
     grid-template-columns: 1fr;
   }
-  .admin-v2 .diagnostics-grid {
+}
+
+@media (max-width: 720px) {
+  .ap-fields,
+  .ap-config {
+    grid-template-columns: 1fr;
+  }
+  .ap-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .admin-v2 .admin-entity {
+  .ap-entity {
     align-items: flex-start;
     flex-direction: column;
   }
-  .admin-v2 .admin-entity-actions {
+  .ap-entity-actions {
     width: 100%;
+  }
+  .ap-path {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+  .ap-form-footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .ap-form-footer .ap-success {
+    margin: 0;
+    text-align: center;
+  }
+  .ap-form-footer .ap-btn {
+    width: 100%;
+  }
+  .ap-actions .ap-btn {
+    flex: 1 1 40%;
+  }
+}
+
+/* 手机竖屏（≤560px）：子页导航横向滑动、页头堆叠、卡片内边距收紧 */
+@media (max-width: 560px) {
+  .ap-subnav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ap-subnav::-webkit-scrollbar {
+    display: none;
+  }
+  .ap-subnav > button {
+    flex: none;
+    white-space: nowrap;
+  }
+  .ap-subnav .spacer,
+  .ap-subnav-hint {
+    display: none;
+  }
+  .ap-root .dl-head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .ap-root .dl-head-actions {
+    width: 100%;
+  }
+  .ap-root .dl-head-actions .ap-btn {
+    width: 100%;
+  }
+  .ap-card-head {
+    flex-wrap: wrap;
+    padding: 12px 14px;
+  }
+  .ap-card-sub {
+    margin-left: auto;
+  }
+  .ap-fields,
+  .ap-config,
+  .ap-actions,
+  .ap-kpis,
+  .ap-path-list,
+  .native-account-list {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .ap-card-body {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .ap-card-foot {
+    padding: 10px 14px;
+  }
+  .ap-row-ctl {
+    max-width: 60%;
+  }
+  .ap-logpaths {
+    margin-left: 14px;
+    margin-right: 14px;
+  }
+  .legal-notice {
+    margin-left: 14px;
+    margin-right: 14px;
   }
 }

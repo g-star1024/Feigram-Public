@@ -1006,137 +1006,27 @@ function proxySourceLabel(source) {
   return t("未启用（直连）");
 }
 
-/* V3.0：设置中心页面化——1:1 对齐设计稿管理视图（账号管理 / 外观 / 隐私与安全 / 运行诊断 四卡）。
-   服务端配置等高级能力保留在原 AdminPanel 弹层，公告入口在工具区铃铛；dock 管理按钮进本页面。 */
-function AdminPage({ canAdmin, accounts, accountId, onSwitchAccount, onLogoutAccount, theme, onToggleTheme, scheme, onSchemeChange, appSettings, onUpdateSetting, onOpenAdvanced, onOpenAnnouncements, unreadAnnouncement, notificationPermission, onRequestNotificationPermission }) {
-  const [diagnostics, setDiagnostics] = useState(null);
-  const [downloaderState, setDownloaderState] = useState(null);
-  const [diagBusy, setDiagBusy] = useState(false);
+/* ============================================================
+   管理后台 V1.1（页面化）：与「Feigram-管理后台重构预览-V1.1.html」同一设计。
+   五个子页：账号管理 / 外观 / 隐私与安全 / 服务端设置 / 运行诊断。
+   原 AdminPanel 弹层的全部能力（Feigram 账户 CRUD、服务端设置表单、
+   完整诊断与日志、Go 原生账号管理）平移进本组件，接口调用保持不变。
+   ============================================================ */
+function AdminPage({ canAdmin, accounts, accountId, onSwitchAccount, onLogoutAccount, onAccountsChanged, onSettingsChanged, socket, theme, onToggleTheme, scheme, onSchemeChange, appSettings, onUpdateSetting, onOpenAnnouncements, unreadAnnouncement, notificationPermission, onRequestNotificationPermission }) {
+  const [page, setPage] = useState("accounts");
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState("");
 
-  async function loadDiag() {
-    setDiagBusy(true);
-    setDiagnostics(await api("/api/admin/diagnostics").catch(() => null));
-    setDownloaderState(await api("/api/admin/downloader").catch(() => null));
-    setDiagBusy(false);
-  }
-
-  useEffect(() => { loadDiag(); }, []);
-
-  const diagDownloaderOk = Boolean(downloaderState?.ok || diagnostics?.downloader?.ok);
-  const diagEngine = diagDownloaderOk
-    ? t("运行中{p0}", { p0: downloaderState?.version ? ` v${downloaderState.version}` : "" })
-    : downloaderState?.error || t("未连接");
-  const diagCache = diagnostics?.cache?.bytes ? formatBytes(diagnostics.cache.bytes) : "—";
-  const diagTasks = diagnostics ? t("{p0} 手动 / {p1} 缓存", { p0: diagnostics.cache?.downloadTasks || 0, p1: diagnostics.cache?.silentCacheTasks || 0 }) : "—";
-
-  const Toggle = ({ on, onChange, label }) => (
-    <span
-      className={cx("acard-switch", on && "on")}
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      tabIndex={0}
-      onClick={onChange}
-      onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onChange(); } }}
-    />
-  );
-  const Seg = ({ value, options, onChange, label }) => (
-    <span className="fn-tabs-inline" role="radiogroup" aria-label={label}>
-      {options.map((option) => (
-        <button key={option.value} type="button" className={cx(value === option.value && "on")} onClick={() => onChange(option.value)}>{option.label}</button>
-      ))}
-    </span>
-  );
-
-  return (
-    <div className="admin-view">
-      <header className="dl-head">
-        <div className="dl-head-t">
-          <h2>{t("管理后台")}</h2>
-          <p>{t("账号、外观、隐私与运行诊断")}</p>
-        </div>
-        <div className="dl-head-actions">
-          <button type="button" className={cx("dl-ghost-btn", unreadAnnouncement && "dl-ghost-btn--notice")} onClick={onOpenAnnouncements} title={t("通知与公告")}><Bell size={14} />{t("公告")}{unreadAnnouncement ? t(" · 有新公告") : ""}</button>
-          <button type="button" className="dl-ghost-btn" onClick={onOpenAdvanced} title={t("服务端与高级设置")}><Settings size={14} />{t("高级设置")}</button>
-        </div>
-      </header>
-      <div className="admin-grid-v3">
-        <section className="acard">
-          <h3><Users size={17} />{t("账号管理")}</h3>
-          {accounts.map((account) => (
-            <div className="acc-row" key={account.id}>
-              <Avatar accountId={account.id} label={account.displayName || account.label} size={36} />
-              <div className="c">
-                <b>{account.displayName || account.label}</b>
-                <small>{account.username ? `@${account.username}` : account.phoneNumber || t("Telegram 账号")}</small>
-              </div>
-              {account.id === accountId
-                ? <span className="acard-badge">{t("当前")}</span>
-                : <button type="button" className="acard-btn" onClick={() => onSwitchAccount(account.id)}>{t("切换")}</button>}
-              <button type="button" className="acard-btn acard-btn--danger" onClick={() => onLogoutAccount(account.id)} title={t("退出该账号")}><LogOut size={14} /></button>
-            </div>
-          ))}
-          {!accounts.length && <p className="acard-empty">{t("暂无 Telegram 账号")}</p>}
-          <button type="button" className="acard-btn acard-btn--block" onClick={onOpenAdvanced}><Plus size={15} />{t("添加 Telegram 账号")}</button>
-        </section>
-        <section className="acard">
-          <h3><Palette size={17} />{t("外观")}</h3>
-          <label>{t("界面语言")}<Seg
-            value={getLang()}
-            onChange={(value) => setLang(value)}
-            label={t("切换界面语言")}
-            options={[{ value: "zh", label: "中文" }, { value: "en", label: "English" }]}
-          /></label>
-          <label>{t("深色主题")}<Toggle on={theme === "dark"} onChange={onToggleTheme} label={t("切换深色主题")} /></label>
-          <label>{t("强调色方案")}<Seg
-            value={scheme}
-            onChange={onSchemeChange}
-            label={t("切换视觉方案")}
-            options={[{ value: "A", label: t("A 蓝") }, { value: "B", label: t("B 青绿") }]}
-          /></label>
-          <label>{t("显示媒体预览")}<Toggle on={appSettings.privacyMediaPreview} onChange={() => onUpdateSetting({ privacyMediaPreview: !appSettings.privacyMediaPreview })} label={t("显示媒体预览")} /></label>
-          <label>{t("视频在线播放")}<Seg
-            value={appSettings.playerMode}
-            onChange={(value) => onUpdateSetting({ playerMode: value })}
-            label={t("视频在线播放模式")}
-            options={[{ value: "browser", label: t("浏览器") }, { value: "local", label: t("本地") }]}
-          /></label>
-        </section>
-        <section className="acard">
-          <h3><Shield size={17} />{t("隐私与安全")}</h3>
-          <label>{t("接收新消息通知")}<Toggle on={appSettings.notificationEnabled} onChange={() => onUpdateSetting({ notificationEnabled: !appSettings.notificationEnabled })} label={t("接收新消息通知")} /></label>
-          <label>{t("通知显示消息预览")}<Toggle on={appSettings.notificationPreview} onChange={() => onUpdateSetting({ notificationPreview: !appSettings.notificationPreview })} label={t("通知显示消息预览")} /></label>
-          <label>{t("聊天中显示媒体预览")}<Toggle on={appSettings.privacyMediaPreview} onChange={() => onUpdateSetting({ privacyMediaPreview: !appSettings.privacyMediaPreview })} label={t("聊天中显示媒体预览")} /></label>
-          <label>{t("群聊显示发言人")}<Toggle on={appSettings.messageShowSender} onChange={() => onUpdateSetting({ messageShowSender: !appSettings.messageShowSender })} label={t("群聊消息显示发言人")} /></label>
-          <label>{t("同步聊天文件夹")}<Toggle on={appSettings.foldersEnabled} onChange={() => onUpdateSetting({ foldersEnabled: !appSettings.foldersEnabled })} label={t("同步 Telegram 聊天文件夹")} /></label>
-          <label>{t("显示归档会话")}<Toggle on={appSettings.foldersShowArchived} onChange={() => onUpdateSetting({ foldersShowArchived: !appSettings.foldersShowArchived })} label={t("会话列表显示归档会话")} /></label>
-          <label>{t("自动选中首个会话")}<Toggle on={appSettings.foldersAutoSelectFirst} onChange={() => onUpdateSetting({ foldersAutoSelectFirst: !appSettings.foldersAutoSelectFirst })} label={t("打开账号后自动选择第一个会话")} /></label>
-          <label>{t("关闭窗口前确认提示")}<Toggle on={appSettings.windowCloseConfirm} onChange={() => onUpdateSetting({ windowCloseConfirm: !appSettings.windowCloseConfirm })} label={t("关闭窗口前显示确认提示")} /></label>
-          <small className="setting-hint">{t("fnOS 桌面应用为网页窗口，系统未提供「最小化到托盘」接口；开启后在 fnOS 宿主内点击窗口关闭按钮会先弹出确认，防止误关。后台下载与消息同步始终不受窗口关闭影响。")}</small>
-          {notificationPermission === "default" && <div className="acard-perm">
-            <button type="button" className="acard-btn acard-btn--block" onClick={onRequestNotificationPermission}><Bell size={15} />{t("申请桌面通知权限")}</button>
-            <small>{t("开启后，收到新消息时会弹系统通知。")}</small>
-          </div>}
-          {notificationPermission === "denied" && <p className="acard-empty">{t("桌面通知权限已被浏览器拒绝；请在浏览器站点设置中允许「通知」后刷新页面。")}</p>}
-        </section>
-        <section className="acard">
-          <h3><Gauge size={17} />{t("运行诊断")}</h3>
-          {canAdmin ? <>
-            <label>{t("Go 下载服务")}<span className={diagDownloaderOk ? "acard-ok" : "acard-bad"}>{diagEngine}</span></label>
-            <label>{t("缓存占用")}<span>{diagCache}</span></label>
-            <label>{t("下载任务")}<span>{diagTasks}</span></label>
-            <label>{t("运行时间")}<span>{diagnostics ? t("{p0} 分钟", { p0: Math.floor((diagnostics.app?.uptime || 0) / 60) }) : "—"}</span></label>
-            <button type="button" className="acard-btn acard-btn--block" onClick={loadDiag} disabled={diagBusy}><RefreshCw size={15} />{diagBusy ? t("检测中…") : t("重新检测")}</button>
-          </> : <p className="acard-empty">{t("运行诊断需要管理员权限")}</p>}
-        </section>
-      </div>
-    </div>
-  );
-}
-
-function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountLogout, onAccountsChanged, onSettingsChanged, open, onClose, initialTab = "accounts", socket }) {
-  const [tab, setTab] = useState(initialTab);
+  /* ---- Feigram 账户 ---- */
   const [users, setUsers] = useState([]);
+  const [newUser, setNewUser] = useState({ username: "", password: "", displayName: "", role: "user" });
+  const [userBusy, setUserBusy] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [passwordTarget, setPasswordTarget] = useState(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
+  /* ---- 服务端设置 ---- */
   const [settings, setSettings] = useState({
     publicBaseUrl: "",
     telegramApiId: "",
@@ -1165,6 +1055,9 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
   });
   const [apiIdPlaceholder, setApiIdPlaceholder] = useState("");
   const [hashPlaceholder, setHashPlaceholder] = useState("");
+  const [legalNotice, setLegalNotice] = useState("");
+
+  /* ---- 诊断与 Go 原生账号 ---- */
   const [diagnostics, setDiagnostics] = useState(null);
   const [downloaderState, setDownloaderState] = useState(null);
   const [nativeAccounts, setNativeAccounts] = useState([]);
@@ -1172,38 +1065,26 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
   const [cacheSpeedTest, setCacheSpeedTest] = useState(null);
   const [cacheSpeedTesting, setCacheSpeedTesting] = useState(false);
   const [updateInfo, setUpdateInfo] = useState(null);
-  const [newUser, setNewUser] = useState({ username: "", password: "", displayName: "", role: "user" });
-  const [error, setError] = useState("");
-  const [saved, setSaved] = useState("");
   const [clearingLog, setClearingLog] = useState(null);
-  const [deleteTarget, setDeleteTarget] = useState(null);
-  const [passwordTarget, setPasswordTarget] = useState(null);
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [userBusy, setUserBusy] = useState(false);
 
+  /* 首屏：公共设置（含法律提示，非管理员也可读）+ 管理员数据 */
   useEffect(() => {
-    if (!open) return;
-    const aliases = {
-      users: "accounts",
-      settings: "server",
-      cache: "server",
-      player: "server",
-    };
-    setTab(aliases[initialTab] || initialTab);
-    refresh();
-  }, [open, initialTab]);
-
-  async function refresh() {
-    setError("");
-    if (canAdmin) {
-      setUsers(await api("/api/admin/users").catch((err) => { setError(err.message); return []; }));
+    let alive = true;
+    (async () => {
+      const pub = await api("/api/settings").catch(() => ({}));
+      if (!alive) return;
+      setLegalNotice(pub.telegramLegalNotice || "");
+      if (!canAdmin) return;
+      const nextUsers = await api("/api/admin/users").catch((err) => { if (alive) setError(err.message); return []; });
+      if (!alive) return;
+      setUsers(nextUsers);
       const nextSettings = await api("/api/settings").catch(() => ({}));
+      if (!alive) return;
       setSettings({
         publicBaseUrl: nextSettings.publicBaseUrl || "",
         telegramApiId: "",
-        telegramLegalNotice: nextSettings.telegramLegalNotice || "",
         telegramApiHash: "",
+        telegramLegalNotice: nextSettings.telegramLegalNotice || "",
         cacheBaseDir: nextSettings.cacheBaseDir || "",
         imageCacheDir: nextSettings.imageCacheDir || "",
         videoCacheDir: nextSettings.videoCacheDir || "",
@@ -1230,16 +1111,34 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
       setNativeAccounts(await api("/api/admin/native-accounts").catch(() => []));
       // Go 侧 /api/state 里的 proxy 字段是「代理是否真的生效」的权威来源，用于回显生效状态。
       setDownloaderState(await api("/api/admin/downloader").catch(() => null));
-    }
+    })();
+    return () => { alive = false; };
+  }, [canAdmin]);
+
+  async function loadDiagnostics() {
+    setError("");
+    setDiagnostics(await api("/api/admin/diagnostics").catch((err) => {
+      setError(err.message);
+      return null;
+    }));
+    setDownloaderState(await api("/api/admin/downloader").catch(() => null));
+    setNativeAccounts(await api("/api/admin/native-accounts").catch(() => []));
   }
 
+  /* 诊断页懒加载：第一次切到「运行诊断」时拉取 */
+  useEffect(() => {
+    if (page === "diag" && canAdmin && !diagnostics) loadDiagnostics();
+  }, [page, canAdmin]);
+
+  /* ---- Feigram 账户 CRUD ---- */
   async function createUser(event) {
     event.preventDefault();
     setError("");
     try {
       await api("/api/admin/users", { method: "POST", body: JSON.stringify(newUser) });
       setNewUser({ username: "", password: "", displayName: "", role: "user" });
-      refresh();
+      const nextUsers = await api("/api/admin/users").catch(() => users);
+      setUsers(nextUsers);
     } catch (err) {
       setError(err.message);
     }
@@ -1249,7 +1148,8 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
     setError("");
     try {
       await api(`/api/admin/users/${user.id}`, { method: "PUT", body: JSON.stringify({ ...user, ...patch }) });
-      refresh();
+      const nextUsers = await api("/api/admin/users").catch(() => users);
+      setUsers(nextUsers);
     } catch (err) {
       setError(err.message);
     }
@@ -1262,7 +1162,7 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
     try {
       await api(`/api/admin/users/${deleteTarget.id}`, { method: "DELETE" });
       setDeleteTarget(null);
-      refresh();
+      setUsers(await api("/api/admin/users").catch(() => users));
     } catch (err) {
       setError(err.message);
       setDeleteTarget(null);
@@ -1292,7 +1192,6 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
       setPasswordTarget(null);
       setNewPassword("");
       setConfirmPassword("");
-      refresh();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -1300,6 +1199,7 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
     }
   }
 
+  /* ---- 服务端设置 ---- */
   async function saveSettings(event) {
     event.preventDefault();
     setSaved("");
@@ -1311,40 +1211,15 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
       await api("/api/settings", { method: "PUT", body: JSON.stringify(payload) });
       setSaved(t("已保存"));
       onSettingsChanged?.();
-      refresh();
     } catch (err) {
       setError(err.message);
     }
   }
 
-  async function loadDiagnostics() {
+  /* ---- Go 原生账号与诊断 ---- */
+  async function checkNativeAccount(accountIdToCheck) {
     setError("");
-    setDiagnostics(await api("/api/admin/diagnostics").catch((err) => {
-      setError(err.message);
-      return null;
-    }));
-    setDownloaderState(await api("/api/admin/downloader").catch(() => null));
-    setNativeAccounts(await api("/api/admin/native-accounts").catch(() => []));
-  }
-
-  // R4.5 · 清空日志：截断指定目标的日志文件，二次确认在前端完成，截断后刷新诊断。
-  async function clearLogs(target) {
-    const label = target === "downloader" ? t("Go 下载服务日志") : t("Node 服务日志");
-    if (!window.confirm(t("确定清空{p0}？该操作不可撤销，仅截断日志文件，不影响运行中的进程。", { p0: label }))) return;
-    setClearingLog(target);
-    try {
-      await api("/api/admin/diagnostics/logs/clear", { method: "POST", body: JSON.stringify({ target }) });
-      await loadDiagnostics();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setClearingLog(null);
-    }
-  }
-
-  async function checkNativeAccount(accountId) {
-    setError("");
-    const result = await api(`/api/admin/native-accounts/${accountId}/health`, { method: "POST" }).catch((err) => {
+    const result = await api(`/api/admin/native-accounts/${accountIdToCheck}/health`, { method: "POST" }).catch((err) => {
       setError(err.message);
       return null;
     });
@@ -1395,7 +1270,8 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
 
   // M2.4：路径 A —— 一键把 GramJS session 迁移到 Go 原生 MTProto。
   // 迁移失败（含 Go 侧健康检查未通过）自动降级「路径 B」，走 reloginNativeAccount 重新登录。
-  async function migrateAccountToGo(account) {    setError("");
+  async function migrateAccountToGo(account) {
+    setError("");
     try {
       await api(`/api/admin/native-accounts/${account.id}/migrate`, { method: "POST", body: JSON.stringify({}) });
       setNativeAccounts(await api("/api/admin/native-accounts").catch(() => nativeAccounts));
@@ -1515,382 +1391,598 @@ function AdminPanel({ accounts, accountId, canAdmin, onAccountChange, onAccountL
     setCacheSpeedTesting(false);
   }
 
-  if (!open) return null;
+  // R4.5 · 清空日志：截断指定目标的日志文件，二次确认在前端完成，截断后刷新诊断。
+  async function clearLogs(target) {
+    const label = target === "downloader" ? t("Go 下载服务日志") : t("Node 服务日志");
+    if (!window.confirm(t("确定清空{p0}？该操作不可撤销，仅截断日志文件，不影响运行中的进程。", { p0: label }))) return;
+    setClearingLog(target);
+    try {
+      await api("/api/admin/diagnostics/logs/clear", { method: "POST", body: JSON.stringify({ target }) });
+      await loadDiagnostics();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setClearingLog(null);
+    }
+  }
+
+  const diagDownloaderOk = Boolean(downloaderState?.ok || diagnostics?.downloader?.ok);
+  const diagEngine = diagDownloaderOk
+    ? t("运行中{p0}", { p0: downloaderState?.version ? ` v${downloaderState.version}` : "" })
+    : downloaderState?.error || t("未连接");
+
+  const Toggle = ({ on, onChange, label }) => (
+    <span
+      className={cx("ap-switch", on && "on")}
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      tabIndex={0}
+      onClick={onChange}
+      onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onChange(); } }}
+    />
+  );
+  const Seg = ({ value, options, onChange, label }) => (
+    <span className="ap-seg" role="radiogroup" aria-label={label}>
+      {options.map((option) => (
+        <button key={option.value} type="button" className={cx(value === option.value && "on")} onClick={() => onChange(option.value)}>{option.label}</button>
+      ))}
+    </span>
+  );
 
   return (
-    <div className="modal-backdrop admin-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <div className="modal admin-modal admin-v2" role="dialog" aria-modal="true" aria-label={canAdmin ? t("管理员后台") : t("账号后台")}>
-        <header className="admin-header">
-          <div className="admin-header-title">
-            <div className="admin-header-icon"><ShieldCheck size={20} /></div>
-            <div>
-              <h2>{canAdmin ? t("管理员后台") : t("账号后台")}</h2>
-              <p>{canAdmin ? t("服务端设置") : t("账号管理")}</p>
+    <div className="admin-view ap-root">
+      <header className="dl-head">
+        <div className="dl-head-t">
+          <h2>{t("管理后台")}</h2>
+          <p>{t("Feigram 账户、外观、隐私与安全、服务端配置与运行诊断")}</p>
+        </div>
+        <div className="dl-head-actions">
+          <button type="button" className={cx("ap-btn ap-btn--ghost", unreadAnnouncement && "ap-btn--notice")} onClick={onOpenAnnouncements} title={t("通知与公告")}><Bell size={14} />{t("公告")}{unreadAnnouncement ? t(" · 有新公告") : ""}</button>
+        </div>
+      </header>
+
+      {/* 子页导航 */}
+      <nav className="ap-subnav" role="tablist" aria-label={t("管理后台子页")}>
+        <button role="tab" aria-selected={page === "accounts"} className={cx(page === "accounts" && "on")} onClick={() => setPage("accounts")}>
+          <Users size={16} />{t("账号管理")}<span className="n">{canAdmin ? users.length : accounts.length}</span>
+        </button>
+        <button role="tab" aria-selected={page === "appearance"} className={cx(page === "appearance" && "on")} onClick={() => setPage("appearance")}>
+          <Palette size={16} />{t("外观")}
+        </button>
+        <button role="tab" aria-selected={page === "privacy"} className={cx(page === "privacy" && "on")} onClick={() => setPage("privacy")}>
+          <Shield size={16} />{t("隐私与安全")}
+        </button>
+        {canAdmin && <button role="tab" aria-selected={page === "server"} className={cx(page === "server" && "on")} onClick={() => setPage("server")}>
+          <Server size={16} />{t("服务端设置")}
+        </button>}
+        {canAdmin && <button role="tab" aria-selected={page === "diag"} className={cx(page === "diag" && "on")} onClick={() => setPage("diag")}>
+          <Gauge size={16} />{t("运行诊断")}
+        </button>}
+        <span className="spacer" />
+        <span className="ap-subnav-hint"><ShieldCheck size={13} />{t("设置即时保存 · 敏感操作二次确认")}</span>
+      </nav>
+
+      {error && <p className="ap-error" role="alert"><AlertTriangle size={15} />{error}</p>}
+
+      {/* ========== 页面一：账号管理 ========== */}
+      {page === "accounts" && <div className="ap-grid ap-grid--two">
+        {canAdmin && <section className="ap-card">
+          <div className="ap-card-head">
+            <UserCog size={17} />
+            <div className="ap-card-title"><b>{t("Feigram 账户管理")}</b><small>{t("超级管理员账户受保护，只能重置密码；仅 user 账户可禁用或删除。")}</small></div>
+            <span className="ap-card-sub">{users.length}{t(" 个账户")}</span>
+          </div>
+          <form className="ap-fields" onSubmit={createUser}>
+            <label><span>{t("账户名")}</span><input placeholder={t("Feigram 账户")} autoComplete="off" value={newUser.username} onChange={(e) => setNewUser({ ...newUser, username: e.target.value })} required /></label>
+            <label><span>{t("显示名称")}</span><input placeholder={t("显示名")} value={newUser.displayName} onChange={(e) => setNewUser({ ...newUser, displayName: e.target.value })} /></label>
+            <label><span>{t("初始密码（至少 8 位）")}</span><input placeholder={t("初始密码")} type="password" autoComplete="new-password" value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} minLength={8} required /></label>
+            <label><span>{t("账户角色")}</span><select value={newUser.role} onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}><option value="user">{t("普通用户 user")}</option><option value="admin">{t("超级管理员 admin（受保护）")}</option></select></label>
+            <button className="ap-btn ap-btn--primary" type="submit"><Plus size={15} />{t("创建")}</button>
+          </form>
+          <div className="ap-divider" />
+          <div className="ap-card-body">
+            {users.map((user) => {
+              const superAdmin = Boolean(user.superAdmin || user.role === "admin");
+              return <div className={cx("ap-entity", user.disabled && "is-disabled")} key={user.id}>
+                <div className="ap-entity-main">
+                  <div className="ap-avatar">{superAdmin ? <ShieldCheck size={16} /> : (user.displayName || user.username || "U").slice(0, 1).toUpperCase()}</div>
+                  <div className="ap-entity-info">
+                    <div className="ap-entity-name">
+                      <strong>{user.displayName || user.username}</strong>
+                      <span className={cx("ap-tag", superAdmin ? "purple" : "neutral")}>{superAdmin ? t("超级管理员") : t("普通用户")}</span>
+                      <span className={cx("ap-tag", user.disabled ? "danger" : "success")}>{user.disabled ? t("已禁用") : t("正常")}</span>
+                    </div>
+                    <small>{user.username} · {superAdmin ? t("受保护，不可禁用或删除") : user.role}</small>
+                  </div>
+                </div>
+                <div className="ap-entity-actions">
+                  <button className="icon-button" type="button" onClick={() => { setPasswordTarget(user); setNewPassword(""); setConfirmPassword(""); }}><LockKeyhole size={14} />{t("重置密码")}</button>
+                  {!superAdmin && <>
+                    <button className="icon-button" type="button" onClick={() => updateUser(user, { disabled: !user.disabled })}>{user.disabled ? t("启用") : t("禁用")}</button>
+                    <button className="icon-button danger-button" type="button" onClick={() => setDeleteTarget(user)}><Trash2 size={14} />{t("删除")}</button>
+                  </>}
+                </div>
+              </div>;
+            })}
+            {!users.length && <p className="ap-row-note">{t("暂无 Feigram 账户")}</p>}
+          </div>
+        </section>}
+
+        <section className="ap-card">
+          <div className="ap-card-head">
+            <Users size={17} />
+            <div className="ap-card-title"><b>{t("Telegram 账号管理")}</b><small>{t("运行状态")}</small></div>
+            <AccountLogin socket={socket} legalNotice={settings.telegramLegalNotice || legalNotice} onDone={() => onAccountsChanged?.()} />
+          </div>
+          <div className="ap-card-body">
+            {accounts.map((account) => {
+              const native = nativeAccounts.find((item) => item.accountId === account.id);
+              return <div className="ap-entity" key={account.id}>
+                <div className="ap-entity-main">
+                  <Avatar accountId={account.id} label={account.displayName || account.label} size={38} />
+                  <div className="ap-entity-info">
+                    <div className="ap-entity-name">
+                      <strong>{account.displayName || account.label}</strong>
+                      {account.id === accountId && <span className="ap-tag success">{t("当前")}</span>}
+                      {canAdmin && account.authMode === "native" && <span className="ap-tag success">{t("已迁移 Go")}</span>}
+                    </div>
+                    <span className="ap-subline">{account.username ? `@${account.username}` : account.phoneNumber || t("Telegram 账号")}</span>
+                    {canAdmin && <small className={cx("native-status", native?.ready && "ready")}>
+                      {t("Go：")}{native?.ready ? t("原生 session 健康") : native?.error || native?.status || t("等待扫码迁移")}
+                    </small>}
+                    {canAdmin && native?.sessionSet && <small className={cx("native-status", native.consecutiveFailures > 0 && "native-status--warn")}>
+                      {native.consecutiveFailures > 0
+                        ? t("连续失败 {p0} 次{p1}", { p0: native.consecutiveFailures, p1: native.lastSuccessAt ? t(" · 最近成功 {p0}", { p0: formatTime(native.lastSuccessAt) }) : t(" · 尚无成功记录") })
+                        : native.lastSuccessAt ? t("最近成功 {p0}", { p0: formatTime(native.lastSuccessAt) }) : ""}
+                    </small>}
+                  </div>
+                </div>
+                <div className="ap-entity-actions">
+                  {account.id !== accountId && <button className="icon-button" onClick={() => onSwitchAccount(account.id)}>{t("切换")}</button>}
+                  {canAdmin && account.needsMigration && <button className="icon-button primary-button" type="button" onClick={() => migrateAccountToGo(account)}>{t("迁移到 Go")}</button>}
+                  {canAdmin && <button className="icon-button" type="button" onClick={() => startNativeQrLogin(native || { accountId: account.id, displayName: account.displayName || account.label, phone: account.phoneNumber })}>{t("重新登录")}</button>}
+                  <button className="icon-button danger-button" onClick={() => onLogoutAccount(account.id)}><LogOut size={14} />{t("退出")}</button>
+                </div>
+              </div>;
+            })}
+            {!accounts.length && <p className="ap-row-note">{t("暂无 Telegram 账号")}</p>}
+          </div>
+        </section>
+      </div>}
+
+      {/* ========== 页面二：外观 ========== */}
+      {page === "appearance" && <div className="ap-grid ap-grid--two">
+        <section className="ap-card">
+          <div className="ap-card-head">
+            <Palette size={17} />
+            <div className="ap-card-title"><b>{t("界面与主题")}</b><small>{t("即时生效")}</small></div>
+          </div>
+          <div className="ap-card-body">
+            <div className="ap-row">
+              <div className="ap-row-lab"><b>{t("界面语言")}</b><small>{t("切换客户端界面显示语言。")}</small></div>
+              <span className="ap-row-ctl"><Seg
+                value={getLang()}
+                onChange={(value) => setLang(value)}
+                label={t("切换界面语言")}
+                options={[{ value: "zh", label: "中文" }, { value: "en", label: "English" }]}
+              /></span>
+            </div>
+            <div className="ap-row">
+              <div className="ap-row-lab"><b>{t("深色主题")}</b><small>{t("夜间模式使用深色界面，也可在 dock 随时切换。")}</small></div>
+              <span className="ap-row-ctl"><Toggle on={theme === "dark"} onChange={onToggleTheme} label={t("切换深色主题")} /></span>
+            </div>
+            <div className="ap-row">
+              <div className="ap-row-lab"><b>{t("强调色方案")}</b><small>{t("A 方案为飞牛蓝，B 方案为青绿沉静。")}</small></div>
+              <span className="ap-row-ctl"><Seg
+                value={scheme}
+                onChange={onSchemeChange}
+                label={t("切换视觉方案")}
+                options={[{ value: "A", label: t("A 蓝") }, { value: "B", label: t("B 青绿") }]}
+              /></span>
             </div>
           </div>
-          <button className="close" onClick={onClose} title={t("关闭")} aria-label={t("关闭")}><X size={18} /></button>
-        </header>
-        <div className="tabs admin-tabs" role="tablist">
-          <button role="tab" aria-selected={tab === "accounts"} className={cx(tab === "accounts" && "active")} onClick={() => setTab("accounts")}><Users size={15} />{t("账号管理")}</button>
-          {canAdmin && <button role="tab" aria-selected={tab === "server"} className={cx(tab === "server" && "active")} onClick={() => setTab("server")}><Settings size={15} />{t("服务端设置")}</button>}
-          {canAdmin && <button role="tab" aria-selected={tab === "diagnostics"} className={cx(tab === "diagnostics" && "active")} onClick={() => { setTab("diagnostics"); loadDiagnostics(); }}><Activity size={15} />{t("运行诊断")}</button>}
+          <div className="ap-card-foot">
+            <div className="ap-hintline"><Info size={13} /><span>{t("这里的主题与强调色会即时预览整站效果，无需手动保存。")}</span></div>
+          </div>
+        </section>
+
+        <section className="ap-card">
+          <div className="ap-card-head">
+            <Image size={17} />
+            <div className="ap-card-title"><b>{t("媒体预览")}</b><small>{t("浏览体验")}</small></div>
+          </div>
+          <div className="ap-card-body">
+            <div className="ap-row">
+              <div className="ap-row-lab"><b>{t("显示媒体预览")}</b><small>{t("在会话列表与聊天中直接显示图片、视频缩略图。")}</small></div>
+              <span className="ap-row-ctl"><Toggle on={appSettings.privacyMediaPreview} onChange={() => onUpdateSetting({ privacyMediaPreview: !appSettings.privacyMediaPreview })} label={t("显示媒体预览")} /></span>
+            </div>
+            <div className="ap-row">
+              <div className="ap-row-lab"><b>{t("视频在线播放")}</b><small>{t("视频与语音的预览播放来源。")}</small></div>
+              <span className="ap-row-ctl"><Seg
+                value={appSettings.playerMode}
+                onChange={(value) => onUpdateSetting({ playerMode: value })}
+                label={t("视频在线播放模式")}
+                options={[{ value: "browser", label: t("浏览器") }, { value: "local", label: t("本地") }]}
+              /></span>
+            </div>
+          </div>
+          <div className="ap-card-foot">
+            <div className="ap-hintline"><Info size={13} /><span>{t("关闭媒体预览可显著降低流量消耗，已缓存的缩略图仍会显示。推荐优先使用浏览器在线播放；遇到不支持的编码时切换本地播放器。")}</span></div>
+          </div>
+        </section>
+      </div>}
+
+      {/* ========== 页面三：隐私与安全 ========== */}
+      {page === "privacy" && <div className="ap-grid ap-grid--two">
+        <section className="ap-card">
+          <div className="ap-card-head">
+            <Bell size={17} />
+            <div className="ap-card-title"><b>{t("通知")}</b><small>{t("桌面与系统通知")}</small></div>
+          </div>
+          <div className="ap-card-body">
+            <div className="ap-row">
+              <div className="ap-row-lab"><b>{t("接收新消息通知")}</b><small>{t("关闭后将不再弹出任何新消息提醒。")}</small></div>
+              <span className="ap-row-ctl"><Toggle on={appSettings.notificationEnabled} onChange={() => onUpdateSetting({ notificationEnabled: !appSettings.notificationEnabled })} label={t("接收新消息通知")} /></span>
+            </div>
+            <div className="ap-row">
+              <div className="ap-row-lab"><b>{t("通知显示消息预览")}</b><small>{t("通知横幅中直接显示消息内容摘要。")}</small></div>
+              <span className="ap-row-ctl"><Toggle on={appSettings.notificationPreview} onChange={() => onUpdateSetting({ notificationPreview: !appSettings.notificationPreview })} label={t("通知显示消息预览")} /></span>
+            </div>
+            <div className="ap-row">
+              <div className="ap-row-lab"><b>{t("群聊显示发信人")}</b><small>{t("群消息通知与气泡注明发信人昵称，便于区分。")}</small></div>
+              <span className="ap-row-ctl"><Toggle on={appSettings.messageShowSender} onChange={() => onUpdateSetting({ messageShowSender: !appSettings.messageShowSender })} label={t("群聊消息显示发言人")} /></span>
+            </div>
+          </div>
+          {notificationPermission === "default" && <div className="ap-perm">
+            <button type="button" className="ap-btn ap-btn--block" onClick={onRequestNotificationPermission}><Bell size={15} />{t("申请桌面通知权限")}</button>
+            <small>{t("开启后，收到新消息时会弹系统通知。")}</small>
+          </div>}
+          {notificationPermission === "denied" && <div className="ap-perm">
+            <small>{t("桌面通知权限已被浏览器拒绝；请在浏览器站点设置中允许「通知」后刷新页面。")}</small>
+          </div>}
+          <div className="ap-card-foot">
+            <div className="ap-hintline"><Info size={13} /><span>{t("通知偏好保存在服务端设置中心，登录同一 Feigram 账户的所有设备同步生效。")}</span></div>
+          </div>
+        </section>
+
+        <section className="ap-card">
+          <div className="ap-card-head">
+            <Shield size={17} />
+            <div className="ap-card-title"><b>{t("会话与数据")}</b><small>{t("同步与隐私行为")}</small></div>
+          </div>
+          <div className="ap-card-body">
+            <div className="ap-row">
+              <div className="ap-row-lab"><b>{t("同步聊天文件夹")}</b><small>{t("同步 Telegram 聊天文件夹，退出群组的共享目录仍可追溯。")}</small></div>
+              <span className="ap-row-ctl"><Toggle on={appSettings.foldersEnabled} onChange={() => onUpdateSetting({ foldersEnabled: !appSettings.foldersEnabled })} label={t("同步 Telegram 聊天文件夹")} /></span>
+            </div>
+            <div className="ap-row">
+              <div className="ap-row-lab"><b>{t("显示归档会话")}</b><small>{t("在会话列表顶部显示归档文件夹入口。")}</small></div>
+              <span className="ap-row-ctl"><Toggle on={appSettings.foldersShowArchived} onChange={() => onUpdateSetting({ foldersShowArchived: !appSettings.foldersShowArchived })} label={t("会话列表显示归档会话")} /></span>
+            </div>
+            <div className="ap-row">
+              <div className="ap-row-lab"><b>{t("自动选中首个会话")}</b><small>{t("打开账号后自动选择第一个会话。")}</small></div>
+              <span className="ap-row-ctl"><Toggle on={appSettings.foldersAutoSelectFirst} onChange={() => onUpdateSetting({ foldersAutoSelectFirst: !appSettings.foldersAutoSelectFirst })} label={t("打开账号后自动选择第一个会话")} /></span>
+            </div>
+            <div className="ap-row ap-row--col">
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <div className="ap-row-lab" style={{ flex: 1 }}><b>{t("关闭窗口前确认提示")}</b><small>{t("关闭窗口时弹出确认，防止误触退出。")}</small></div>
+                <span className="ap-row-ctl"><Toggle on={appSettings.windowCloseConfirm} onChange={() => onUpdateSetting({ windowCloseConfirm: !appSettings.windowCloseConfirm })} label={t("关闭窗口前显示确认提示")} /></span>
+              </div>
+              <div className="ap-hintline"><Info size={13} /><span>{t("fnOS 适用项：fnOS 桌面为应用窗口，系统未提供「最小化到托盘」接口；开启后在 fnOS 宿主内点击窗口关闭按钮会先弹出确认，防止误关。后台下载与消息同步始终不受窗口关闭影响。")}</span></div>
+            </div>
+          </div>
+        </section>
+      </div>}
+
+      {/* ========== 页面四：服务端设置 ========== */}
+      {canAdmin && page === "server" && <form className="ap-stack" onSubmit={saveSettings}>
+        <section className="ap-card">
+          <div className="ap-card-head">
+            <Server size={17} />
+            <div className="ap-card-title"><b>{t("基础设置")}</b><small>{t("服务端设置")}</small></div>
+          </div>
+          <div className="ap-fields single">
+            <label><span>{t("公开访问地址")}</span><input value={settings.publicBaseUrl} onChange={(e) => setSettings({ ...settings, publicBaseUrl: e.target.value })} placeholder="https://feigram.example.com" required /></label>
+          </div>
+        </section>
+
+        <section className="ap-card">
+          <div className="ap-card-head">
+            <Lock size={17} />
+            <div className="ap-card-title"><b>{t("离开后锁定")}</b><small>{t("开启后，离开超过设定时间将锁定客户端，再次访问需重新输入 Feigram 账户密码。后台下载、自动缓存与 Telegram 会话不受影响。")}</small></div>
+            <span className={cx("ap-tag", settings.idleLockEnabled ? "success" : "neutral")}>{settings.idleLockEnabled ? t("已开启") : t("已关闭")}</span>
+          </div>
+          <div className="ap-fields">
+            <label className="ap-checkrow">
+              <input type="checkbox" checked={Boolean(settings.idleLockEnabled)} onChange={(e) => setSettings({ ...settings, idleLockEnabled: e.target.checked })} />
+              <span>{t("离开多久后锁定 Feigram 账户")}</span>
+            </label>
+            <label className={cx(!settings.idleLockEnabled && "is-disabled")}><span>{t("分钟")}</span>
+              <select value={settings.idleLockMinutes} disabled={!settings.idleLockEnabled} onChange={(e) => setSettings({ ...settings, idleLockMinutes: e.target.value })}>
+                {!["1", "3", "5", "10", "15", "30", "60", "120"].includes(String(settings.idleLockMinutes))
+                  ? <option value={String(settings.idleLockMinutes)}>{settings.idleLockMinutes}{t(" 分钟")}</option>
+                  : null}
+                {["1", "3", "5", "10", "15", "30", "60", "120"].map((min) => <option value={min} key={min}>{min}{t(" 分钟")}</option>)}
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <section className="ap-card">
+          <div className="ap-card-head">
+            <ShieldCheck size={17} />
+            <div className="ap-card-title"><b>{t("Telegram 凭据")}</b><small>Telegram API ID / Hash</small></div>
+          </div>
+          <div className="ap-fields">
+            <label><span>Telegram API ID</span><input type="password" inputMode="numeric" autoComplete="off" value={settings.telegramApiId} onChange={(e) => setSettings({ ...settings, telegramApiId: e.target.value })} placeholder={apiIdPlaceholder} /></label>
+            <label><span>Telegram API Hash</span><input type="password" autoComplete="off" value={settings.telegramApiHash} onChange={(e) => setSettings({ ...settings, telegramApiHash: e.target.value })} placeholder={hashPlaceholder} /></label>
+          </div>
+          {settings.telegramLegalNotice ? <p className="legal-notice">{settings.telegramLegalNotice}</p> : null}
+        </section>
+
+        <section className="ap-card">
+          <div className="ap-card-head">
+            <HardDrive size={17} />
+            <div className="ap-card-title"><b>{t("缓存与播放器")}</b><small>{t("缓存下载设置")}</small></div>
+          </div>
+          <div className="ap-fields">
+            <label><span>{t("基础缓存下载位置")}</span><input value={settings.cacheBaseDir} onChange={(e) => setSettings({ ...settings, cacheBaseDir: e.target.value })} placeholder="/data/downloads" required /></label>
+            <label><span>{t("聊天缓存自动清除天数")}</span><input type="number" min="1" max="3650" value={settings.cacheRetentionDays} onChange={(e) => setSettings({ ...settings, cacheRetentionDays: e.target.value })} required /></label>
+            <label><span>{t("图片缓存位置")}</span><input value={settings.imageCacheDir} onChange={(e) => setSettings({ ...settings, imageCacheDir: e.target.value })} placeholder={t("留空则使用 基础缓存/images")} /></label>
+            <label><span>{t("视频缓存位置")}</span><input value={settings.videoCacheDir} onChange={(e) => setSettings({ ...settings, videoCacheDir: e.target.value })} placeholder={t("留空则使用 基础缓存/videos")} /></label>
+            <label><span>{t("文件缓存位置")}</span><input value={settings.fileCacheDir} onChange={(e) => setSettings({ ...settings, fileCacheDir: e.target.value })} placeholder={t("留空则使用 基础缓存/files")} /></label>
+            <label><span>{t("视频在线播放模式")}</span><select value={settings.playerMode} onChange={(e) => setSettings({ ...settings, playerMode: e.target.value })}>
+              <option value="browser">{t("原始视频在线播放（推荐）")}</option>
+              <option value="local">{t("本地播放器（下载后打开）")}</option>
+            </select></label>
+          </div>
+          <div className="ap-card-foot">
+            <div className="ap-hintline"><Info size={13} /><span>{t("推荐优先使用原始视频在线播放；遇到浏览器不支持的编码时，可切换为本地播放器模式。")}</span></div>
+          </div>
+        </section>
+
+        <section className="ap-card">
+          <div className="ap-card-head">
+            <CloudDownload size={17} />
+            <div className="ap-card-title"><b>{t("账户与网络")}</b><small>{t("网络代理")} · {t("下载服务")}</small></div>
+          </div>
+          <div className="ap-fields">
+            <label><span>{t("代理地址")}</span><input value={settings.proxyUrl} onChange={(e) => setSettings({ ...settings, proxyUrl: e.target.value })} placeholder={t("http://127.0.0.1:20171（v2rayA 默认；留空则直连）")} /></label>
+            <label><span>{t("Go 下载服务地址")}</span><input value={settings.downloaderSidecarUrl} onChange={(e) => setSettings({ ...settings, downloaderSidecarUrl: e.target.value })} placeholder="http://127.0.0.1:3090" /></label>
+          </div>
+          <div className="ap-card-foot" style={{ display: "grid", gap: 8 }}>
+            <div className="ap-hintline"><Info size={13} /><span>{t("Telegram 登录、会话与媒体下载都由 Go 侧出网，这里配置的代理会同时作用于 MTProto 连接与文件下载。支持 socks5 / socks5h / http / https，可带账号密码。留空时回落到环境变量（FEIGRAM_PROXY_URL、ALL_PROXY、HTTPS_PROXY 等），仍然留空则直连。")}</span></div>
+            {downloaderState?.proxy ? <p className={cx("proxy-status", downloaderState.proxy.source === "invalid" && "is-error")} style={{ margin: 0 }}>
+              <span>{t("当前生效：")}<b>{proxySourceLabel(downloaderState.proxy.source)}</b></span>
+              {downloaderState.proxy.address ? <span className="proxy-address">{downloaderState.proxy.address}</span> : null}
+              {downloaderState.proxy.error ? <span className="proxy-error">{downloaderState.proxy.error}</span> : null}
+            </p> : <div className="ap-hintline"><Info size={13} /><span>{t("Go 下载服务尚未就绪，暂时读不到代理的生效状态。")}</span></div>}
+          </div>
+        </section>
+
+        <div className="ap-form-footer">
+          {saved && <p className="ap-success">{saved}</p>}
+          <button className="ap-btn ap-btn--primary" type="submit"><Settings size={16} />{t("保存设置")}</button>
         </div>
-        <div className="admin-body">
-          {error && <p className="error admin-error" role="alert"><AlertTriangle size={15} />{error}</p>}
-          {nativeQr && <div className="qr-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setNativeQr(null)}>
-            <div className="qr-login-panel" role="dialog" aria-modal="true" aria-label={t("Telegram App 扫码登录 Go")}>
-              <button className="close mini-close" type="button" onClick={() => setNativeQr(null)} title={t("关闭")}><X size={18} /></button>
-              <h3>{t("Telegram App 扫码登录 Go")}</h3>
-              <p>{nativeQr.title || t("Telegram 账号")} · {nativeQr.done ? t("已授权") : nativeQr.status === "error" ? t("登录异常") : t("请用 Telegram 手机客户端扫描二维码")}</p>
-              {nativeQr.qrImage && !nativeQr.done && <img src={nativeQr.qrImage} alt="Telegram QR login" />}
-              {nativeQr.done && <p className="success">{t("Go 原生 MTProto session 已生成，请关闭弹窗后连续执行两次健康检查。")}</p>}
-              {nativeQr.error && <p className="error">{nativeQr.error}</p>}
-              {nativeQr.expires && !nativeQr.done && <small>{t("二维码有效期：")}{formatTime(nativeQr.expires)}{t("，过期会自动刷新。")}</small>}
-              {!nativeQr.done && <button className="icon-button" type="button" onClick={fallbackToCodeLogin}>{t("扫不了码？改用验证码登录")}</button>}
-            </div>
-          </div>}
-          {deleteTarget && <div className="admin-alert-mask" onMouseDown={(event) => event.target === event.currentTarget && setDeleteTarget(null)}>
-            <div className="admin-alert" role="alertdialog" aria-modal="true" aria-label={t("确认删除账户")}>
-              <div className="admin-alert-icon danger"><Trash2 size={20} /></div>
-              <h3>{t("确认删除账户")}</h3>
-              <p>{t("确定要删除 Feigram 账户「{p0}」吗？此操作不可撤销，该账户下的 Telegram 会话将不再可访问。", { p0: deleteTarget.displayName || deleteTarget.username })}</p>
-              <div className="admin-alert-ft">
-                <button className="icon-button" type="button" onClick={() => setDeleteTarget(null)}>{t("取消")}</button>
-                <button className="btn-danger-solid" type="button" disabled={userBusy} onClick={deleteUser}>{t("删除")}</button>
-              </div>
-            </div>
-          </div>}
-          {passwordTarget && <form className="admin-alert-mask" onMouseDown={(event) => event.target === event.currentTarget && setPasswordTarget(null)} onSubmit={submitNewPassword}>
-            <div className="admin-alert admin-sheet" role="dialog" aria-modal="true" aria-label={t("设置新密码")} onMouseDown={(event) => event.stopPropagation()}>
-              <div className="admin-alert-icon"><LockKeyhole size={20} /></div>
-              <h3>{t("设置新密码")} · {passwordTarget.displayName || passwordTarget.username}</h3>
-              <label><span>{t("新密码（至少 8 位）")}</span><input type="password" autoComplete="new-password" minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required /></label>
-              <label><span>{t("确认新密码")}</span><input type="password" autoComplete="new-password" minLength={8} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required /></label>
-              <div className="admin-alert-ft">
-                <button className="icon-button" type="button" onClick={() => { setPasswordTarget(null); setNewPassword(""); setConfirmPassword(""); }}>{t("取消")}</button>
-                <button className="btn-primary-solid" type="submit" disabled={userBusy || newPassword.length < 8 || newPassword !== confirmPassword}>{t("保存新密码")}</button>
-              </div>
-            </div>
-          </form>}
+      </form>}
 
-          {tab === "accounts" && <div className="account-admin admin-stack">
-            {canAdmin && <section className="admin-card">
-              <div className="admin-card-head">
-                <div className="admin-card-title"><UserCog size={17} /><div><h3>{t("Feigram 账户管理")}</h3><p>{t("超级管理员账户受保护，只能重置密码；仅 user 账户可禁用或删除。")}</p></div></div>
-                <span className="admin-tag neutral">{users.length}{t(" 个账户")}</span>
-              </div>
-              <form className="admin-grid create-user-grid" onSubmit={createUser}>
-                <label><span>{t("账户名")}</span><input placeholder={t("Feigram 账户")} autoComplete="off" value={newUser.username} onChange={(e) => setNewUser({ ...newUser, username: e.target.value })} required /></label>
-                <label><span>{t("显示名称")}</span><input placeholder={t("显示名")} value={newUser.displayName} onChange={(e) => setNewUser({ ...newUser, displayName: e.target.value })} /></label>
-                <label><span>{t("初始密码（至少 8 位）")}</span><input placeholder={t("初始密码")} type="password" autoComplete="new-password" value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} minLength={8} required /></label>
-                <label><span>{t("账户角色")}</span><select value={newUser.role} onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}><option value="user">{t("普通用户 user")}</option><option value="admin">{t("超级管理员 admin（受保护）")}</option></select></label>
-                <button className="admin-primary create-user-btn" type="submit"><Plus size={16} />{t("创建")}</button>
-              </form>
-              <div className="admin-divider" />
-              <div className="user-list">
-                {users.map((user) => {
-                  const superAdmin = Boolean(user.superAdmin || user.role === "admin");
-                  return <div className={`user-row admin-entity ${user.disabled ? "is-disabled" : ""}`} key={user.id}>
-                    <div className="admin-entity-main">
-                      <div className="admin-avatar">{superAdmin ? <ShieldCheck size={16} /> : (user.displayName || user.username || "U").slice(0, 1).toUpperCase()}</div>
-                      <div className="admin-entity-info">
-                        <div className="admin-entity-name">
-                          <strong>{user.displayName || user.username}</strong>
-                          <span className={`admin-tag ${superAdmin ? "purple" : "neutral"}`}>{superAdmin ? t("超级管理员") : t("普通用户")}</span>
-                          <span className={`admin-tag ${user.disabled ? "danger" : "success"}`}>{user.disabled ? t("已禁用") : t("正常")}</span>
-                        </div>
-                        <small>{user.username} · {superAdmin ? t("受保护，不可禁用或删除") : user.role}</small>
-                      </div>
-                    </div>
-                    <div className="admin-entity-actions">
-                      <button className="icon-button" type="button" onClick={() => { setPasswordTarget(user); setNewPassword(""); setConfirmPassword(""); }}><LockKeyhole size={14} />{t("重置密码")}</button>
-                      {!superAdmin && <>
-                        <button className="icon-button" type="button" onClick={() => updateUser(user, { disabled: !user.disabled })}>{user.disabled ? t("启用") : t("禁用")}</button>
-                        <button className="icon-button danger-button" type="button" onClick={() => setDeleteTarget(user)}><Trash2 size={14} />{t("删除")}</button>
-                      </>}
-                    </div>
-                  </div>;
-                })}
-                {!users.length && <div className="empty">{t("暂无 Feigram 账户")}</div>}
-              </div>
-            </section>}
-            <section className="admin-card">
-              <div className="admin-card-head">
-                <div className="admin-card-title"><Users size={17} /><div><h3>{t("Telegram 账号管理")}</h3><p>{t("运行状态")}</p></div></div>
-                {socket && <AccountLogin socket={socket} legalNotice={settings.telegramLegalNotice} onDone={() => onAccountsChanged?.()} />}
-              </div>
-              <div className="account-admin-list">
-                {accounts.map((account) => {
-                  const native = nativeAccounts.find((item) => item.accountId === account.id);
-                  return <div className="account-admin-row admin-entity" key={account.id}>
-                    <div className="admin-entity-main">
-                      <Avatar accountId={account.id} label={account.displayName || account.label} size={38} />
-                      <div className="admin-entity-info">
-                        <div className="admin-entity-name">
-                          <strong>{account.displayName || account.label}</strong>
-                          {account.id === accountId && <span className="admin-tag success">{t("当前")}</span>}
-                          {canAdmin && account.authMode === "native" && <span className="admin-tag success">{t("已迁移 Go")}</span>}
-                        </div>
-                        <span className="admin-subline">{account.username ? `@${account.username}` : account.phoneNumber || t("Telegram 账号")}</span>
-                        {canAdmin && <small className={cx("native-status", native?.ready && "ready")}>
-                          Go：{native?.ready ? t("原生 session 健康") : native?.error || native?.status || t("等待扫码迁移")}
-                        </small>}
-                        {canAdmin && native?.sessionSet && <small className={cx("native-status", native.consecutiveFailures > 0 && "native-status--warn")}>
-                          {native.consecutiveFailures > 0
-                            ? t("连续失败 {p0} 次{p1}", { p0: native.consecutiveFailures, p1: native.lastSuccessAt ? t(" · 最近成功 {p0}", { p0: formatTime(native.lastSuccessAt) }) : t(" · 尚无成功记录") })
-                            : native.lastSuccessAt ? t("最近成功 {p0}", { p0: formatTime(native.lastSuccessAt) }) : ""}
-                        </small>}
-                      </div>
-                    </div>
-                    <div className="admin-entity-actions">
-                      {account.id !== accountId && <button className="icon-button" onClick={() => onAccountChange(account.id)}>{t("切换")}</button>}
-                      {canAdmin && account.needsMigration && <button className="icon-button primary-button" type="button" onClick={() => migrateAccountToGo(account)}>{t("迁移到 Go")}</button>}
-                      {canAdmin && <button className="icon-button" type="button" onClick={() => startNativeQrLogin(native || { accountId: account.id, displayName: account.displayName || account.label, phone: account.phoneNumber })}>{t("重新登录")}</button>}
-                      <button className="icon-button danger-button" onClick={() => onAccountLogout(account.id)}><LogOut size={14} />{t("退出")}</button>
-                    </div>
-                  </div>;
-                })}
-                {!accounts.length && <div className="empty">{t("暂无 Telegram 账号")}</div>}
-              </div>
-            </section>
-          </div>}
+      {/* ========== 页面五：运行诊断 ========== */}
+      {canAdmin && page === "diag" && <div className="ap-stack">
+        <section className="ap-card">
+          <div className="ap-card-head">
+            <Activity size={17} />
+            <div className="ap-card-title"><b>{t("诊断操作")}</b><small>{t("实时状态")}</small></div>
+          </div>
+          <div className="ap-actions">
+            <button className="ap-btn" type="button" onClick={loadDiagnostics}><RefreshCw size={15} />{t("刷新运行诊断")}</button>
+            <button className="ap-btn" type="button" onClick={() => runCacheSpeedTest(false)} disabled={cacheSpeedTesting}><Play size={15} />{cacheSpeedTesting ? t("测速中") : t("缓存速度")}</button>
+            <button className="ap-btn" type="button" onClick={() => runCacheSpeedTest(true)} disabled={cacheSpeedTesting}><Play size={15} />{t("抽样测速")}</button>
+            <button className="ap-btn" type="button" onClick={checkUpdates}><Download size={15} />{t("检查更新")}</button>
+          </div>
+        </section>
 
-          {canAdmin && tab === "server" && <form className="admin-stack admin-form" onSubmit={saveSettings}>
-            <section className="admin-card">
-              <div className="admin-card-head">
-                <div className="admin-card-title"><Server size={17} /><div><h3>{t("基础设置")}</h3><p>{t("服务端设置")}</p></div></div>
-              </div>
-              <div className="admin-field-grid">
-                <label><span>{t("公开访问地址")}</span><input value={settings.publicBaseUrl} onChange={(e) => setSettings({ ...settings, publicBaseUrl: e.target.value })} placeholder="https://feigram.example.com" required /></label>
-              </div>
-            </section>
-            <section className="admin-card">
-              <div className="admin-card-head">
-                <div className="admin-card-title"><Lock size={17} /><div><h3>{t("离开后锁定")}</h3><p>{t("开启后，离开超过设定时间将锁定客户端，再次访问需重新输入 Feigram 账户密码。")}</p></div></div>
-                <span className={`admin-tag ${settings.idleLockEnabled ? "success" : "neutral"}`}>{settings.idleLockEnabled ? t("已开启") : t("已关闭")}</span>
-              </div>
-              <div className="admin-field-grid two-col">
-                <label className="check-row"><input type="checkbox" checked={Boolean(settings.idleLockEnabled)} onChange={(e) => setSettings({ ...settings, idleLockEnabled: e.target.checked })} /><span>{t("离开多久后锁定 Feigram 账户")}</span></label>
-                <label className={cx(!settings.idleLockEnabled && "is-disabled-field")}><span>{t("分钟")}</span>
-                  <select value={settings.idleLockMinutes} disabled={!settings.idleLockEnabled} onChange={(e) => setSettings({ ...settings, idleLockMinutes: e.target.value })}>
-                    {["1", "3", "5", "10", "15", "30", "60", "120"].includes(String(settings.idleLockMinutes))
-                      ? null
-                      : <option value={String(settings.idleLockMinutes)}>{settings.idleLockMinutes}{t(" 分钟")}</option>}
-                    {["1", "3", "5", "10", "15", "30", "60", "120"].map((min) => <option value={min} key={min}>{min}{t(" 分钟")}</option>)}
-                  </select>
-                </label>
-              </div>
-            </section>
-            <section className="admin-card">
-              <div className="admin-card-head">
-                <div className="admin-card-title"><ShieldCheck size={17} /><div><h3>{t("Telegram 凭据")}</h3><p>Telegram API ID / Hash</p></div></div>
-              </div>
-              <div className="admin-field-grid two-col">
-                <label><span>Telegram API ID</span><input type="password" inputMode="numeric" autoComplete="off" value={settings.telegramApiId} onChange={(e) => setSettings({ ...settings, telegramApiId: e.target.value })} placeholder={apiIdPlaceholder} /></label>
-                <label><span>Telegram API Hash</span><input type="password" autoComplete="off" value={settings.telegramApiHash} onChange={(e) => setSettings({ ...settings, telegramApiHash: e.target.value })} placeholder={hashPlaceholder} /></label>
-              </div>
-              {settings.telegramLegalNotice ? <p className="legal-notice">{settings.telegramLegalNotice}</p> : null}
-            </section>
-            <section className="admin-card">
-              <div className="admin-card-head">
-                <div className="admin-card-title"><HardDrive size={17} /><div><h3>{t("缓存与播放器")}</h3><p>{t("缓存下载设置")}</p></div></div>
-              </div>
-              <div className="admin-field-grid two-col">
-                <label><span>{t("基础缓存下载位置")}</span><input value={settings.cacheBaseDir} onChange={(e) => setSettings({ ...settings, cacheBaseDir: e.target.value })} placeholder="/data/downloads" required /></label>
-                <label><span>{t("聊天缓存自动清除天数")}</span><input type="number" min="1" max="3650" value={settings.cacheRetentionDays} onChange={(e) => setSettings({ ...settings, cacheRetentionDays: e.target.value })} required /></label>
-                <label><span>{t("图片缓存位置")}</span><input value={settings.imageCacheDir} onChange={(e) => setSettings({ ...settings, imageCacheDir: e.target.value })} placeholder={t("留空则使用 基础缓存/images")} /></label>
-                <label><span>{t("视频缓存位置")}</span><input value={settings.videoCacheDir} onChange={(e) => setSettings({ ...settings, videoCacheDir: e.target.value })} placeholder={t("留空则使用 基础缓存/videos")} /></label>
-                <label><span>{t("文件缓存位置")}</span><input value={settings.fileCacheDir} onChange={(e) => setSettings({ ...settings, fileCacheDir: e.target.value })} placeholder={t("留空则使用 基础缓存/files")} /></label>
-                <label><span>{t("视频在线播放模式")}</span><select value={settings.playerMode} onChange={(e) => setSettings({ ...settings, playerMode: e.target.value })}>
-                  <option value="browser">{t("原始视频在线播放（推荐）")}</option>
-                  <option value="local">{t("本地播放器（下载后打开）")}</option>
-                </select></label>
-              </div>
-              <p className="hint">{t("推荐优先使用原始视频在线播放；遇到浏览器不支持的编码时，可切换为本地播放器模式。")}</p>
-            </section>
-            <section className="admin-card">
-              <div className="admin-card-head">
-                <div className="admin-card-title"><CloudDownload size={17} /><div><h3>{t("账户与网络")}</h3><p>{t("网络代理")} · {t("下载服务")}</p></div></div>
-              </div>
-              <div className="admin-field-grid two-col">
-                <label><span>{t("代理地址")}</span><input value={settings.proxyUrl} onChange={(e) => setSettings({ ...settings, proxyUrl: e.target.value })} placeholder={t("http://127.0.0.1:20171（v2rayA 默认；留空则直连）")} /></label>
-                <label><span>{t("Go 下载服务地址")}</span><input value={settings.downloaderSidecarUrl} onChange={(e) => setSettings({ ...settings, downloaderSidecarUrl: e.target.value })} placeholder="http://127.0.0.1:3090" /></label>
-              </div>
-              <p className="hint">{t("Telegram 登录、会话与媒体下载都由 Go 侧出网，这里配置的代理会同时作用于 MTProto 连接与文件下载。支持 socks5 / socks5h / http / https，可带账号密码。留空时回落到环境变量（FEIGRAM_PROXY_URL、ALL_PROXY、HTTPS_PROXY 等），仍然留空则直连。")}</p>
-              {downloaderState?.proxy ? <p className={cx("proxy-status", downloaderState.proxy.source === "invalid" && "is-error")}>
-                <span>{t("当前生效：")}<b>{proxySourceLabel(downloaderState.proxy.source)}</b></span>
-                {downloaderState.proxy.address ? <span className="proxy-address">{downloaderState.proxy.address}</span> : null}
-                {downloaderState.proxy.error ? <span className="proxy-error">{downloaderState.proxy.error}</span> : null}
-              </p> : <p className="hint">{t("Go 下载服务尚未就绪，暂时读不到代理的生效状态。")}</p>}
-            </section>
-            <div className="admin-form-footer">
-              {saved && <p className="success">{saved}</p>}
-              <button className="admin-primary" type="submit"><Settings size={17} />{t("保存设置")}</button>
+        {diagnostics ? <div className="ap-kpis">
+          <div className="ap-kpi"><span>{t("版本")}</span><strong>{diagnostics.app?.version}</strong></div>
+          <div className="ap-kpi"><span>{t("运行时间")}</span><strong>{Math.floor((diagnostics.app?.uptime || 0) / 60)}{t(" 分钟")}</strong></div>
+          <div className="ap-kpi"><span>{t("缓存大小")}</span><strong>{formatBytes(diagnostics.cache?.bytes)}</strong></div>
+          <div className="ap-kpi"><span>{t("后台缓存")}</span><strong>{diagnostics.cache?.silentCacheTasks || 0}</strong></div>
+        </div> : <section className="ap-card"><div className="ap-card-body"><p className="ap-row-note">{t("点击刷新诊断查看系统状态")}</p></div></section>}
+
+        {diagnostics && <section className="ap-card">
+          <div className="ap-card-head">
+            <Folder size={17} />
+            <div className="ap-card-title"><b>{t("目录与日志")}</b></div>
+          </div>
+          <div className="ap-path-list">
+            <div className="ap-path"><span>{t("数据目录")}</span><code>{diagnostics.paths?.dataDir}</code></div>
+            <div className="ap-path"><span>{t("缓存目录")}</span><code>{diagnostics.paths?.cacheBase}</code></div>
+            <div className="ap-path"><span>{t("日志文件")}</span><code>{diagnostics.paths?.logFile || t("未设置")}</code></div>
+            <div className="ap-path"><span>{t("Go 下载日志")}</span><code>{diagnostics.paths?.downloaderLogFile || t("未设置")}</code></div>
+          </div>
+        </section>}
+
+        {downloaderState && <section className="ap-card">
+          <div className="ap-card-head">
+            <Download size={17} />
+            <div className="ap-card-title"><b>{t("Go 下载服务")}</b></div>
+            <span className={cx("ap-tag", downloaderState.ok ? "success" : "danger")}>{downloaderState.ok ? t("运行中") : t("未连接")}</span>
+          </div>
+          <div className="ap-kpis">
+            <div className="ap-kpi"><span>PID</span><strong>{downloaderState.pid || "-"}</strong></div>
+            <div className="ap-kpi"><span>{t("运行时间")}</span><strong>{downloaderState.uptime ? t("{p0} 分钟", { p0: Math.floor(downloaderState.uptime / 60) }) : "-"}</strong></div>
+            <div className="ap-kpi"><span>{t("任务数")}</span><strong>{downloaderState.tasks?.length || downloaderState.taskCount || 0}</strong></div>
+            <div className="ap-kpi"><span>{t("并发")}</span><strong>{downloaderState.config?.concurrency || "-"}</strong></div>
+            <div className="ap-kpi"><span>{t("限速")}</span><strong>{downloaderState.config?.rateLimitBps ? `${formatBytes(downloaderState.config.rateLimitBps)}/s` : t("不限速")}</strong></div>
+            <div className="ap-kpi"><span>{t("模式")}</span><strong>{downloaderState.config?.mode === "fast" ? t("高速（并行）") : t("稳妥（串行）")}</strong></div>
+            <div className="ap-kpi"><span>{t("调度")}</span><strong>{t("{p0} 在跑 / {p1} 坑位", { p0: downloaderState.running ?? 0, p1: downloaderState.runningSlots ?? 0 })}</strong></div>
+          </div>
+          {typeof downloaderState.runningSlots === "number" && downloaderState.runningSlots > Number(downloaderState.running || 0) && (
+            <div className="ap-card-body"><p className="ap-error">{t("检测到 {p0} 个僵尸调度坑位（任务状态已非下载中，但旧执行协程未退出）。调度循环会自动清理；若持续出现请查看 Go 下载日志中的「清理幻影 running 占坑」。", { p0: downloaderState.runningSlots - Number(downloaderState.running || 0) })}</p></div>
+          )}
+          <div className="ap-config">
+            <label className="ap-checkrow"><input type="checkbox" checked={downloaderState.config?.enabled !== false} onChange={(e) => saveDownloaderConfig({ enabled: e.target.checked })} /><span>{downloaderState.config?.enabled !== false ? t("Go 队列已启用") : t("Go 队列已暂停")}</span></label>
+            <label><span>{t("Go 并发")}</span><select value={String(downloaderState.config?.concurrency || 1)} onChange={(e) => saveDownloaderConfig({ concurrency: Number(e.target.value) })}>
+              {[1, 2, 3, 4, 5, 10].map((value) => <option value={String(value)} key={value}>{value}</option>)}
+            </select></label>
+            <label><span>{t("Go 限速")}</span><select value={String(downloaderState.config?.rateLimitBps || 0)} onChange={(e) => saveDownloaderConfig({ rateLimitBps: Number(e.target.value) })}>
+              <option value="0">{t("不限速")}</option>
+              <option value={String(1024 * 1024)}>1 MB/s</option>
+              <option value={String(5 * 1024 * 1024)}>5 MB/s</option>
+              <option value={String(10 * 1024 * 1024)}>10 MB/s</option>
+            </select></label>
+            <label><span>{t("Go 模式")}</span><select value={downloaderState.config?.mode || "conservative"} onChange={(e) => saveDownloaderConfig({ mode: e.target.value })}>
+              <option value="conservative">{t("稳妥模式（单任务串行，最稳）")}</option>
+              <option value="fast">{t("高速模式（多任务并行下载）")}</option>
+            </select></label>
+          </div>
+          {downloaderState.nativeMTProto && <div className="ap-card-body"><p className="ap-hint">{downloaderState.nativeMTProto.note}</p></div>}
+          {Object.entries(downloaderState.mediaProbes || {}).map(([key, probe]) => (
+            <div className="ap-logpaths" key={`probe-${key}`}>
+              <p><strong>{t("媒体 DC 探测（")}{key}）</strong>{probe.summary || "-"}</p>
+              <p>
+                {Array.isArray(probe.results) && probe.results.length
+                  ? probe.results.map((r) => (
+                    <span key={r.dc} style={{ marginRight: 12 }}>
+                      {t("DC{p0} {p1}{p2}{p3}", { p0: r.dc, p1: r.ok ? "✓" : "✗", p2: r.durationMs != null ? ` ${r.durationMs}ms` : "", p3: r.ok && r.mtpOk === true ? t(" · MT握手✓") : r.ok && r.mtpOk === false ? t(" · MT握手✗(未真正转发)") : "" })}
+                    </span>
+                  ))
+                  : t("暂无明细")}
+              </p>
             </div>
-          </form>}
+          ))}
+          <div className="ap-card-body"><p className="ap-hint">{downloaderState.strategy || t("Go sidecar 已就绪，等待 Telegram 下载桥接。")}</p>{downloaderState.error && <p className="ap-error">{downloaderState.error}</p>}</div>
+        </section>}
 
-          {canAdmin && tab === "diagnostics" && <div className="diagnostics-panel admin-stack">
-            <section className="admin-card">
-              <div className="admin-card-head">
-                <div className="admin-card-title"><Activity size={17} /><div><h3>{t("诊断操作")}</h3><p>{t("实时状态")}</p></div></div>
+        {(nativeAccounts.length > 0) && (() => {
+          const linked = nativeAccounts.filter((item) => item.linked !== false);
+          const orphans = nativeAccounts.filter((item) => item.linked === false);
+          const renderRow = (item, orphan = false) => (
+            <div className="native-account-row" key={`${item.userId}:${item.accountId}`}>
+              <div>
+                <strong>{item.displayName || item.phone || item.accountId}</strong>
+                <p>{item.ready ? t("Go MTProto session 健康") : item.error || t("等待 Go 重新登录生成原生 session")}</p>
+                <small>
+                  {item.consecutiveFailures > 0 ? t("连续失败 {p0} 次{p1}", { p0: item.consecutiveFailures, p1: item.lastSuccessAt ? t("（最近成功 {p0}）", { p0: formatTime(item.lastSuccessAt) }) : "" }) : item.lastSuccessAt ? t("最近成功 {p0}", { p0: formatTime(item.lastSuccessAt) }) : ""}
+                  {orphan ? t(" · 残留记录（无对应应用内账号）") : ""}
+                </small>
               </div>
-              <div className="diagnostics-actions">
-                <button className="icon-button" type="button" onClick={loadDiagnostics}><RefreshCw size={15} />{t("刷新运行诊断")}</button>
-                <button className="icon-button" type="button" onClick={() => runCacheSpeedTest(false)} disabled={cacheSpeedTesting}><Play size={15} />{cacheSpeedTesting ? t("测速中") : t("缓存速度")}</button>
-                <button className="icon-button" type="button" onClick={() => runCacheSpeedTest(true)} disabled={cacheSpeedTesting}><Play size={15} />{t("抽样测速")}</button>
-                <button className="icon-button" type="button" onClick={checkUpdates}><Download size={15} />{t("检查更新")}</button>
+              <span className={item.ready ? "status-ok" : "status-bad"}>{item.sessionSet ? item.status : t("未迁移")}</span>
+              {orphan
+                ? <button className="icon-button danger-button" type="button" onClick={() => deleteOrphanNative(item)}>{t("清理")}</button>
+                : <button className="icon-button" type="button" onClick={() => checkNativeAccount(item.accountId)}>{t("健康检查")}</button>}
+            </div>
+          );
+          return <>
+            {linked.length > 0 && <section className="ap-card">
+              <div className="ap-card-head">
+                <ShieldCheck size={17} />
+                <div className="ap-card-title"><b>{t("Go 原生账号")}</b></div>
+                <span className="ap-tag success">{linked.filter((item) => item.ready).length} / {linked.length}{t(" 可用")}</span>
               </div>
-            </section>
-            {diagnostics ? <div className="diagnostics-grid">
-              <div className="diag-kpi"><span>{t("版本")}</span><strong>{diagnostics.app?.version}</strong></div>
-              <div className="diag-kpi"><span>{t("运行时间")}</span><strong>{Math.floor((diagnostics.app?.uptime || 0) / 60)}{t(" 分钟")}</strong></div>
-              <div className="diag-kpi"><span>{t("缓存大小")}</span><strong>{formatBytes(diagnostics.cache?.bytes)}</strong></div>
-              <div className="diag-kpi"><span>{t("后台缓存")}</span><strong>{diagnostics.cache?.silentCacheTasks || 0}</strong></div>
-            </div> : <div className="empty">{t("点击刷新诊断查看系统状态")}</div>}
-            {diagnostics && <section className="admin-card">
-              <div className="admin-card-head"><div className="admin-card-title"><Folder size={17} /><div><h3>{t("目录与日志")}</h3></div></div></div>
-              <div className="diag-path-list">
-                <div className="diag-path"><span>{t("数据目录")}</span><code>{diagnostics.paths?.dataDir}</code></div>
-                <div className="diag-path"><span>{t("缓存目录")}</span><code>{diagnostics.paths?.cacheBase}</code></div>
-                <div className="diag-path"><span>{t("日志文件")}</span><code>{diagnostics.paths?.logFile || t("未设置")}</code></div>
-                <div className="diag-path"><span>{t("Go 下载日志")}</span><code>{diagnostics.paths?.downloaderLogFile || t("未设置")}</code></div>
-              </div>
+              <div className="native-account-list">{linked.map((item) => renderRow(item))}</div>
+              {linked.length > 1 && <div className="ap-card-body"><p className="ap-hint">{t("列表中同手机号出现多条记录时，可对不需要的账号点「退出登录」清理（登出会同时删除其 Go 会话记录）。")}</p></div>}
             </section>}
-            {downloaderState && <section className="admin-card cache-speed-card">
-              <div className="admin-card-head">
-                <div className="admin-card-title"><Download size={17} /><div><h3>{t("Go 下载服务")}</h3></div></div>
-                <span className={`admin-tag ${downloaderState.ok ? "success" : "danger"}`}>{downloaderState.ok ? t("运行中") : t("未连接")}</span>
+            {orphans.length > 0 && <section className="ap-card">
+              <div className="ap-card-head">
+                <Trash2 size={17} />
+                <div className="ap-card-title"><b>{t("残留记录")}</b></div>
+                <span className="ap-tag warning">{orphans.length}{t(" 条可清理")}</span>
               </div>
-              <div className="diagnostics-grid compact">
-                <div className="diag-kpi"><span>PID</span><strong>{downloaderState.pid || "-"}</strong></div>
-                <div className="diag-kpi"><span>{t("运行时间")}</span><strong>{downloaderState.uptime ? t("{p0} 分钟", { p0: Math.floor(downloaderState.uptime / 60) }) : "-"}</strong></div>
-                <div className="diag-kpi"><span>{t("任务数")}</span><strong>{downloaderState.tasks?.length || downloaderState.taskCount || 0}</strong></div>
-                <div className="diag-kpi"><span>{t("并发")}</span><strong>{downloaderState.config?.concurrency || "-"}</strong></div>
-                <div className="diag-kpi"><span>{t("限速")}</span><strong>{downloaderState.config?.rateLimitBps ? `${formatBytes(downloaderState.config.rateLimitBps)}/s` : t("不限速")}</strong></div>
-                <div className="diag-kpi"><span>{t("模式")}</span><strong>{downloaderState.config?.mode === "fast" ? t("高速（并行）") : t("稳妥（串行）")}</strong></div>
-                <div className="diag-kpi"><span>{t("调度")}</span><strong>{t("{p0} 在跑 / {p1} 坑位", { p0: downloaderState.running ?? 0, p1: downloaderState.runningSlots ?? 0 })}</strong></div>
-              </div>
-              {typeof downloaderState.runningSlots === "number" && downloaderState.runningSlots > Number(downloaderState.running || 0) && (
-                <p className="error">{t("检测到 {p0} 个僵尸调度坑位（任务状态已非下载中，但旧执行协程未退出）。调度循环会自动清理；若持续出现请查看 Go 下载日志中的「清理幻影 running 占坑」。", { p0: downloaderState.runningSlots - Number(downloaderState.running || 0) })}</p>
-              )}
-              <div className="silent-cache-controls downloader-config-controls">
-                <label className="check-row"><input type="checkbox" checked={downloaderState.config?.enabled !== false} onChange={(e) => saveDownloaderConfig({ enabled: e.target.checked })} /><span>{downloaderState.config?.enabled !== false ? t("Go 队列已启用") : t("Go 队列已暂停")}</span></label>
-                <label><span>{t("Go 并发")}</span><select value={String(downloaderState.config?.concurrency || 1)} onChange={(e) => saveDownloaderConfig({ concurrency: Number(e.target.value) })}>
-                  {[1, 2, 3, 4, 5, 10].map((value) => <option value={String(value)} key={value}>{value}</option>)}
-                </select></label>
-                <label><span>{t("Go 限速")}</span><select value={String(downloaderState.config?.rateLimitBps || 0)} onChange={(e) => saveDownloaderConfig({ rateLimitBps: Number(e.target.value) })}>
-                  <option value="0">{t("不限速")}</option>
-                  <option value={String(1024 * 1024)}>1 MB/s</option>
-                  <option value={String(5 * 1024 * 1024)}>5 MB/s</option>
-                  <option value={String(10 * 1024 * 1024)}>10 MB/s</option>
-                </select></label>
-                <label><span>{t("Go 模式")}</span><select value={downloaderState.config?.mode || "conservative"} onChange={(e) => saveDownloaderConfig({ mode: e.target.value })}>
-                  <option value="conservative">{t("稳妥模式（单任务串行，最稳）")}</option>
-                  <option value="fast">{t("高速模式（多任务并行下载）")}</option>
-                </select></label>
-              </div>
-              {downloaderState.nativeMTProto && <p className="hint">{downloaderState.nativeMTProto.note}</p>}
-              {Object.entries(downloaderState.mediaProbes || {}).map(([key, probe]) => (
-                <div className="diagnostics-paths" key={`probe-${key}`}>
-                  <p><strong>{t("媒体 DC 探测（")}{key}）</strong>{probe.summary || "-"}</p>
-                  <p>
-                    {Array.isArray(probe.results) && probe.results.length
-                      ? probe.results.map((r) => (
-                        <span key={r.dc} style={{ marginRight: 12 }}>
-                          {t("DC{p0} {p1}{p2}{p3}", { p0: r.dc, p1: r.ok ? "✓" : "✗", p2: r.durationMs != null ? ` ${r.durationMs}ms` : "", p3: r.ok && r.mtpOk === true ? t(" · MT握手✓") : r.ok && r.mtpOk === false ? t(" · MT握手✗(未真正转发)") : "" })}
-                        </span>
-                      ))
-                      : t("暂无明细")}
-                  </p>
-                </div>
-              ))}
-              <p className="hint">{downloaderState.strategy || t("Go sidecar 已就绪，等待 Telegram 下载桥接。")}</p>
-              {downloaderState.error && <p className="error">{downloaderState.error}</p>}
+              <div className="native-account-list">{orphans.map((item) => renderRow(item, true))}</div>
+              <div className="ap-card-body"><p className="ap-hint">{t("这些记录没有对应的应用内账号，多半来自中途放弃的登录流程，不影响使用；点「清理」可从 Go 会话库中删除。")}</p></div>
             </section>}
-            {(nativeAccounts.length > 0) && (() => {
-              const linked = nativeAccounts.filter((item) => item.linked !== false);
-              const orphans = nativeAccounts.filter((item) => item.linked === false);
-              const renderRow = (item, orphan = false) => (
-                <div className="native-account-row" key={`${item.userId}:${item.accountId}`}>
-                  <div>
-                    <strong>{item.displayName || item.phone || item.accountId}</strong>
-                    <p>{item.ready ? t("Go MTProto session 健康") : item.error || t("等待 Go 重新登录生成原生 session")}</p>
-                    <small>
-                      {item.consecutiveFailures > 0 ? t("连续失败 {p0} 次{p1}", { p0: item.consecutiveFailures, p1: item.lastSuccessAt ? t("（最近成功 {p0}）", { p0: formatTime(item.lastSuccessAt) }) : "" }) : item.lastSuccessAt ? t("最近成功 {p0}", { p0: formatTime(item.lastSuccessAt) }) : ""}
-                      {orphan ? t(" · 残留记录（无对应应用内账号）") : ""}
-                    </small>
-                  </div>
-                  <span className={item.ready ? "status-ok" : "status-bad"}>{item.sessionSet ? item.status : t("未迁移")}</span>
-                  {orphan
-                    ? <button className="icon-button danger-button" type="button" onClick={() => deleteOrphanNative(item)}>{t("清理")}</button>
-                    : <button className="icon-button" type="button" onClick={() => checkNativeAccount(item.accountId)}>{t("健康检查")}</button>}
-                </div>
-              );
-              return <>
-                {linked.length > 0 && <section className="admin-card cache-speed-card">
-                  <div className="admin-card-head">
-                    <div className="admin-card-title"><ShieldCheck size={17} /><div><h3>{t("Go 原生账号")}</h3></div></div>
-                    <span className="admin-tag success">{linked.filter((item) => item.ready).length} / {linked.length}{t(" 可用")}</span>
-                  </div>
-                  <div className="native-account-list">{linked.map((item) => renderRow(item))}</div>
-                  {linked.length > 1 && <p className="hint">{t("列表中同手机号出现多条记录时，可对不需要的账号点「退出登录」清理（登出会同时删除其 Go 会话记录）。")}</p>}
-                </section>}
-                {orphans.length > 0 && <section className="admin-card cache-speed-card">
-                  <div className="admin-card-head">
-                    <div className="admin-card-title"><Trash2 size={17} /><div><h3>{t("残留记录")}</h3></div></div>
-                    <span className="admin-tag warning">{orphans.length}{t(" 条可清理")}</span>
-                  </div>
-                  <div className="native-account-list">{orphans.map((item) => renderRow(item, true))}</div>
-                  <p className="hint">{t("这些记录没有对应的应用内账号，多半来自中途放弃的登录流程，不影响使用；点「清理」可从 Go 会话库中删除。")}</p>
-                </section>}
-              </>;
-            })()}
-            {cacheSpeedTest && <section className="admin-card cache-speed-card">
-              <div className="admin-card-head">
-                <div className="admin-card-title"><Gauge size={17} /><div><h3>{t("缓存速度诊断")}</h3></div></div>
-                <span className={`admin-tag ${cacheSpeedTest.ok ? "success" : "danger"}`}>{cacheSpeedTest.ok ? t("完成") : t("异常")}</span>
-              </div>
-              <div className="diagnostics-grid compact">
-                <div className="diag-kpi"><span>{t("实测速度")}</span><strong>{formatBytes(cacheSpeedTest.result?.speedBps || 0)}/s</strong></div>
-                <div className="diag-kpi"><span>{t("诊断方式")}</span><strong>{cacheSpeedTest.mode === "aggregate" ? t("运行聚合") : t("抽样读取")}</strong></div>
-                <div className="diag-kpi"><span>{t("读取样本")}</span><strong>{formatBytes(cacheSpeedTest.result?.bytesRead || 0)}</strong></div>
-                <div className="diag-kpi"><span>{t("耗时")}</span><strong>{cacheSpeedTest.result?.durationMs ? `${cacheSpeedTest.result.durationMs} ms` : "-"}</strong></div>
-                <div className="diag-kpi"><span>{t("降级次数")}</span><strong>{cacheSpeedTest.result?.fallbackCount || 0}</strong></div>
-                <div className="diag-kpi"><span>{t("缓存模式")}</span><strong>{cacheSpeedTest.cacheMode === "fast" ? t("高速（并行）") : t("稳妥（串行）")}</strong></div>
-              </div>
-              {cacheSpeedTest.task && <div className="diagnostics-paths">
-                <p><strong>{t("测试文件")}</strong>{cacheSpeedTest.task.fileName || t("Telegram 视频")}</p>
-                <p><strong>{t("任务状态")}</strong>{cacheSpeedTest.task.status}{t("，已缓存 ")}{formatBytes(cacheSpeedTest.task.downloaded)} / {formatBytes(cacheSpeedTest.task.size)}</p>
-                <p><strong>Telegram DC</strong>{cacheSpeedTest.task.dcId || "-"}</p>
-                <p><strong>{t("测试 offset")}</strong>{formatBytes(cacheSpeedTest.task.testOffset || 0)}</p>
-              </div>}
-              {cacheSpeedTest.error && <p className="error">{cacheSpeedTest.error}</p>}
-              {cacheSpeedTest.note && <p className="hint">{cacheSpeedTest.note}</p>}
-              <p className="hint">{t("诊断速度来自 Go 队列的真实运行任务；如果运行数为 0，速度也会归零，避免排队任务残留速度造成误判。")}</p>
-            </section>}
-            {updateInfo && <div className="update-card">
-              <strong>{updateInfo.updateAvailable ? t("发现新版本") : t("当前版本已是最新或暂未发现发布版")}</strong>
-              <span>{t("当前：")}{updateInfo.current || "-"}{t(" / 最新：")}{updateInfo.latest || "-"}</span>
-              {updateInfo.error && <small>{updateInfo.error}</small>}
-              <a href={updateInfo.url} target="_blank" rel="noreferrer">{t("打开发布页")}</a>
-            </div>}
-            {diagnostics?.logTail && <LogViewer
-              title={t("Node 服务日志（最近 200 行，含历史运行记录）")}
-              entries={diagnostics?.nodeLogEntries}
-              rawTail={diagnostics?.logTail}
-              onClear={() => clearLogs("node")}
-              clearBusy={clearingLog === "node"}
-            />}
-            {diagnostics?.downloaderLogTail && <LogViewer
-              title={t("Go 下载服务日志（最近 200 行，含历史运行记录）")}
-              entries={diagnostics?.downloaderLogEntries}
-              rawTail={diagnostics?.downloaderLogTail}
-              onClear={() => clearLogs("downloader")}
-              clearBusy={clearingLog === "downloader"}
-            />}
+          </>;
+        })()}
+
+        {cacheSpeedTest && <section className="ap-card">
+          <div className="ap-card-head">
+            <Gauge size={17} />
+            <div className="ap-card-title"><b>{t("缓存速度诊断")}</b></div>
+            <span className={cx("ap-tag", cacheSpeedTest.ok ? "success" : "danger")}>{cacheSpeedTest.ok ? t("完成") : t("异常")}</span>
+          </div>
+          <div className="ap-kpis">
+            <div className="ap-kpi"><span>{t("实测速度")}</span><strong>{formatBytes(cacheSpeedTest.result?.speedBps || 0)}/s</strong></div>
+            <div className="ap-kpi"><span>{t("诊断方式")}</span><strong>{cacheSpeedTest.mode === "aggregate" ? t("运行聚合") : t("抽样读取")}</strong></div>
+            <div className="ap-kpi"><span>{t("读取样本")}</span><strong>{formatBytes(cacheSpeedTest.result?.bytesRead || 0)}</strong></div>
+            <div className="ap-kpi"><span>{t("耗时")}</span><strong>{cacheSpeedTest.result?.durationMs ? `${cacheSpeedTest.result.durationMs} ms` : "-"}</strong></div>
+            <div className="ap-kpi"><span>{t("降级次数")}</span><strong>{cacheSpeedTest.result?.fallbackCount || 0}</strong></div>
+            <div className="ap-kpi"><span>{t("缓存模式")}</span><strong>{cacheSpeedTest.cacheMode === "fast" ? t("高速（并行）") : t("稳妥（串行）")}</strong></div>
+          </div>
+          {cacheSpeedTest.task && <div className="ap-logpaths">
+            <p><strong>{t("测试文件")}</strong>{cacheSpeedTest.task.fileName || t("Telegram 视频")}</p>
+            <p><strong>{t("任务状态")}</strong>{cacheSpeedTest.task.status}{t("，已缓存 ")}{formatBytes(cacheSpeedTest.task.downloaded)} / {formatBytes(cacheSpeedTest.task.size)}</p>
+            <p><strong>Telegram DC</strong>{cacheSpeedTest.task.dcId || "-"}</p>
+            <p><strong>{t("测试 offset")}</strong>{formatBytes(cacheSpeedTest.task.testOffset || 0)}</p>
           </div>}
+          {(cacheSpeedTest.error || cacheSpeedTest.note) && <div className="ap-card-body">
+            {cacheSpeedTest.error && <p className="ap-error">{cacheSpeedTest.error}</p>}
+            {cacheSpeedTest.note && <p className="ap-hint">{cacheSpeedTest.note}</p>}
+          </div>}
+          <div className="ap-card-body"><p className="ap-hint">{t("诊断速度来自 Go 队列的真实运行任务；如果运行数为 0，速度也会归零，避免排队任务残留速度造成误判。")}</p></div>
+        </section>}
+
+        {updateInfo && <div className="update-card">
+          <strong>{updateInfo.updateAvailable ? t("发现新版本") : t("当前版本已是最新或暂未发现发布版")}</strong>
+          <span>{t("当前：")}{updateInfo.current || "-"}{t(" / 最新：")}{updateInfo.latest || "-"}</span>
+          {updateInfo.error && <small>{updateInfo.error}</small>}
+          {updateInfo.url && <a href={updateInfo.url} target="_blank" rel="noreferrer">{t("打开发布页")}</a>}
+        </div>}
+
+        {diagnostics?.logTail && <LogViewer
+          title={t("Node 服务日志（最近 200 行，含历史运行记录）")}
+          entries={diagnostics?.nodeLogEntries}
+          rawTail={diagnostics?.logTail}
+          onClear={() => clearLogs("node")}
+          clearBusy={clearingLog === "node"}
+        />}
+        {diagnostics?.downloaderLogTail && <LogViewer
+          title={t("Go 下载服务日志（最近 200 行，含历史运行记录）")}
+          entries={diagnostics?.downloaderLogEntries}
+          rawTail={diagnostics?.downloaderLogTail}
+          onClear={() => clearLogs("downloader")}
+          clearBusy={clearingLog === "downloader"}
+        />}
+      </div>}
+
+      {/* ========== 弹窗：扫码 / 删除确认 / 重置密码 ========== */}
+      {nativeQr && <div className="qr-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setNativeQr(null)}>
+        <div className="qr-login-panel" role="dialog" aria-modal="true" aria-label={t("Telegram App 扫码登录 Go")}>
+          <button className="close mini-close" type="button" onClick={() => setNativeQr(null)} title={t("关闭")}><X size={18} /></button>
+          <h3>{t("Telegram App 扫码登录 Go")}</h3>
+          <p>{nativeQr.title || t("Telegram 账号")} · {nativeQr.done ? t("已授权") : nativeQr.status === "error" ? t("登录异常") : t("请用 Telegram 手机客户端扫描二维码")}</p>
+          {nativeQr.qrImage && !nativeQr.done && <img src={nativeQr.qrImage} alt="Telegram QR login" />}
+          {nativeQr.done && <p className="success">{t("Go 原生 MTProto session 已生成，请关闭弹窗后连续执行两次健康检查。")}</p>}
+          {nativeQr.error && <p className="error">{nativeQr.error}</p>}
+          {nativeQr.expires && !nativeQr.done && <small>{t("二维码有效期：")}{formatTime(nativeQr.expires)}{t("，过期会自动刷新。")}</small>}
+          {!nativeQr.done && <button className="icon-button" type="button" onClick={fallbackToCodeLogin}>{t("扫不了码？改用验证码登录")}</button>}
         </div>
-      </div>
+      </div>}
+
+      {deleteTarget && <div className="admin-alert-mask" onMouseDown={(event) => event.target === event.currentTarget && setDeleteTarget(null)}>
+        <div className="admin-alert" role="alertdialog" aria-modal="true" aria-label={t("确认删除账户")}>
+          <div className="admin-alert-icon danger"><Trash2 size={20} /></div>
+          <h3>{t("确认删除账户")}</h3>
+          <p>{t("确定要删除 Feigram 账户「{p0}」吗？此操作不可撤销，该账户下的 Telegram 会话将不再可访问。", { p0: deleteTarget.displayName || deleteTarget.username })}</p>
+          <div className="admin-alert-ft">
+            <button className="icon-button" type="button" onClick={() => setDeleteTarget(null)}>{t("取消")}</button>
+            <button className="btn-danger-solid" type="button" disabled={userBusy} onClick={deleteUser}>{t("删除")}</button>
+          </div>
+        </div>
+      </div>}
+
+      {passwordTarget && <form className="admin-alert-mask" onMouseDown={(event) => event.target === event.currentTarget && setPasswordTarget(null)} onSubmit={submitNewPassword}>
+        <div className="admin-alert" role="dialog" aria-modal="true" aria-label={t("设置新密码")} onMouseDown={(event) => event.stopPropagation()}>
+          <div className="admin-alert-icon"><LockKeyhole size={20} /></div>
+          <h3>{t("设置新密码")} · {passwordTarget.displayName || passwordTarget.username}</h3>
+          <label><span>{t("新密码（至少 8 位）")}</span><input type="password" autoComplete="new-password" minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required /></label>
+          <label><span>{t("确认新密码")}</span><input type="password" autoComplete="new-password" minLength={8} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required /></label>
+          <div className="admin-alert-ft">
+            <button className="icon-button" type="button" onClick={() => { setPasswordTarget(null); setNewPassword(""); setConfirmPassword(""); }}>{t("取消")}</button>
+            <button className="btn-primary-solid" type="submit" disabled={userBusy || newPassword.length < 8 || newPassword !== confirmPassword}>{t("保存新密码")}</button>
+          </div>
+        </div>
+      </form>}
     </div>
   );
 }
@@ -2693,8 +2785,6 @@ function App() {
   const [toast, setToast] = useState("");
   const [lightbox, setLightbox] = useState(null); // 2.6.65：内置图片查看器 {src,label}
   const [externalLink, setExternalLink] = useState(""); // 2.6.66：外部链接应用内提示弹窗
-  const [adminOpen, setAdminOpen] = useState(false);
-  const [adminInitialTab, setAdminInitialTab] = useState("accounts");
   const [view, setView] = useState("chats");
   // 下载中心内部子标签：tasks=下载任务 / cache=后台缓存（R4.15 合并后由外部也能定位到缓存分区）
   const [downloadsTab, setDownloadsTab] = useState("tasks");
@@ -2840,17 +2930,16 @@ function App() {
 
   /* 无障碍（04 §11）：Esc 自顶向下关闭模态/抽屉 */
   useEffect(() => {
-    if (!adminOpen && !announcementOpen && !playback && !chatInfoOpen) return;
+    if (!announcementOpen && !playback && !chatInfoOpen) return;
     const handler = (event) => {
       if (event.key !== "Escape") return;
       if (playback) setPlayback(null);
       else if (announcementOpen) setAnnouncementOpen(false);
       else if (chatInfoOpen) setChatInfoOpen(false);
-      else if (adminOpen) setAdminOpen(false);
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [adminOpen, announcementOpen, playback, chatInfoOpen]);
+  }, [announcementOpen, playback, chatInfoOpen]);
 
   function toggleTheme() {
     const next = theme === "dark" ? "light" : "dark";
@@ -3886,9 +3975,6 @@ function App() {
 
   function openAnnouncements() {
     if (newestAnnouncementId) localStorage.setItem("feigrame.lastAnnouncement", newestAnnouncementId);
-    /* 模态互斥：防止公告弹窗与管理后台叠加（叠加时 backdrop 会吞掉下层弹窗的点击，
-       且 Esc 关闭顺序与视觉层级相反——2026-09-22「公告关不掉」缺陷的叠加态来源）。 */
-    setAdminOpen(false);
     setAnnouncementOpen(true);
   }
 
@@ -4111,13 +4197,15 @@ function App() {
             accountId={accountId}
             onSwitchAccount={switchAccount}
             onLogoutAccount={logoutAccount}
+            onAccountsChanged={() => refreshAccounts(true)}
+            onSettingsChanged={loadSettings}
+            socket={socket}
             theme={theme}
             onToggleTheme={toggleTheme}
             scheme={scheme}
             onSchemeChange={switchScheme}
             appSettings={appSettings}
             onUpdateSetting={updateAppSetting}
-            onOpenAdvanced={() => { setAdminInitialTab(me?.role === "admin" ? "server" : "accounts"); setAnnouncementOpen(false); setAdminOpen(true); }}
             onOpenAnnouncements={openAnnouncements}
             unreadAnnouncement={unreadAnnouncement}
             notificationPermission={notificationPermission}
@@ -4156,7 +4244,7 @@ function App() {
             }} title={t("切换 Telegram 账号")}>
               {accounts.map((account) => <option key={account.id} value={account.id}>{account.displayName || account.label}</option>)}
             </select>}
-          </> : <button className="secondary action-button" onClick={() => { setAdminInitialTab("accounts"); setAnnouncementOpen(false); setAdminOpen(true); }}><Plus size={18} />{t("添加 Telegram 账号")}</button>}
+          </> : <button className="secondary action-button" onClick={() => { setView("admin"); setAnnouncementOpen(false); }}><Plus size={18} />{t("添加 Telegram 账号")}</button>}
         </div>
         <div className="sidebar-main">
           {/* 2.6.58：对齐设计稿——文件夹由左侧竖轨改为搜索框下横向筛选 chips；
@@ -4288,25 +4376,6 @@ function App() {
           </div>}
         </div>
       </div>
-      <AdminPanel
-        accounts={accounts}
-        accountId={accountId}
-        canAdmin={me?.role === "admin"}
-        onAccountChange={(nextId) => {
-          setAccountId(nextId);
-          setActiveChat(null);
-          setChatStack([]);
-          setMessages([]);
-          setAdminOpen(false);
-        }}
-        onAccountLogout={logoutAccount}
-        onAccountsChanged={() => refreshAccounts(true)}
-        onSettingsChanged={loadSettings}
-        open={adminOpen}
-        initialTab={adminInitialTab}
-        onClose={() => setAdminOpen(false)}
-        socket={socket}
-      />
       <InfoModal announcements={announcements} about={about} open={announcementOpen} onClose={() => setAnnouncementOpen(false)} />
       <PlaybackModal item={playback} playerMode={appSettings.playerMode} onClose={() => setPlayback(null)} />
     </div>
