@@ -1028,7 +1028,7 @@ function proxySourceLabel(source) {  const value = String(source || "");
    原 AdminPanel 弹层的全部能力（Feigram 账户 CRUD、服务端设置表单、
    完整诊断与日志、Go 原生账号管理）平移进本组件，接口调用保持不变。
    ============================================================ */
-function AdminPage({ canAdmin, accounts, accountId, onSwitchAccount, onLogoutAccount, onAccountsChanged, onSettingsChanged, socket, theme, onToggleTheme, scheme, onSchemeChange, appSettings, onUpdateSetting, onOpenAnnouncements, unreadAnnouncement, notificationPermission, onRequestNotificationPermission }) {
+function AdminPage({ canAdmin, accounts, accountId, onSwitchAccount, onLogoutAccount, onAccountsChanged, onSettingsChanged, socket, theme, onToggleTheme, scheme, onSchemeChange, appSettings, onUpdateSetting, onOpenAnnouncements, unreadAnnouncement, notificationPermission, onRequestNotificationPermission, about }) {
   const [page, setPage] = useState("accounts");
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
@@ -1504,6 +1504,9 @@ function AdminPage({ canAdmin, accounts, accountId, onSwitchAccount, onLogoutAcc
         </button>
         <button role="tab" aria-selected={page === "privacy"} className={cx(page === "privacy" && "on")} onClick={() => setPage("privacy")}>
           <Shield size={16} />{t("隐私与安全")}
+        </button>
+        <button role="tab" aria-selected={page === "about"} className={cx(page === "about" && "on")} onClick={() => setPage("about")}>
+          <FileText size={16} />{t("关于我们")}
         </button>
         {canAdmin && <button role="tab" aria-selected={page === "server"} className={cx(page === "server" && "on")} onClick={() => setPage("server")}>
           <Server size={16} />{t("服务端设置")}
@@ -2120,6 +2123,73 @@ function AdminPage({ canAdmin, accounts, accountId, onSwitchAccount, onLogoutAcc
         />}
         </div>;
       })()}
+
+      {/* ========== 页面六：关于我们 ========== */}
+      {page === "about" && <div className="ap-grid">
+        <section className="ap-card">
+          <div className="ap-card-head">
+            <FileText size={17} />
+            <b className="ap-card-name">{t("关于 Feigram")}</b>
+            {about?.version && <span className="ap-head-sub">v{about.version}</span>}
+          </div>
+          <div className="ap-card-body">
+            {(about?.body || "").split("\n").filter(Boolean).map((line, index) => <p className="ap-doc-p" key={index}>{line}</p>)}
+            <div className="ap-about-links">
+              {about?.publisherName && <span className="ap-tag purple">{t("发布者")}{about.publisherName}</span>}
+              {about?.releaseUrl && <a className="ap-btn ap-btn--sec ap-btn--sm" href={about.releaseUrl} target="_blank" rel="noreferrer"><ExternalLink size={13} />{t("发布仓库")}</a>}
+              {about?.privacyPolicyUrl && <a className="ap-btn ap-btn--sec ap-btn--sm" href={about.privacyPolicyUrl} target="_blank" rel="noreferrer">{t("隐私政策")}</a>}
+              {about?.termsUrl && <a className="ap-btn ap-btn--sec ap-btn--sm" href={about.termsUrl} target="_blank" rel="noreferrer">{t("服务条款")}</a>}
+              {about?.supportEmail && <a className="ap-btn ap-btn--sec ap-btn--sm" href={`mailto:${about.supportEmail}`}>{t("支持邮箱")}</a>}
+            </div>
+          </div>
+        </section>
+
+        <section className="ap-card">
+          <div className="ap-card-head">
+            <Info size={17} />
+            <b className="ap-card-name">{t("风险与说明提示")}</b>
+            <span className="ap-head-sub">{(about?.notices || []).length}{t(" 条 · 汇总自应用内各处提示")}</span>
+          </div>
+          <div className="ap-card-body">
+            {(about?.notices || []).map((notice) => <div className="legal-notice" key={notice.id || notice.title}>
+              <strong>{notice.title}</strong>
+              <p>{notice.body}</p>
+            </div>)}
+            {!about?.notices?.length && appSettings?.telegramLegalNotice && <div className="legal-notice"><p>{appSettings.telegramLegalNotice}</p></div>}
+          </div>
+          <div className="ap-card-foot">
+            <div className="ap-hintline"><Info size={13} /><span>{t("这些提示同样出现在登录面板、设置中心与诊断页的对应位置；此处为汇总视图，便于统一查阅。")}</span></div>
+          </div>
+        </section>
+
+        <section className="ap-card">
+          <div className="ap-card-head">
+            <ShieldCheck size={17} />
+            <b className="ap-card-name">{t("免责声明")}</b>
+            <span className="ap-head-sub">{t("使用本应用前请完整阅读")}</span>
+          </div>
+          <div className="ap-card-body ap-doc">
+            {(about?.disclaimer || []).map((section) => <div className="ap-doc-sec" key={section.heading}>
+              <h4>{section.heading}</h4>
+              <p>{section.body}</p>
+            </div>)}
+          </div>
+        </section>
+
+        <section className="ap-card">
+          <div className="ap-card-head">
+            <Shield size={17} />
+            <b className="ap-card-name">{t("隐私保护协议")}</b>
+            <span className="ap-head-sub">{t("数据仅保存在你的自托管环境")}</span>
+          </div>
+          <div className="ap-card-body ap-doc">
+            {(about?.privacyPolicy || []).map((section) => <div className="ap-doc-sec" key={section.heading}>
+              <h4>{section.heading}</h4>
+              <p>{section.body}</p>
+            </div>)}
+          </div>
+        </section>
+      </div>}
 
       {/* ========== 弹窗：扫码 / 删除确认 / 重置密码 ========== */}
       {nativeQr && <div className="qr-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setNativeQr(null)}>
@@ -4420,6 +4490,7 @@ function App() {
             unreadAnnouncement={unreadAnnouncement}
             notificationPermission={notificationPermission}
             onRequestNotificationPermission={requestNotificationPermission}
+            about={about}
           />}
           {view === "library" && <LibraryPage accountId={accountId} downloads={downloads} silentCaches={silentCaches} onPlay={openLibraryItem} onLocate={jumpToSource} />}
           {view === "downloads" && <DownloadCenter

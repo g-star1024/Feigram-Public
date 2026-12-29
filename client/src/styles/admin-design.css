@@ -1430,3 +1430,60 @@ select.ap-inline-input {
     padding-right: 14px;
   }
 }
+
+/* ========== 关于我们（提示汇总 / 免责声明 / 隐私保护协议） ========== */
+.ap-card-body .legal-notice {
+  margin: 0 0 12px;
+}
+
+.ap-card-body .legal-notice:last-child {
+  margin-bottom: 0;
+}
+
+.ap-card-body .legal-notice strong {
+  color: var(--fn-text);
+  display: block;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+
+.ap-card-body .legal-notice p {
+  margin: 0;
+}
+
+.ap-doc-p {
+  color: var(--fn-text-2);
+  font-size: 13px;
+  line-height: 22px;
+  margin: 0 0 10px;
+}
+
+.ap-about-links {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--fn-border);
+}
+
+.ap-doc .ap-doc-sec + .ap-doc-sec {
+  border-top: 1px dashed var(--fn-border);
+  margin-top: 14px;
+  padding-top: 14px;
+}
+
+.ap-doc h4 {
+  color: var(--fn-text);
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0 0 6px;
+}
+
+.ap-doc p {
+  color: var(--fn-text-2);
+  font-size: 12.5px;
+  line-height: 21px;
+  margin: 0;
+}

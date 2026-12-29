@@ -2,7 +2,7 @@
 
 生效日期：2026-06-10
 
-Feigram Public 是第三方开发的非官方 Telegram 客户端，仅适用于飞牛 OS / fnOS。使用 Feigram 即表示你同意以下条款。
+Feigram Public 是第三方开发的非官方 Telegram 客户端，支持飞牛 OS / fnOS、Docker、macOS、Windows 与 Android。使用 Feigram 即表示你同意以下条款。
 
 ## 非官方声明
 
@@ -15,7 +15,7 @@ Feigram 不隶属于 Telegram、Telegram Messenger Inc. 或飞牛官方。Telegr
 - 遵守 Telegram 服务条款、飞牛 OS 使用规则和所在地法律法规。
 - 仅使用你有权登录的 Telegram 账号。
 - 不利用 Feigram 发送垃圾信息、诈骗、侵权内容、恶意软件或违法内容。
-- 妥善保管飞牛账户和 Telegram 账号凭据。
+- 妥善保管Feigram 账户和 Telegram 账号凭据。
 
 ## 运行者责任
 
@@ -23,7 +23,7 @@ Feigram 不隶属于 Telegram、Telegram Messenger Inc. 或飞牛官方。Telegr
 
 - 配置 HTTPS、访问控制和安全更新。
 - 提供支持邮箱、隐私政策和服务条款。
-- 管理飞牛账户、缓存目录、日志和备份。
+- 管理Feigram 账户、缓存目录、日志和备份。
 - 处理使用者的数据访问、删除和安全请求。
 
 ## 功能限制
@@ -32,7 +32,7 @@ Feigram 尽力接近 Telegram 官方客户端体验，但不保证完整支持�
 
 ## Telegram API 配置
 
-本应用不内置任何默认 Telegram API 凭据。你必须提供自有的 api_id / api_hash（于 my.telegram.org 申请），通过 fnOS 安装向导或管理员后台填写；缺失时拒绝启动登录。任何 API 配置都不应被视为保密安全边界，运行者应自行评估风控、滥用和平台规则风险。第三方客户端登录的账号会被 Telegram 自动观察，请勿滥用、刷量或违反服务条款，否则可能导致账号受限或封禁。
+本应用构建时内置开发者自有的 api_id / api_hash（申请于 my.telegram.org），普通用户安装后零配置即可登录；管理员可通过安装向导或服务端设置换用自有凭据，保存后立即生效，原内置凭据自动回落。任何 API 配置都不应被视为保密安全边界，运行者应自行评估风控、滥用和平台规则风险。第三方客户端登录的账号会被 Telegram 自动观察，请勿滥用、刷量或违反服务条款，否则可能导致账号受限或封禁。
 
 ## 免责声明
 
@@ -40,7 +40,7 @@ Feigram 按现状提供，不承诺服务不中断、无错误或完全兼容 Te
 
 ## 终止
 
-运行者可因安全、滥用、合规或维护原因禁用飞牛账户、停止服务或删除本地数据。
+运行者可因安全、滥用、合规或维护原因禁用Feigram 账户、停止服务或删除本地数据。
 
 ## 联系方式
 
