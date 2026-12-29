@@ -277,7 +277,7 @@ function accountPeer({ userId, accountId, peer }) {
 
 // --- M4.3: Go Telegram Core 写路径与会话详情 ---
 // sendText / clickMessageButton / chatDetails 三个函数在 native 账号下没有 GramJS 客户端可用，
-// 统一改由 Go 原生 MTProto 提供（对应 downloader/cmd/feigram-downloader/chatwrite.go）。
+// 统一改由 Go 原生 MTProto 提供（对应 downloader/engine/chatwrite.go）。
 
 function accountSend({ userId, accountId, peer, text }) {
   return request(accountChatPath(accountId, "send", { userId, peer }), {

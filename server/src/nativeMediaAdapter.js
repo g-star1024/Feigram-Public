@@ -4,7 +4,7 @@
 // 因此 ensureGoDownloadTask / mediaNativeMetadata / cacheLargeVideosInChatGo 等原生路径
 // 不能再用 GramJS 的 mediaMessage() 取消息元数据，必须改经 Go 原生 MTProto（/messages + /peer）。
 //
-// 本模块把 Go 序列化后的消息/peer JSON（见 downloader/cmd/feigram-downloader/chatapi.go
+// 本模块把 Go 序列化后的消息/peer JSON（见 downloader/engine/chatapi.go
 // 的 serializeNativeMessage / serializeNativeMedia / resolveNativePeer）映射为与 GramJS
 // mediaMessage() 兼容的 { entity, message } 形状，供 nativeFileLocation / nativePeerLocation /
 // mediaKind / mediaFileInfo 直接消费。

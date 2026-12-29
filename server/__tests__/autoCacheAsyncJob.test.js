@@ -45,7 +45,7 @@ test("startAutoCacheScan 受理后状态流转到 error（账号需重新登录�
 
 test("R4.71 守卫：扫描页大小不得超过 Go /messages 的单次 RPC 硬上限", () => {
   const goSource = fs.readFileSync(
-    path.join(__dirname, "..", "..", "downloader", "cmd", "feigram-downloader", "chatapi.go"),
+    path.join(__dirname, "..", "..", "downloader", "engine", "chatapi.go"),
     "utf8"
   );
   const matched = goSource.match(/chatHistoryServerLimit\s*=\s*(\d+)/);

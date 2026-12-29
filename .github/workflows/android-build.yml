@@ -24,7 +24,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.22.12"
+          go-version: "1.26"
           cache-dependency-path: downloader/go.sum
 
       - name: Setup Java

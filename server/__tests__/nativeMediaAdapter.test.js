@@ -1,7 +1,7 @@
 // nativeMediaAdapter.test.js
 //
 // 验证「原生账号消息元数据适配器」的映射契约。该适配器把 Go 原生 MTProto 序列化的
-// 消息 JSON（downloader/cmd/feigram-downloader/chatapi.go 的 serializeNativeMessage /
+// 消息 JSON（downloader/engine/chatapi.go 的 serializeNativeMessage /
 // serializeNativeMedia）映射为与 GramJS mediaMessage() 兼容的 { entity, message } 形状。
 //
 // 关键：无需任何 Telegram 凭据或运行中的 Go 服务即可验证映射正确性——

@@ -45,6 +45,19 @@ fs.writeFileSync(p, JSON.stringify(pkg, null, 2) + "\n");
 (
   cd "${ANDROID_DIR}"
   env -u NODE_OPTIONS npx cap sync android
+  # 构建期凭据随前端资源一起打进 APK，由 Go 网关解包读取（与 FPK/桌面同源）
+  if [ -f "${ROOT_DIR}/server/builtin-api.json" ]; then
+    cp "${ROOT_DIR}/server/builtin-api.json" \
+      "${ANDROID_DIR}/android/app/src/main/assets/public/builtin-api.json"
+  fi
+  node -e '
+const fs = require("fs");
+const p = process.argv[1], v = process.argv[2];
+let s = fs.readFileSync(p, "utf8");
+s = s.replace(/versionName "[^"]*"/, `versionName "${v}"`);
+s = s.replace(/versionCode \d+/, "versionCode " + (Number(v.replace(/[^0-9]/g, "")) || 1));
+fs.writeFileSync(p, s);
+' "${ANDROID_DIR}/android/app/build.gradle" "${VERSION}"
   cd android
   ./gradlew assembleDebug
 )
